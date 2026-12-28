@@ -1,0 +1,64 @@
+package com.edwardgmx.orbita.ui.componentes
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.edwardgmx.orbita.ui.tema.Orbita
+
+@Composable
+fun BarraInferior(activa: String, alIr: (String) -> Unit, alAgregar: () -> Unit) {
+    val c = Orbita.colores
+    Column(Modifier.fillMaxWidth().background(c.barra)) {
+        Division()
+        Row(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Destino("orbita", "Hoy", activa == "hoy") { alIr("hoy") }
+            Destino("plan", "Plan", activa == "plan") { alIr("plan") }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.size(56.dp).clip(CircleShape).background(c.acento).clickable(role = Role.Button, onClick = alAgregar)
+                        .semantics { contentDescription = "Agregar" },
+                    contentAlignment = Alignment.Center,
+                ) { Icono("mas", tam = 26.dp, color = c.sobreAcento, grosor = 2.4f) }
+            }
+            Destino("circulo_marca", "Hábitos", activa == "habitos") { alIr("habitos") }
+            Destino("barras", "Avances", activa == "avances") { alIr("avances") }
+        }
+    }
+}
+
+@Composable
+private fun RowScope.Destino(icono: String, texto: String, activo: Boolean, alTocar: () -> Unit) {
+    val color = if (activo) Orbita.colores.acento else Orbita.colores.gris
+    Column(
+        Modifier.weight(1f).heightIn(min = 56.dp).clip(RoundedCornerShape(16.dp)).selectable(selected = activo, role = Role.Tab, onClick = alTocar),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+    ) {
+        Icono(icono, color = color)
+        Texto(texto, tam = 12, peso = FontWeight.SemiBold, color = color, lineas = 1)
+    }
+}

@@ -1,0 +1,148 @@
+package com.edwardgmx.orbita.datos
+
+import com.edwardgmx.orbita.dominio.Fechas
+import com.edwardgmx.orbita.dominio.Reglas
+import com.edwardgmx.orbita.dominio.Unidades
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import java.time.LocalDate
+import java.time.LocalTime
+
+fun hoy(): Long = LocalDate.now().toEpochDay()
+fun minutoActual(): Int = Fechas.minutoDe(LocalTime.now())
+
+/** Único lugar que escribe en la base de datos. */
+class Repositorio(private val dao: OrbitaDao, ambito: CoroutineScope) {
+    private val todo: Flow<Datos> = combine(
+        combine(dao.habitos(), dao.horarios(), dao.registros()) { a, b, c -> Triple(a, b, c) },
+        combine(dao.cambios(), dao.tareas(), dao.listas()) { a, b, c -> Triple(a, b, c) },
+    ) { (habitos, horarios, registros), (cambios, tareas, listas) ->
+        Datos.de(habitos, horarios, registros, cambios, tareas, listas)
+    }
+
+    /** null mientras se lee por primera vez. */
+    val datos: StateFlow<Datos?> = todo.stateIn(ambito, SharingStarted.Eagerly, null)
+
+    /** Lee directo de la base, para los widgets y avisos que corren sin la app abierta. */
+    suspend fun foto(): Datos = todo.first()
+
+    // --- Hábitos ---
+
+    suspend fun guardarHabito(h: Habito, horarios: List<Horario>): Long {
+        val hoy = hoy()
+        val antes = foto().habito(h.id)
+        val listo = if (antes == null) h.copy(creado = if (h.creado == 0L) hoy else h.creado, orden = dao.siguienteOrden())
+        else Reglas.conHistoria(antes, h, hoy)
+        val id = dao.guardarHabito(listo, if (h.modo == ModoHorario.EXACTA) horarios else emptyList())
+        if (antes != null && antes.meta != h.meta) dao.cambiarMeta(id, hoy, h.meta)
+        return id
+    }
+
+    suspend fun archivar(id: Long, archivado: Boolean) = dao.archivar(id, archivado)
+    suspend fun borrarHabito(id: Long) = dao.borrarHabito(id)
+    suspend fun ordenar(ids: List<Long>) = ids.forEachIndexed { i, id -> dao.ordenar(id, i) }
+
+    // --- Registros ---
+
+    private fun registro(h: Habito, dia: Long, valor: Double, tramo: Int) = Registro(
+        habitoId = h.id, dia = dia, valor = valor, tramo = tramo,
+        meta = if (h.tipo == TipoHabito.MEDIBLE) h.meta else 0.0, momento = System.currentTimeMillis(),
+    )
+
+    suspend fun sumar(h: Habito, dia: Long, valor: Double, tramo: Int = Registro.SIN_TRAMO) {
+        if (valor > 0) dao.agregar(registro(h, dia, valor, tramo))
+    }
+
+    /**
+     * El botón principal de la tarjeta: marca, suma o completa el siguiente horario. Si ya estaba listo, quita lo último.
+     * Regresa false sin cambiar nada cuando quitarlo borraría tiempo registrado y no se confirmó.
+     */
+    suspend fun tocar(h: Habito, dia: Long, borrarTiempo: Boolean = false): Boolean {
+        val d = foto()
+        val e = Reglas.evaluar(d, h, dia)
+        val pendiente = if (e.varios) e.siguiente else null
+        when {
+            pendiente != null -> marcarTramo(h, dia, pendiente.indice)
+            e.varios || e.cumplido -> {
+                val ultimo = d.registrosDe(h.id, dia).maxByOrNull { it.id } ?: return true
+                if (ultimo.segundos > 0 && !borrarTiempo) return false
+                dao.borrarRegistro(ultimo.id)
+            }
+            h.tipo == TipoHabito.MEDIBLE -> sumar(h, dia, h.paso)
+            else -> dao.agregar(registro(h, dia, 1.0, Registro.SIN_TRAMO))
+        }
+        dao.borrarCambio(h.id, dia, Registro.SIN_TRAMO)
+        return true
+    }
+
+    /** Marca o desmarca un horario. */
+    suspend fun marcarTramo(h: Habito, dia: Long, tramo: Int) {
+        val d = foto()
+        val base = Reglas.horariosBase(h, d.horariosDe(h.id))
+        if (d.registrosDe(h.id, dia).any { it.tramo == tramo }) dao.borrarTramo(h.id, dia, tramo)
+        else dao.agregar(registro(h, dia, Reglas.porcion(h, base, tramo), tramo))
+    }
+
+    /** Pone el total de un día. Sirve para corregir días pasados. */
+    suspend fun fijar(h: Habito, dia: Long, valor: Double) {
+        dao.fijarDia(h.id, dia, if (valor > 0) registro(h, dia, valor, Registro.SIN_TRAMO) else null)
+        dao.borrarCambio(h.id, dia, Registro.SIN_TRAMO)
+    }
+
+    suspend fun deshacer(h: Habito, dia: Long) {
+        foto().registrosDe(h.id, dia).maxByOrNull { it.id }?.let { dao.borrarRegistro(it.id) }
+    }
+
+    /** Guarda una sesión de tiempo. Suma a la meta si el hábito se mide en tiempo, y marca los de sí o no. */
+    suspend fun guardarTiempo(h: Habito, dia: Long, inicio: Long, segundos: Long, tramo: Int) {
+        val porUnidad = Unidades.de(h.unidad).segundos
+        val valor = when {
+            h.tipo != TipoHabito.MEDIBLE -> 1.0
+            porUnidad > 0 -> segundos.toDouble() / porUnidad
+            else -> 0.0
+        }
+        // Si se mide en otra cosa, como km, el tiempo se guarda pero no completa ningún horario.
+        val lugar = if (h.tipo == TipoHabito.MEDIBLE && porUnidad == 0) Registro.SIN_TRAMO else tramo
+        dao.agregar(registro(h, dia, valor, lugar).copy(segundos = segundos, inicio = inicio))
+    }
+
+    suspend fun borrarRegistro(id: Long) = dao.borrarRegistro(id)
+
+    // --- Cambios de un solo día ---
+
+    suspend fun mover(h: Habito, dia: Long, tramo: Int, inicio: Int) =
+        dao.ponerCambio(CambioDia(habitoId = h.id, dia = dia, tramo = tramo, inicio = inicio))
+
+    suspend fun quitarCambio(h: Habito, dia: Long, tramo: Int) = dao.borrarCambio(h.id, dia, tramo)
+
+    suspend fun omitir(h: Habito, dia: Long, tramo: Int, omitido: Boolean) {
+        val inicio = foto().cambiosDe(h.id, dia).firstOrNull { it.tramo == tramo }?.inicio
+        dao.ponerCambio(CambioDia(habitoId = h.id, dia = dia, tramo = tramo, inicio = inicio, omitido = omitido))
+    }
+
+    // --- Tareas ---
+
+    suspend fun guardar(t: Tarea): Long =
+        dao.poner(if (t.id == 0L) t.copy(orden = dao.ordenAlInicio()) else t)
+
+    suspend fun alternar(t: Tarea) = dao.poner(t.copy(hecha = !t.hecha, hechaEn = if (t.hecha) 0 else System.currentTimeMillis()))
+    suspend fun borrar(t: Tarea) = dao.borrar(t)
+    suspend fun limpiarHechas(lista: Long) = dao.limpiarHechas(lista)
+
+    suspend fun guardar(l: ListaTareas): Long = dao.poner(l)
+
+    suspend fun borrarLista(id: Long) {
+        dao.borrarTareasDe(id)
+        dao.borrarLista(id)
+    }
+
+    suspend fun reemplazarTodo(r: Respaldo) = dao.reemplazarTodo(
+        r.habitos, r.horarios, r.registros, r.cambios, r.tareas,
+        r.listas.ifEmpty { listOf(ListaTareas(1, "Mis tareas")) },
+    )
+}

@@ -1,0 +1,204 @@
+package com.edwardgmx.orbita.ui.pantallas
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.edwardgmx.orbita.datos.Datos
+import com.edwardgmx.orbita.dominio.Dia
+import com.edwardgmx.orbita.dominio.Elemento
+import com.edwardgmx.orbita.dominio.Fechas
+import com.edwardgmx.orbita.dominio.Forma
+import com.edwardgmx.orbita.dominio.MINUTOS_DIA
+import com.edwardgmx.orbita.dominio.Origen
+import com.edwardgmx.orbita.dominio.Reglas
+import com.edwardgmx.orbita.orbita
+import com.edwardgmx.orbita.reloj.Centro
+import com.edwardgmx.orbita.reloj.ColoresReloj
+import com.edwardgmx.orbita.reloj.EstadoReloj
+import com.edwardgmx.orbita.reloj.NivelReloj
+import com.edwardgmx.orbita.ui.Frases
+import com.edwardgmx.orbita.ui.Ir
+import com.edwardgmx.orbita.ui.LocalAhora
+import com.edwardgmx.orbita.ui.LocalDatos
+import com.edwardgmx.orbita.ui.componentes.BotonIcono
+import com.edwardgmx.orbita.ui.componentes.Encabezado
+import com.edwardgmx.orbita.ui.componentes.Gris
+import com.edwardgmx.orbita.ui.componentes.RelojVista
+import com.edwardgmx.orbita.ui.componentes.Segmentos
+import com.edwardgmx.orbita.ui.componentes.Texto
+import com.edwardgmx.orbita.ui.componentes.Vacio
+import com.edwardgmx.orbita.ui.componentes.relojDeHoy
+import com.edwardgmx.orbita.ui.recordarEventos
+import com.edwardgmx.orbita.ui.tema.Orbita
+
+@Composable
+fun PantallaReloj(ir: Ir) {
+    val app = LocalContext.current.orbita
+    val d = LocalDatos.current
+    val ahora = LocalAhora.current
+    val aj = Orbita.ajustes
+    val c = Orbita.colores
+    var corrido by rememberSaveable { mutableLongStateOf(0) }
+    val dia = ahora.dia + corrido
+    val esHoy = corrido == 0L
+    val eventos = recordarEventos(dia, dia + 1)
+    val elementos = remember(d, eventos, dia) { Dia.conManana(d, eventos, dia) }
+    var elegida by remember(dia) { mutableStateOf<String?>(null) }
+
+    val pendientes = if (esHoy) Dia.pendientes(elementos, ahora.minuto) else elementos.filter { it.inicio < MINUTOS_DIA }
+    val principal = elementos.firstOrNull { it.clave == elegida }
+        ?: if (esHoy) Dia.enCurso(elementos, ahora.minuto) ?: Dia.siguiente(elementos, ahora.minuto) else null
+    val estado = if (esHoy) relojDeHoy(elementos, ahora.minuto, aj.reloj12, aj.sueno, c.oscuro, elegido = elegida)
+    else {
+        val n = elementos.count { it.inicio < MINUTOS_DIA && it.forma != Forma.FRANJA }
+        EstadoReloj(
+            ahora = null, elementos = elementos, modo12 = aj.reloj12, sueno = aj.sueno, elegido = elegida,
+            centro = Centro(Fechas.muyCorta(dia), if (n == 0) "Día libre" else if (n == 1) "1 cosa con hora" else "$n cosas con hora"),
+        )
+    }
+
+    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Encabezado("Reloj del día", ir::atras) {
+            Segmentos(listOf("12 h", "24 h"), if (aj.reloj12) 0 else 1, { i -> app.ajustes.cambiar { it.copy(reloj12 = i == 0) } }, llenar = false)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BotonIcono("atras", "Día anterior", { corrido-- }, icono = 18.dp, color = c.gris)
+            Box(
+                Modifier.widthIn(min = 200.dp).clip(Orbita.formas.r(12)).clickable(enabled = !esHoy) { corrido = 0 }.heightIn(min = 40.dp),
+                contentAlignment = Alignment.Center,
+            ) { Gris(if (esHoy) "Hoy, ${Fechas.larga(dia).lowercase()}" else Fechas.larga(dia)) }
+            BotonIcono("adelante", "Día siguiente", { corrido++ }, icono = 18.dp, color = c.gris)
+        }
+        RelojVista(estado, NivelReloj.COMPLETO, Modifier.widthIn(max = 440.dp).fillMaxWidth().padding(horizontal = 10.dp)) { e -> elegida = e?.clave }
+        Column(Modifier.padding(horizontal = 16.dp).padding(top = 10.dp, bottom = 24.dp)) {
+            if (principal != null) {
+                TarjetaSiguiente(
+                    principal, elementos, if (esHoy) ahora.minuto else -1,
+                    Modifier.clip(Orbita.formas.r(26)).clickable { abrirElemento(principal, d.habito(principal.refId)?.let { Reglas.evaluar(d, it, dia).varios } == true, d, ir) },
+                )
+            }
+            if (elementos.isEmpty()) Vacio("reloj", "Nada con hora", "Pon hora a un hábito o a una tarea, o conecta tu calendario, y lo verás aquí.", accion = "Conectar calendario", alTocar = { ir.a("calendarios") })
+            Seguidos(pendientes.filter { it.clave != principal?.clave }, principal, if (esHoy) ahora.minuto else null, aj.sueno.inicio.takeIf { aj.suenoActivo }) { e ->
+                if (e.origen == Origen.EVENTO) elegida = e.clave
+                else abrirElemento(e, d.habito(e.refId)?.let { Reglas.evaluar(d, it, dia).varios } == true, d, ir)
+            }
+        }
+    }
+}
+
+fun abrirElemento(e: Elemento, varios: Boolean, d: Datos, ir: Ir) {
+    when (e.origen) {
+        Origen.HABITO -> d.habito(e.refId)?.let { ir.habito(it, varios) }
+        Origen.TAREA -> ir.tarea(e.refId)
+        else -> Unit
+    }
+}
+
+/** Lista de lo que viene, con el rato libre entre una cosa y otra. */
+@Composable
+private fun Seguidos(lista: List<Elemento>, primero: Elemento?, ahora: Int?, dormir: Int?, alTocar: (Elemento) -> Unit) {
+    val c = Orbita.colores
+    val colores = ColoresReloj.de(c.oscuro)
+    var fin = primero?.fin ?: ahora
+    for (e in lista) {
+        val libre = fin?.let { e.inicio - it }
+        if (e.forma != Forma.FRANJA && libre != null && libre >= 5 && e.inicio < MINUTOS_DIA) {
+            Row(Modifier.height(26.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(20.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(2.dp, 24.dp).background(c.borde)) }
+                Spacer(Modifier.width(12.dp))
+                Gris("${Fechas.duracion(libre)} ${if (libre < 60 || libre % 60 != 0 || libre >= 120) "libres" else "libre"}", tam = 13)
+            }
+        }
+        if (e.forma != Forma.FRANJA) fin = maxOf(fin ?: e.fin, e.fin)
+        FilaElemento(e, Color(colores.marca(e)), ahora, Modifier.clickable { alTocar(e) })
+    }
+    if (dormir != null && (ahora == null || ahora < dormir) && (lista.isNotEmpty() || primero != null)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(20.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(14.dp, 34.dp).clip(RoundedCornerShape(7.dp)).background(c.borde)) }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Texto("Dormir", peso = FontWeight.SemiBold)
+                Gris(Fechas.hora(dormir), tam = 13)
+            }
+            if (ahora != null) Texto("en ${Fechas.duracion(dormir - ahora)}", tam = 14, peso = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+fun FilaElemento(e: Elemento, color: Color, ahora: Int?, modifier: Modifier = Modifier) {
+    val c = Orbita.colores
+    Row(Modifier.fillMaxWidth().clip(Orbita.formas.r(14)).then(modifier).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(20.dp), contentAlignment = Alignment.Center) { Marca(e, color) }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Texto(e.titulo, peso = FontWeight.SemiBold, lineas = 1, color = if (e.hecho) c.gris else c.tinta)
+            Gris(descripcion(e), tam = 13, lineas = 1)
+        }
+        Spacer(Modifier.width(10.dp))
+        val derecha = when {
+            e.hecho -> "hecho"
+            ahora == null -> ""
+            e.forma == Forma.FRANJA -> Frases.parte(e.inicio, e.fin).lowercase()
+            else -> Frases.falta(e, ahora)
+        }
+        if (derecha.isNotEmpty()) Texto(derecha, tam = 14, peso = FontWeight.SemiBold, lineas = 1)
+    }
+}
+
+/** La misma forma que tiene en el reloj: bloque, punto, cuadrito o franja. */
+@Composable
+fun Marca(e: Elemento, color: Color) {
+    val punto = e.forma == Forma.PUNTO
+    val forma = when {
+        punto && e.origen == Origen.TAREA -> RoundedCornerShape(5.dp)
+        punto -> RoundedCornerShape(9.dp)
+        else -> RoundedCornerShape(7.dp)
+    }
+    val base = when {
+        punto -> Modifier.size(18.dp)
+        e.forma == Forma.FRANJA -> Modifier.size(5.dp, 38.dp)
+        else -> Modifier.size(14.dp, 38.dp)
+    }
+    if (punto && !e.hecho) Box(base.border(2.5.dp, color, forma)) else Box(base.clip(forma).background(color.copy(alpha = if (e.hecho) 0.6f else 1f)))
+}
+
+fun descripcion(e: Elemento): String = when {
+    e.forma == Forma.FRANJA -> listOf(e.nota, "sin hora fija").filter { it.isNotEmpty() }.joinToString(", ")
+    e.origen == Origen.TAREA && e.duracion == 0 -> "${Frases.horario(e)}, tarea"
+    e.duracion > 0 -> "${Frases.horario(e.copy(fin = e.inicio))}, dura ${Fechas.duracion(e.duracion)}"
+    e.nota.isNotEmpty() -> "${Frases.horario(e)}, ${e.nota}"
+    else -> Frases.horario(e)
+}

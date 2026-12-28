@@ -1,0 +1,153 @@
+package com.edwardgmx.orbita.dominio
+
+import com.edwardgmx.orbita.datos.Datos
+import com.edwardgmx.orbita.datos.Evento
+import com.edwardgmx.orbita.datos.ModoHorario
+import com.edwardgmx.orbita.datos.TipoHabito
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
+
+enum class Origen { EVENTO, HABITO, TAREA, SUENO }
+
+/** BLOQUE tiene duración, PUNTO es una hora exacta y FRANJA es una parte del día sin hora fija. */
+enum class Forma { BLOQUE, PUNTO, FRANJA }
+
+/** Algo que se ve en el reloj y en el plan. Los minutos se cuentan desde las 0:00 del día y pueden pasar de 1440. */
+data class Elemento(
+    val clave: String,
+    val origen: Origen,
+    val forma: Forma,
+    val titulo: String,
+    val inicio: Int,
+    val fin: Int,
+    /** Índice de la paleta si es un hábito, o color completo si viene del calendario. */
+    val color: Int = 0,
+    val dePaleta: Boolean = false,
+    val icono: String = "",
+    val hecho: Boolean = false,
+    val refId: Long = 0,
+    val tramo: Int = -1,
+    val dia: Long = 0,
+    val nota: String = "",
+) {
+    val duracion: Int get() = fin - inicio
+}
+
+data class Sueno(val activo: Boolean = true, val inicio: Int = 23 * 60, val fin: Int = 7 * 60)
+
+/** Lo que dice el centro del reloj. */
+data class Momento(val hora: Int, val linea: String, val titulo: String, val elemento: Elemento?, val enCurso: Boolean)
+
+object Dia {
+    /** Todo lo del día con hora, en orden. */
+    fun elementos(datos: Datos, eventos: List<Evento>, dia: Long, zona: ZoneId = ZoneId.systemDefault()): List<Elemento> {
+        val salida = mutableListOf<Elemento>()
+        val cero = LocalDate.ofEpochDay(dia).atStartOfDay()
+
+        for (e in eventos) {
+            if (e.todoElDia) continue
+            val a = minutos(cero, e.inicio, zona)
+            val b = minutos(cero, e.fin, zona)
+            if (a >= MINUTOS_DIA || b <= 0 && a < 0 || b < 0) continue
+            val inicio = a.coerceAtLeast(0)
+            val fin = maxOf(b, inicio)
+            salida += Elemento(
+                clave = "e${e.id}-${e.inicio}", origen = Origen.EVENTO,
+                forma = if (fin > inicio) Forma.BLOQUE else Forma.PUNTO,
+                titulo = e.titulo.ifBlank { "Sin título" }, inicio = inicio, fin = fin,
+                color = e.color, icono = Iconografia.paraEvento(e.titulo), refId = e.id, dia = dia, nota = e.lugar,
+            )
+        }
+
+        for (h in datos.activos) {
+            if (!h.enReloj || h.modo == ModoHorario.LIBRE) continue
+            val estado = Reglas.evaluar(datos, h, dia)
+            if (!estado.toca && !estado.cumplido || estado.omitido) continue
+            val nota = if (h.tipo == TipoHabito.MEDIBLE && h.meta > 0) Unidades.cantidad(h.meta, h.unidad) else ""
+            if (h.modo == ModoHorario.PARTE) {
+                salida += Elemento(
+                    clave = "h${h.id}", origen = Origen.HABITO, forma = Forma.FRANJA, titulo = h.nombre,
+                    inicio = h.parteInicio, fin = h.parteFin, color = h.color, dePaleta = true, icono = h.icono,
+                    hecho = estado.cumplido, refId = h.id, dia = dia, nota = nota,
+                )
+            } else {
+                for (t in estado.tramos) {
+                    if (t.omitido && !t.hecho) continue
+                    salida += Elemento(
+                        clave = "h${h.id}-${t.indice}", origen = Origen.HABITO,
+                        forma = if (t.duracion > 0) Forma.BLOQUE else Forma.PUNTO, titulo = h.nombre,
+                        inicio = t.inicio, fin = t.fin, color = h.color, dePaleta = true, icono = h.icono,
+                        hecho = t.hecho || estado.cumplido, refId = h.id, tramo = t.indice, dia = dia, nota = nota,
+                    )
+                }
+            }
+        }
+
+        for (t in datos.tareas) {
+            val hora = t.hora ?: continue
+            if (t.dia != dia) continue
+            salida += Elemento(
+                clave = "t${t.id}", origen = Origen.TAREA,
+                forma = if (t.duracion > 0) Forma.BLOQUE else Forma.PUNTO, titulo = t.titulo,
+                inicio = hora, fin = hora + t.duracion, icono = "tarea", hecho = t.hecha, refId = t.id, dia = dia,
+            )
+        }
+        return salida.sortedWith(compareBy({ it.inicio }, { it.fin }, { it.clave }))
+    }
+
+    /** Lo de este día y el siguiente, para la vista de 12 horas que cruza la medianoche. */
+    fun conManana(datos: Datos, eventos: List<Evento>, dia: Long, zona: ZoneId = ZoneId.systemDefault()): List<Elemento> {
+        val hoy = elementos(datos, eventos, dia, zona)
+        val manana = elementos(datos, eventos, dia + 1, zona)
+            .filter { m -> m.inicio > 0 || hoy.none { it.clave == m.clave } }
+            .map { it.copy(clave = it.clave + "m", inicio = it.inicio + MINUTOS_DIA, fin = it.fin + MINUTOS_DIA) }
+        return hoy + manana
+    }
+
+    fun todoElDia(eventos: List<Evento>, dia: Long): List<Evento> = eventos.filter { e ->
+        // El calendario guarda estos eventos en hora universal, y el final es el día siguiente.
+        e.todoElDia && diaUtc(e.inicio) <= dia && dia < maxOf(diaUtc(e.fin), diaUtc(e.inicio) + 1)
+    }
+
+    private fun diaUtc(ms: Long): Long = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()
+
+    private fun minutos(cero: LocalDateTime, ms: Long, zona: ZoneId): Int =
+        ChronoUnit.MINUTES.between(cero, LocalDateTime.ofInstant(Instant.ofEpochMilli(ms), zona))
+            .coerceIn(-100_000L, 100_000L).toInt()
+
+    /** Lo que está pasando ahora: un bloque sin terminar que ya empezó. */
+    fun enCurso(elementos: List<Elemento>, ahora: Int): Elemento? =
+        elementos.filter { it.forma == Forma.BLOQUE && !it.hecho && it.inicio <= ahora && ahora < it.fin }
+            .maxByOrNull { it.inicio }
+
+    fun siguiente(elementos: List<Elemento>, ahora: Int): Elemento? =
+        elementos.firstOrNull { it.forma != Forma.FRANJA && !it.hecho && it.inicio > ahora }
+
+    /** Lo pendiente después de ahora, sin contar franjas ya terminadas. */
+    fun pendientes(elementos: List<Elemento>, ahora: Int): List<Elemento> =
+        elementos.filter { !it.hecho && (if (it.forma == Forma.FRANJA) it.fin > ahora else it.inicio > ahora) }
+
+    /** Minutos libres entre el final de [e] y lo que sigue, o null si nada sigue. */
+    fun libreDespues(elementos: List<Elemento>, e: Elemento, sueno: Sueno): Int? {
+        val proximo = elementos.filter { it.clave != e.clave && it.forma != Forma.FRANJA && it.inicio >= e.fin }.minOfOrNull { it.inicio }
+        val choca = elementos.any { it.clave != e.clave && it.forma == Forma.BLOQUE && it.inicio < e.fin && it.fin > e.fin }
+        if (choca) return 0
+        val dormir = if (sueno.activo && sueno.inicio >= e.fin) sueno.inicio else null
+        val limite = listOfNotNull(proximo, dormir).minOrNull() ?: return null
+        return limite - e.fin
+    }
+
+    fun momento(elementos: List<Elemento>, ahora: Int): Momento {
+        enCurso(elementos, ahora)?.let {
+            return Momento(ahora, "Quedan ${Fechas.duracion(it.fin - ahora)}", it.titulo, it, enCurso = true)
+        }
+        siguiente(elementos, ahora)?.let {
+            return Momento(ahora, "En ${Fechas.duracion(it.inicio - ahora)}", it.titulo, it, enCurso = false)
+        }
+        return Momento(ahora, if (elementos.any { it.inicio < MINUTOS_DIA }) "Nada más por hoy" else "Día libre", "", null, enCurso = false)
+    }
+}
