@@ -85,6 +85,14 @@ class Repositorio(private val dao: OrbitaDao, ambito: CoroutineScope) {
         true
     }
 
+    /** Como [tocar], pero en los medibles suma de una vez lo que falta para la meta. Es la palomita del plan. */
+    suspend fun completar(h: Habito, dia: Long): Boolean {
+        val e = Reglas.evaluar(foto(), h, dia)
+        if (e.cumplido || !e.medible || e.meta <= 0) return tocar(h, dia)
+        sumar(h, dia, e.meta - e.valor)
+        return true
+    }
+
     /** Marca o desmarca un horario. */
     suspend fun marcarTramo(h: Habito, dia: Long, tramo: Int) = turno.withLock { marcar(h, dia, tramo) }
 

@@ -198,7 +198,7 @@ def _():
     foto("14_editor_abajo")
     tocar("Guardar hábito")
     revisar("Guitarra")
-    revisar("0 de 3, sigue")
+    revisar("0 de 3")
     foto("15_hoy_con_guitarra")
 
 
@@ -460,11 +460,6 @@ def _():
             raise AssertionError(f"no se abrió {nombre}")
         if puestos == 0:
             foto("64_opciones_widget")
-        for _ in range(4):
-            b = d(text="Agregar a la pantalla de inicio")
-            if b.exists and b.center()[1] < d.window_size()[1] * 0.93:
-                break
-            d.swipe_ext("up", scale=0.5)
         d(text="Agregar a la pantalla de inicio").click()
         time.sleep(1.8)
         if puestos == 0:

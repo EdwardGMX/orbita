@@ -38,7 +38,6 @@ import com.edwardgmx.orbita.ui.LocalAhora
 import com.edwardgmx.orbita.ui.LocalDatos
 import com.edwardgmx.orbita.ui.componentes.BotonIcono
 import com.edwardgmx.orbita.ui.componentes.CeldaDia
-import com.edwardgmx.orbita.ui.componentes.Confirmar
 import com.edwardgmx.orbita.ui.componentes.DialogoNumero
 import com.edwardgmx.orbita.ui.componentes.Ficha
 import com.edwardgmx.orbita.ui.componentes.Gris
@@ -165,9 +164,7 @@ fun EditarDia(h: Habito, dia: Long, ir: Ir, alCerrar: () -> Unit) {
             h.nombre, e.valor.takeIf { it > 0 }, h.unidad, "Guardar", { v -> accion(true) { repo.fijar(h, dia, v) } }, alCerrar,
             nota = "Total del ${Fechas.larga(dia).lowercase()}" + if (e.segundos > 0) ". Reemplaza las sesiones de tiempo de ese día." else "", permiteCero = true,
         )
-        e.cumplido && d.registrosDe(h.id, dia).maxByOrNull { it.id }?.let { it.segundos > 0 } == true -> Confirmar(
-            "¿Quitar esta marca?", "Se borra también el tiempo que registraste ese día.", "Quitar", { accion(true) { repo.tocar(h, dia, borrarTiempo = true) } }, alCerrar,
-        )
+        e.cumplido && d.registrosDe(h.id, dia).maxByOrNull { it.id }?.let { it.segundos > 0 } == true -> ConfirmarQuitarTiempo(h, dia, alCerrar)
         else -> LaunchedEffect(Unit) {
             accion(true) { repo.tocar(h, dia) }
             alCerrar()
