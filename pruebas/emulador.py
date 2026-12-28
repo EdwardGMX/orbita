@@ -1,0 +1,466 @@
+"""Usa la app como lo haría una persona, en un Android simulado, y guarda capturas de cada pantalla."""
+import os
+import re
+import subprocess
+import sys
+import time
+import traceback
+
+import uiautomator2 as u2
+
+APP = "com.edwardgmx.orbita"
+SALIDA = sys.argv[1] if len(sys.argv) > 1 else "capturas"
+SOLO = sys.argv[2].split(",") if len(sys.argv) > 2 and sys.argv[2] else []
+os.makedirs(SALIDA, exist_ok=True)
+fallas, notas = [], []
+
+
+def adb(*a, entrada=None):
+    r = subprocess.run(["adb", *a], capture_output=True, text=True, input=entrada, timeout=180)
+    return (r.stdout + r.stderr).strip()
+
+
+def sh(c):
+    return adb("shell", c)
+
+
+d = u2.connect()
+d.settings["wait_timeout"] = 8
+d.settings["operation_delay"] = (0, 0.25)
+
+
+def foto(nombre):
+    time.sleep(0.5)
+    d.screenshot(f"{SALIDA}/{nombre}.png")
+
+
+def nodo(texto):
+    """Busca por texto exacto, por descripción y al final por texto parcial."""
+    for s in ({"text": texto}, {"description": texto}, {"textContains": texto}, {"descriptionContains": texto}):
+        n = d(**s)
+        if n.exists:
+            return n
+    return None
+
+
+def hay(texto, espera=6):
+    fin = time.time() + espera
+    while time.time() < fin:
+        if nodo(texto) is not None:
+            return True
+        time.sleep(0.25)
+    return False
+
+
+def tocar(texto, espera=8, cual=0):
+    if not hay(texto, espera):
+        raise AssertionError(f"no aparece «{texto}»")
+    n = nodo(texto)
+    n[cual].click() if cual else n.click()
+    time.sleep(0.35)
+
+
+def bajar_hasta(texto, veces=9, arriba=False):
+    for _ in range(veces):
+        n = nodo(texto)
+        if n is not None:
+            y = n.center()[1] if hasattr(n, "center") else 0
+            ancho, alto = d.window_size()
+            if alto * 0.08 < y < alto * 0.86:
+                return
+        d.swipe_ext("down" if arriba else "up", scale=0.55)
+        time.sleep(0.3)
+    if nodo(texto) is None:
+        raise AssertionError(f"no se encontró «{texto}» al bajar")
+
+
+def revisar(texto, espera=6):
+    if not hay(texto, espera):
+        raise AssertionError(f"debía verse «{texto}»")
+
+
+def atras():
+    d.press("back")
+    time.sleep(0.4)
+
+
+def abrir(ruta=None):
+    extra = f" --es ruta '{ruta}'" if ruta else ""
+    sh(f"am start -W -n {APP}/.MainActivity{extra}")
+    time.sleep(0.9)
+
+
+def viva():
+    caida = adb("logcat", "-d", "-b", "crash")
+    if APP in caida:
+        adb("logcat", "-b", "crash", "-c")
+        raise AssertionError("la app se cerró:\n" + "\n".join(caida.splitlines()[:40]))
+
+
+def paso(nombre):
+    def deco(f):
+        if SOLO and nombre not in SOLO:
+            return f
+        t = time.time()
+        try:
+            f()
+            viva()
+            print(f"BIEN   {nombre} ({time.time() - t:.0f} s)", flush=True)
+        except Exception as e:  # noqa: BLE001
+            fallas.append(nombre)
+            print(f"FALLA  {nombre}: {e}", flush=True)
+            traceback.print_exc(limit=3)
+            try:
+                d.screenshot(f"{SALIDA}/falla_{re.sub(r'[^a-z0-9]+', '_', nombre.lower())}.png")
+                textos = re.findall(r'(?:text|content-desc)="([^"]+)"', d.dump_hierarchy())
+                print("       en pantalla:", " | ".join(textos)[:1500], flush=True)
+            except Exception:  # noqa: BLE001
+                pass
+            try:
+                viva()
+            except AssertionError as c:
+                print(c, flush=True)
+        return f
+    return deco
+
+
+@paso("bienvenida")
+def _():
+    sh(f"pm clear {APP}")
+    abrir()
+    revisar("Empezar", 15)
+    foto("01_bienvenida")
+    tocar("Empezar")
+    revisar("Dos permisos, si quieres")
+    foto("02_permisos")
+    for _ in range(2):
+        tocar("Permitir")
+        time.sleep(1)
+        b = d(resourceId="com.android.permissioncontroller:id/permission_allow_button")
+        if not b.wait(timeout=6):
+            raise AssertionError("no salió la pregunta del permiso")
+        b.click()
+        time.sleep(0.8)
+    revisar("Permitido")
+    foto("03_permisos_listos")
+    tocar("Continuar")
+    tocar("Tomar agua")
+    tocar("Leer")
+    foto("04_primeros_habitos")
+    tocar("Empezar con 2 hábitos")
+    revisar("Tus hábitos", 10)
+    revisar("Tomar agua")
+    foto("05_hoy_nuevo")
+
+
+@paso("marcar y deshacer")
+def _():
+    tocar("Sumar 250 ml a Tomar agua")
+    revisar("0.25 de 2 L")
+    d(text="Tomar agua").long_click()
+    revisar("Deshacer lo último")
+    foto("06_menu_habito")
+    tocar("Deshacer lo último")
+    revisar("0 de 2 L")
+
+
+@paso("crear hábito con varios horarios")
+def _():
+    tocar("Agregar")
+    foto("07_agregar")
+    tocar("Hábito")
+    d(description="Nombre del hábito").click()
+    d.send_keys("Guitarra")
+    d.press("back")
+    time.sleep(0.4)
+    tocar("Medible")
+    tocar("min")
+    foto("08_nuevo_habito")
+    tocar("Cuándo")
+    tocar("Hora exacta")
+    time.sleep(0.5)
+    foto("09_cuando_hora")
+    tocar("Parte del día")
+    foto("10_cuando_parte")
+    tocar("Hora exacta")
+    bajar_hasta("Agregar otro horario")
+    tocar("Agregar otro horario")
+    revisar("Varios horarios")
+    tocar("Agregar otro horario")
+    foto("11_varios_horarios")
+    tocar("Cada cierto tiempo")
+    foto("12_cada_cierto_tiempo")
+    tocar("Yo elijo las horas")
+    tocar("Listo")
+    revisar("Guardar hábito")
+    foto("13_editor_listo")
+    bajar_hasta("Icono y color")
+    foto("14_editor_abajo")
+    tocar("Guardar hábito")
+    revisar("Guitarra")
+    foto("15_hoy_con_guitarra")
+
+
+@paso("respaldo: guardar")
+def _():
+    abrir("respaldo")
+    revisar("Guardar una copia")
+    foto("16_respaldo")
+    tocar("Elegir dónde guardar")
+    b = d(resourceId="android:id/button1")
+    if not b.wait(timeout=12):
+        raise AssertionError("no abrió el selector de archivos")
+    foto("17_selector_guardar")
+    b.click()
+    revisar("Respaldo guardado.", 10)
+    archivos = sh("ls /sdcard/Download")
+    if "orbita-20" not in archivos:
+        notas.append(f"en Descargas hay: {archivos}")
+
+
+@paso("respaldo: recuperar")
+def _():
+    adb("push", "app/build/orbita-ejemplo.json", "/sdcard/Download/orbita-ejemplo.json")
+    sh("content call --uri content://media/ --method scan_volume --arg external_primary")
+    abrir("respaldo")
+    tocar("Elegir archivo")
+    time.sleep(2.5)
+    if not hay("orbita-ejemplo.json", 4):
+        menu = d(descriptionMatches="(?i)(mostrar ra.ces|show roots)")
+        if menu.exists:
+            menu.click()
+            time.sleep(0.8)
+        d(textMatches="(?i)(descargas|downloads)").click()
+    tocar("orbita-ejemplo.json", 10)
+    revisar("¿Usar este respaldo?", 10)
+    foto("18_confirmar_respaldo")
+    tocar("Usar respaldo")
+    revisar("Listo, tus datos están de vuelta.", 12)
+
+
+@paso("hoy")
+def _():
+    abrir("hoy")
+    revisar("Ejercicio", 10)
+    foto("20_hoy")
+    d.swipe_ext("up", scale=0.8)
+    foto("21_hoy_abajo")
+    d.swipe_ext("down", scale=0.9)
+
+
+@paso("reloj del día")
+def _():
+    abrir("reloj")
+    revisar("Reloj del día")
+    foto("22_reloj_24")
+    tocar("12 h")
+    foto("23_reloj_12")
+    d.swipe_ext("up", scale=0.7)
+    foto("24_reloj_lista")
+    d.swipe_ext("down", scale=0.9)
+    tocar("24 h")
+    tocar("Día siguiente")
+    foto("25_reloj_manana")
+
+
+@paso("plan")
+def _():
+    abrir("plan")
+    time.sleep(1)
+    foto("26_plan")
+    d.swipe_ext("up", scale=0.7)
+    foto("27_plan_abajo")
+
+
+@paso("tareas")
+def _():
+    abrir("tareas")
+    revisar("Enviar el reporte")
+    foto("28_tareas")
+    tocar("Agregar una tarea")
+    d.send_keys("Llamar al banco")
+    tocar("Agregar tarea")
+    revisar("Llamar al banco")
+    d.press("back")
+    tocar("Completar Llamar al banco") if hay("Completar Llamar al banco", 1) else None
+    tocar("Enviar el reporte")
+    revisar("Guardar tarea")
+    foto("29_editar_tarea")
+    d.swipe_ext("up", scale=0.6)
+    foto("30_editar_tarea_abajo")
+    atras()
+
+
+@paso("hábitos")
+def _():
+    abrir("habitos")
+    revisar("Estudiar")
+    foto("31_habitos")
+    tocar("Ordenar hábitos")
+    foto("32_ordenar")
+    tocar("Terminar de ordenar")
+    tocar("Estudiar")
+    revisar("días de racha", 6)
+    foto("33_detalle")
+    d.swipe_ext("up", scale=0.8)
+    foto("34_detalle_abajo")
+    tocar("Horarios de hoy")
+    revisar("Mover el que sigue")
+    foto("35_sesiones")
+    tocar("Marcar el de las 6:00 pm")
+    revisar("Meta cumplida")
+    foto("36_sesiones_hechas")
+    tocar("Desmarcar el de las 6:00 pm")
+
+
+@paso("cantidad")
+def _():
+    abrir("cantidad/2")
+    revisar("de 2.5 L")
+    foto("37_cantidad")
+    tocar("+500 ml")
+    time.sleep(1)
+    foto("38_cantidad_mas")
+    tocar("Deshacer")
+    tocar("Otra cantidad")
+    foto("39_otra_cantidad")
+    tocar("Cancelar")
+
+
+@paso("cronómetro")
+def _():
+    abrir("tiempo?habito=3")
+    revisar("Iniciar")
+    foto("40_cronometro")
+    tocar("Iniciar")
+    time.sleep(8)
+    foto("41_cronometro_corre")
+    tocar("Pausar")
+    revisar("En pausa")
+    tocar("Continuar")
+    time.sleep(1)
+    n = sh("dumpsys notification --noredact")
+    if "En marcha" not in n:
+        raise AssertionError("falta la notificación del cronómetro")
+    tocar("Terminar")
+    revisar("Se guardaron")
+    foto("42_cronometro_guardado")
+
+
+@paso("cuenta regresiva y manual")
+def _():
+    abrir("tiempo?habito=3")
+    tocar("Regresiva")
+    foto("43_regresiva")
+    tocar("Manual")
+    foto("44_manual_horario")
+    tocar("Por duración")
+    tocar("+15 min")
+    foto("45_manual_duracion")
+    tocar("Guardar tiempo")
+    time.sleep(1)
+
+
+@paso("avances")
+def _():
+    abrir("avances")
+    revisar("de tus metas cumplidas")
+    foto("46_avances_mes")
+    d.swipe_ext("up", scale=0.8)
+    foto("47_avances_abajo")
+    d.swipe_ext("down", scale=0.9)
+    tocar("Semana")
+    foto("48_avances_semana")
+    tocar("Año")
+    foto("49_avances_anio")
+
+
+@paso("personalizar")
+def _():
+    abrir("personalizar")
+    foto("50_personalizar")
+    d.swipe_ext("up", scale=0.8)
+    foto("51_personalizar_abajo")
+    d.swipe_ext("down", scale=0.9)
+    d.swipe_ext("down", scale=0.9)
+    tocar("Claro")
+    foto("52_personalizar_claro")
+    abrir("hoy")
+    foto("53_hoy_claro")
+    abrir("reloj")
+    foto("54_reloj_claro")
+    abrir("habitos")
+    foto("55_habitos_claro")
+    abrir("avances")
+    foto("56_avances_claro")
+    abrir("detalle/3")
+    foto("57_detalle_claro")
+    abrir("tiempo?habito=3")
+    foto("58_tiempo_claro")
+    abrir("personalizar")
+    tocar("Oscuro")
+    abrir("calendarios")
+    revisar("Solo lectura")
+    foto("59_calendarios")
+    d.swipe_ext("up", scale=0.8)
+    foto("60_calendarios_abajo")
+    abrir("recordatorios")
+    revisar("Hábitos que te avisan")
+    foto("61_recordatorios")
+    abrir("archivados")
+    foto("62_archivados")
+
+
+@paso("catálogo de widgets")
+def _():
+    abrir("widgets")
+    revisar("Reloj y agenda")
+    for i in range(7):
+        foto(f"63_widgets_{i + 1}")
+        d.swipe_ext("up", scale=0.8)
+        time.sleep(0.4)
+
+
+@paso("recordatorio a su hora")
+def _():
+    d.press("home")
+    sh("date " + time.strftime("%m%d1749%Y.45"))
+    sh(f"am broadcast -a android.intent.action.TIME_SET -p {APP}")
+    for _ in range(12):
+        time.sleep(4)
+        n = sh("dumpsys notification --noredact")
+        if re.search(r"android.title=String \(Estudiar\)", n):
+            break
+    else:
+        alarmas = sh(f"dumpsys alarm | grep -A3 {APP}")
+        raise AssertionError("no llegó el recordatorio\n" + alarmas[:1500])
+    d.open_notification()
+    time.sleep(1.2)
+    foto("70_recordatorio")
+    d.press("back")
+
+
+@paso("fin de la cuenta regresiva")
+def _():
+    abrir("tiempo?habito=5&modo=1")
+    time.sleep(1)
+    tocar("Regresiva")
+    tocar("Toca para cambiarlo") if nodo("Toca para cambiarlo") else d.click(0.5, 0.35)
+    revisar("¿Cuántos minutos?")
+    d.clear_text()
+    d.send_keys("1")
+    tocar("Usar")
+    tocar("Iniciar")
+    time.sleep(2)
+    foto("71_regresiva_corre")
+    d.press("home")
+    for _ in range(20):
+        time.sleep(4)
+        if "Terminó el tiempo" in sh("dumpsys notification --noredact"):
+            return
+    raise AssertionError("no avisó al llegar a cero")
+
+
+print("\nNotas:", *notas, sep="\n  ")
+print(f"\n{len(fallas)} pasos con falla: {', '.join(fallas) or 'ninguno'}")
+sys.exit(1 if fallas else 0)

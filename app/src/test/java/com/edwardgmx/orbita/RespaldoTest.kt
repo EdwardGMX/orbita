@@ -1,0 +1,43 @@
+package com.edwardgmx.orbita
+
+import com.edwardgmx.orbita.datos.Ajustes
+import com.edwardgmx.orbita.datos.Datos
+import com.edwardgmx.orbita.datos.Respaldo
+import com.edwardgmx.orbita.datos.Seccion
+import com.edwardgmx.orbita.dominio.Ejemplo
+import java.io.File
+import java.time.LocalDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+
+class RespaldoTest {
+    private val hoy = LocalDate.now().toEpochDay()
+
+    @Test
+    fun `lo que se guarda regresa igual`() {
+        val d = Ejemplo.datos(hoy)
+        val ajustes = Ajustes(bienvenida = false, acento = 2, secciones = Seccion.entries.reversed(), calendariosOcultos = setOf(4L), unidades = listOf("tazas"))
+        val r = assertNotNull(Respaldo.leer(Respaldo.de(d, ajustes).texto()))
+        assertEquals(d, Datos.de(r.habitos, r.horarios, r.registros, r.cambios, r.tareas, r.listas))
+        assertEquals(ajustes, r.ajustes)
+    }
+
+    @Test
+    fun `rechaza lo que no es un respaldo`() {
+        assertNull(Respaldo.leer(""))
+        assertNull(Respaldo.leer("{}"))
+        assertNull(Respaldo.leer("""{"app":"otra","habitos":[]}"""))
+        // Un registro de un hábito que no viene en el archivo rompería la base.
+        assertNull(Respaldo.leer("""{"app":"orbita","habitos":[],"registros":[{"habitoId":9,"dia":1,"valor":1.0}]}"""))
+    }
+
+    /** Deja un archivo con datos de muestra para la prueba en el emulador. */
+    @Test
+    fun `escribe el archivo de ejemplo`() {
+        val todas = Ajustes(bienvenida = false, ocultas = emptySet())
+        File("build").mkdirs()
+        File("build/orbita-ejemplo.json").writeText(Respaldo.de(Ejemplo.datos(hoy), todas).texto())
+    }
+}

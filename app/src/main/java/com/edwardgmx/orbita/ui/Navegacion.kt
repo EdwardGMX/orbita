@@ -155,7 +155,7 @@ private fun Pantallas(rutaPedida: MutableStateFlow<String?>) {
             r == "agregar" -> agregando = true
             r == "nuevo" -> ir.nuevoHabito()
             r in PRINCIPALES -> ir.principal(r)
-            r.startsWith("habito/") -> d.habito(r.substringAfter('/').toLong())?.let { ir.habito(it, Reglas.evaluar(d, it, ahora.dia).varios) }
+            r.startsWith("habito/") -> d.habito(r.substringAfter('/').toLongOrNull() ?: 0)?.let { ir.habito(it, Reglas.evaluar(d, it, ahora.dia).varios) }
             else -> runCatching { ir.a(r) }
         }
     }
