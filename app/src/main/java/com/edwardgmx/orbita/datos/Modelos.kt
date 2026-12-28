@@ -1,0 +1,174 @@
+package com.edwardgmx.orbita.datos
+
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
+
+/** SI_NO se marca una vez, MEDIBLE suma cantidades y DEJAR se marca cuando logras evitarlo. */
+enum class TipoHabito { SI_NO, MEDIBLE, DEJAR }
+
+/** LIBRE no va en el reloj, PARTE es una franja del día, EXACTA tiene una o varias horas y CADA se repite. */
+enum class ModoHorario { LIBRE, PARTE, EXACTA, CADA }
+
+/** Qué hace falta para que el día cuente cuando el hábito tiene varios horarios. */
+enum class ReglaDia { TODOS, AL_MENOS, META }
+
+enum class Frecuencia { DIAS, VECES_SEMANA }
+
+@Serializable
+@Entity(tableName = "habitos")
+data class Habito(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val nombre: String,
+    val tipo: TipoHabito = TipoHabito.SI_NO,
+    val unidad: String = "",
+    val meta: Double = 1.0,
+    val paso: Double = 1.0,
+    val icono: String = "circulo_marca",
+    val color: Int = 0,
+    val categoria: String = "",
+    val frecuencia: Frecuencia = Frecuencia.DIAS,
+    /** Un bit por día: lunes es el primero y domingo el séptimo. */
+    val dias: Int = TODOS_LOS_DIAS,
+    val vecesSemana: Int = 3,
+    /** Cambios de días a lo largo del tiempo, para no romper rachas viejas al editar. */
+    val historia: String = "",
+    val modo: ModoHorario = ModoHorario.LIBRE,
+    val parteInicio: Int = 6 * 60,
+    val parteFin: Int = 12 * 60,
+    val cadaMin: Int = 120,
+    val cadaDesde: Int = 8 * 60,
+    val cadaHasta: Int = 20 * 60,
+    val regla: ReglaDia = ReglaDia.META,
+    val reglaN: Int = 1,
+    val aviso: Boolean = false,
+    val avisoAntes: Int = 0,
+    val avisoHora: Int = 20 * 60,
+    val enReloj: Boolean = true,
+    val orden: Int = 0,
+    val archivado: Boolean = false,
+    /** Día en que se creó, contado desde 1970. */
+    val creado: Long = 0,
+) {
+    companion object {
+        const val TODOS_LOS_DIAS = 127
+    }
+}
+
+/** Una hora del día para un hábito. Con duración 0 se ve como un punto en el reloj. */
+@Serializable
+@Entity(
+    tableName = "horarios",
+    foreignKeys = [
+        ForeignKey(
+            entity = Habito::class,
+            parentColumns = ["id"],
+            childColumns = ["habitoId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("habitoId")],
+)
+data class Horario(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val habitoId: Long = 0,
+    val inicio: Int,
+    val duracion: Int = 0,
+)
+
+/** Algo que hiciste: una marca, una cantidad o una sesión de tiempo. */
+@Serializable
+@Entity(
+    tableName = "registros",
+    foreignKeys = [
+        ForeignKey(
+            entity = Habito::class,
+            parentColumns = ["id"],
+            childColumns = ["habitoId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("habitoId", "dia")],
+)
+data class Registro(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val habitoId: Long,
+    val dia: Long,
+    val valor: Double,
+    /** A qué horario del día corresponde. -1 cuando no es de ninguno en particular. */
+    val tramo: Int = SIN_TRAMO,
+    /** Meta que tenía el hábito ese día, para que cambiarla no altere el historial. */
+    val meta: Double = 0.0,
+    val momento: Long = 0,
+    val segundos: Long = 0,
+    val inicio: Long = 0,
+) {
+    companion object {
+        const val SIN_TRAMO = -1
+    }
+}
+
+/** Un ajuste solo para un día: mover un horario u omitirlo. El tramo -1 es el día completo. */
+@Serializable
+@Entity(
+    tableName = "cambios",
+    foreignKeys = [
+        ForeignKey(
+            entity = Habito::class,
+            parentColumns = ["id"],
+            childColumns = ["habitoId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("habitoId", "dia", "tramo", unique = true)],
+)
+data class CambioDia(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val habitoId: Long,
+    val dia: Long,
+    val tramo: Int,
+    val inicio: Int? = null,
+    val omitido: Boolean = false,
+)
+
+@Serializable
+@Entity(tableName = "listas")
+data class ListaTareas(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val nombre: String,
+    val orden: Int = 0,
+)
+
+@Serializable
+@Entity(tableName = "tareas", indices = [Index("listaId")])
+data class Tarea(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val titulo: String,
+    val listaId: Long,
+    val dia: Long? = null,
+    /** Minuto del día. Es opcional: sin hora solo aparece en la lista. */
+    val hora: Int? = null,
+    val duracion: Int = 0,
+    val hecha: Boolean = false,
+    val hechaEn: Long = 0,
+    val aviso: Boolean = false,
+    val avisoAntes: Int = 0,
+    val nota: String = "",
+    val orden: Int = 0,
+)
+
+/** Evento leído del calendario del teléfono. Nunca se guarda ni se modifica. */
+data class Evento(
+    val id: Long,
+    val titulo: String,
+    val inicio: Long,
+    val fin: Long,
+    val todoElDia: Boolean,
+    val color: Int,
+    val calendario: Long,
+    val lugar: String = "",
+)
+
+data class CalendarioTelefono(val id: Long, val nombre: String, val cuenta: String, val color: Int)
