@@ -7,6 +7,12 @@ plugins {
     alias(libs.plugins.room)
 }
 
+// Cada compilación de GitHub sube el número, así el APK nuevo se instala sobre el anterior.
+val compilacion = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+
+// Llave privada, si el repositorio la tiene en sus secretos. Si no, se usa la de pruebas.
+val llavePrivada = System.getenv("LLAVE_ARCHIVO")?.let(::file)?.takeIf { it.exists() }
+
 android {
     namespace = "com.edwardgmx.orbita"
     compileSdk = 35
@@ -15,9 +21,8 @@ android {
         applicationId = "com.edwardgmx.orbita"
         minSdk = 26
         targetSdk = 35
-        // Cada compilación de GitHub sube el número, así el APK nuevo se instala sobre el anterior.
-        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "1.0.0"
+        versionCode = compilacion
+        versionName = "1.0.$compilacion"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -29,6 +34,12 @@ android {
             keyAlias = "orbita"
             keyPassword = "android"
         }
+        if (llavePrivada != null) create("privada") {
+            storeFile = llavePrivada
+            storePassword = System.getenv("LLAVE_CLAVE")
+            keyAlias = System.getenv("LLAVE_ALIAS")
+            keyPassword = System.getenv("LLAVE_ALIAS_CLAVE")
+        }
     }
 
     buildTypes {
@@ -39,7 +50,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("pruebas")
+            signingConfig = signingConfigs.getByName(if (llavePrivada != null) "privada" else "pruebas")
         }
     }
 
