@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -18,6 +20,9 @@ fun minutoActual(): Int = Fechas.minutoDe(LocalTime.now())
 
 /** Único lugar que escribe en la base de datos. */
 class Repositorio(private val dao: OrbitaDao, ambito: CoroutineScope) {
+    /** Marcar lee y luego escribe. De uno en uno, dos toques seguidos no se pisan. */
+    private val turno = Mutex()
+
     private val todo: Flow<Datos> = combine(
         combine(dao.habitos(), dao.horarios(), dao.registros()) { a, b, c -> Triple(a, b, c) },
         combine(dao.cambios(), dao.tareas(), dao.listas()) { a, b, c -> Triple(a, b, c) },
@@ -62,26 +67,28 @@ class Repositorio(private val dao: OrbitaDao, ambito: CoroutineScope) {
      * El botón principal de la tarjeta: marca, suma o completa el siguiente horario. Si ya estaba listo, quita lo último.
      * Regresa false sin cambiar nada cuando quitarlo borraría tiempo registrado y no se confirmó.
      */
-    suspend fun tocar(h: Habito, dia: Long, borrarTiempo: Boolean = false): Boolean {
+    suspend fun tocar(h: Habito, dia: Long, borrarTiempo: Boolean = false): Boolean = turno.withLock {
         val d = foto()
         val e = Reglas.evaluar(d, h, dia)
-        val pendiente = if (e.varios) e.siguiente else null
+        val pendiente = if (e.varios) Reglas.queMarcar(e, if (dia == hoy()) minutoActual() else null) else null
         when {
-            pendiente != null -> marcarTramo(h, dia, pendiente.indice)
+            pendiente != null -> marcar(h, dia, pendiente.indice)
             e.cumplido || e.varios && !e.medible -> {
-                val ultimo = d.registrosDe(h.id, dia).maxByOrNull { it.id } ?: return true
-                if (ultimo.segundos > 0 && !borrarTiempo) return false
+                val ultimo = d.registrosDe(h.id, dia).maxByOrNull { it.id } ?: return@withLock true
+                if (ultimo.segundos > 0 && !borrarTiempo) return@withLock false
                 dao.borrarRegistro(ultimo.id)
             }
             h.tipo == TipoHabito.MEDIBLE -> sumar(h, dia, h.paso)
             else -> dao.agregar(registro(h, dia, 1.0, Registro.SIN_TRAMO))
         }
         dao.borrarCambio(h.id, dia, Registro.SIN_TRAMO)
-        return true
+        true
     }
 
     /** Marca o desmarca un horario. */
-    suspend fun marcarTramo(h: Habito, dia: Long, tramo: Int) {
+    suspend fun marcarTramo(h: Habito, dia: Long, tramo: Int) = turno.withLock { marcar(h, dia, tramo) }
+
+    private suspend fun marcar(h: Habito, dia: Long, tramo: Int) {
         val d = foto()
         val base = Reglas.horariosBase(h, d.horariosDe(h.id))
         if (d.registrosDe(h.id, dia).any { it.tramo == tramo }) dao.borrarTramo(h.id, dia, tramo)

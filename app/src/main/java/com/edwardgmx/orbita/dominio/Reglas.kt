@@ -189,6 +189,16 @@ object Reglas {
         return DiaHabito(h, dia, toca(h, dia), omitido, valor, meta, tramos, cumplido, progreso, registros.sumOf { it.segundos })
     }
 
+    /** Lo que se marca con un toque: el pendiente más reciente que ya tocaba, o el primero que viene. */
+    fun queMarcar(e: DiaHabito, minuto: Int?): Tramo? {
+        val pendientes = e.tramos.filter { it.pendiente }
+        if (minuto == null) return pendientes.firstOrNull()
+        return pendientes.lastOrNull { it.inicio <= minuto + 30 } ?: pendientes.firstOrNull()
+    }
+
+    /** El siguiente que todavía no pasa, o null si ya pasaron todos. */
+    fun proximo(e: DiaHabito, minuto: Int?): Tramo? = e.tramos.firstOrNull { it.pendiente && (minuto == null || it.fin >= minuto) }
+
     /** El horario pendiente que más se acerca a este momento, si está a menos de tres horas. */
     fun tramoCercano(e: DiaHabito, minuto: Int): Int {
         if (!e.varios) return if (e.tramos.isEmpty()) Registro.SIN_TRAMO else 0

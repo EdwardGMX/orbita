@@ -78,7 +78,7 @@ fun PantallaSesiones(ir: Ir, id: Long, diaPedido: Long?) {
     val orden = e.tramos.withIndex().associate { (i, t) -> t.indice to i + 1 }
     var menu by remember { mutableStateOf<Tramo?>(null) }
     var mover by remember { mutableStateOf<Tramo?>(null) }
-    val sigue = e.siguiente
+    val sigue = Reglas.proximo(e, if (esHoy) ahora.minuto else null) ?: e.siguiente
     val color = Paleta.visible(h.color, c.oscuro)
     val centro = when {
         h.tipo == TipoHabito.MEDIBLE && e.meta > 0 -> Centro(
@@ -137,7 +137,7 @@ private fun FilaTramo(e: DiaHabito, t: Tramo, numero: Int, ahora: Int?, alAbrir:
     val h = e.habito
     val tono = c.tono(h.color)
     val base = e.tramos.sortedBy { it.indice }.map { it.inicio to it.duracion }
-    val cuanto = if (h.tipo == TipoHabito.MEDIBLE) Unidades.amable(Reglas.porcion(h, base, t.indice), h.unidad) else if (t.duracion > 0) Fechas.duracion(t.duracion) else ""
+    val cuanto = if (h.tipo == TipoHabito.MEDIBLE) Unidades.aprox(Reglas.porcion(h, base, t.indice), h.unidad) else if (t.duracion > 0) Fechas.duracion(t.duracion) else ""
     val nota = when {
         t.hecho -> listOf("Hecho", cuanto).filter { it.isNotEmpty() }.joinToString(", ")
         t.omitido -> "Omitido"

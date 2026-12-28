@@ -83,7 +83,7 @@ fun PantallaPersonalizar(ir: Ir) {
                 )
                 temas.forEach { (nombre, tema, par) ->
                     Cuadro(aj.tema == tema, { app.ajustes.cambiar { it.copy(tema = tema) } }, Modifier.weight(1f), par.first) {
-                        Texto(nombre, tam = 15, peso = FontWeight.SemiBold, color = par.second, lineas = 1)
+                        Texto(nombre, tam = 14, peso = FontWeight.SemiBold, color = par.second, lineas = 1)
                     }
                 }
             }
