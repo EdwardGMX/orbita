@@ -63,6 +63,7 @@ import com.edwardgmx.orbita.ui.pantallas.PantallaSesiones
 import com.edwardgmx.orbita.ui.pantallas.PantallaTarea
 import com.edwardgmx.orbita.ui.pantallas.PantallaTareas
 import com.edwardgmx.orbita.ui.pantallas.PantallaTiempo
+import com.edwardgmx.orbita.ui.pantallas.PantallaWidgets
 import com.edwardgmx.orbita.ui.tema.Orbita
 import com.edwardgmx.orbita.ui.tema.TemaOrbita
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -113,8 +114,9 @@ class Ir(private val nav: NavHostController, private val editor: EditorVM) {
 
 private val PRINCIPALES = listOf("hoy", "plan", "tareas", "habitos", "avances")
 
+/** Tema, datos y hora para cualquier pantalla de la app, también las que se abren fuera de ella. */
 @Composable
-fun AppOrbita(rutaPedida: MutableStateFlow<String?>) {
+fun Marco(contenido: @Composable () -> Unit) {
     val app = LocalContext.current.orbita
     val ajustes by app.ajustes.estado.collectAsStateWithLifecycle()
     val datos by app.repo.datos.collectAsStateWithLifecycle()
@@ -123,12 +125,15 @@ fun AppOrbita(rutaPedida: MutableStateFlow<String?>) {
             val d = datos
             if (d != null) {
                 val ahora by recordarAhora()
-                CompositionLocalProvider(LocalContentColor provides Orbita.colores.tinta, LocalDatos provides d, LocalAhora provides ahora) {
-                    if (ajustes.bienvenida) PantallaBienvenida() else Pantallas(rutaPedida)
-                }
+                CompositionLocalProvider(LocalContentColor provides Orbita.colores.tinta, LocalDatos provides d, LocalAhora provides ahora, content = contenido)
             }
         }
     }
+}
+
+@Composable
+fun AppOrbita(rutaPedida: MutableStateFlow<String?>) = Marco {
+    if (Orbita.ajustes.bienvenida) PantallaBienvenida() else Pantallas(rutaPedida)
 }
 
 @Composable
@@ -188,6 +193,7 @@ private fun Pantallas(rutaPedida: MutableStateFlow<String?>) {
             composable("recordatorios") { PantallaRecordatorios(ir) }
             composable("respaldo") { PantallaRespaldo(ir) }
             composable("archivados") { PantallaArchivados(ir) }
+            composable("widgets") { PantallaWidgets(ir) }
         }
         AnimatedVisibility(
             ruta in PRINCIPALES, Modifier.align(Alignment.BottomCenter),

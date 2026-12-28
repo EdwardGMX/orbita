@@ -143,7 +143,7 @@ object Dia {
 
     fun momento(elementos: List<Elemento>, ahora: Int): Momento {
         enCurso(elementos, ahora)?.let {
-            return Momento(ahora, "Quedan ${Fechas.duracion(it.fin - ahora)}", it.titulo, it, enCurso = true)
+            return Momento(ahora, Fechas.conVerbo("Queda", it.fin - ahora), it.titulo, it, enCurso = true)
         }
         siguiente(elementos, ahora)?.let {
             return Momento(ahora, "En ${Fechas.duracion(it.inicio - ahora)}", it.titulo, it, enCurso = false)

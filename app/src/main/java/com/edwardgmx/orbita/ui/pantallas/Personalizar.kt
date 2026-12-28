@@ -134,12 +134,13 @@ fun PantallaPersonalizar(ir: Ir) {
             FilaConInterruptor("Vibrar al marcar", aj.vibrar, { si -> app.ajustes.cambiar { it.copy(vibrar = si) } })
 
             Etiqueta("Más", Modifier.padding(top = 20.dp, bottom = 2.dp))
+            Enlace("orbita", "Widgets", "20 para tu pantalla de inicio") { ir.a("widgets") }
             Enlace("calendario", "Reloj y calendario", "Calendarios, sueño y qué significa cada marca") { ir.a("calendarios") }
             Enlace("campana", "Recordatorios", "Avisos, sonido y tiempo para posponer") { ir.a("recordatorios") }
             Enlace("archivar", "Hábitos archivados", "Recupera los que guardaste") { ir.a("archivados") }
             Enlace("descargar", "Respaldo", "Guarda o recupera todos tus datos") { ir.a("respaldo") }
             val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty() }
-            Gris("Órbita $version. Tus datos se quedan en este teléfono.", Modifier.padding(top = 18.dp), tam = 13)
+            Gris("Órbita $version. Sin cuentas, sin anuncios y sin internet.", Modifier.padding(top = 18.dp), tam = 13)
         }
     }
 }

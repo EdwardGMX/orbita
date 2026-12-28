@@ -46,5 +46,240 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+        <!-- widgets -->
+        <activity
+            android:name=".widgets.ConfigurarWidget"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+        <receiver
+            android:name=".widgets.WidgetFijado"
+            android:exported="false" />
+        <receiver
+            android:name=".widgets.WidgetReloj"
+            android:exported="false"
+            android:label="@string/w_reloj">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_reloj" />
+        </receiver>
+        <receiver
+            android:name=".widgets.WidgetRelojChico"
+            android:exported="false"
+            android:label="@string/w_reloj_chico">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_reloj_chico" />
+        </receiver>
+        <receiver
+            android:name=".widgets.WidgetRelojSiguiente"
+            android:exported="false"
+            android:label="@string/w_reloj_siguiente">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_reloj_siguiente" />
+        </receiver>
+        <receiver
+            android:name=".widgets.WidgetSiguiente"
+            android:exported="false"
+            android:label="@string/w_siguiente">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_siguiente" />
+        </receiver>
+        <receiver
+            android:name=".widgets.WidgetAgenda"
+            android:exported="false"
+            android:label="@string/w_agenda">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_agenda" />
+        </receiver>
+        <receiver
+            android:name=".widgets.WidgetLista"
+            android:exported="false"
+            android:label="@string/w_lista">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_lista" />
+        </receiver>
+        <receiver
+            android:name=".widgets.WidgetAvance"
+            android:exported="false"
+            android:label="@string/w_avance">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_avance" />
+        </receiver>
+        <receiver
+            android:name=".widgets.WidgetSemana"
+            android:exported="false"
+            android:label="@string/w_semana">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_semana" />
+        </receiver>
+        <receiver
+            android:name=".widgets.WidgetTarjeta"
+            android:exported="false"
+            android:label="@string/w_tarjeta">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_tarjeta" />
+        </receiver>
+        <receiver
+            android:name=".widgets.WidgetSiNo"
+            android:exported="false"
+            android:label="@string/w_si_no">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_si_no" />
+        </receiver>
+        <receiver
+            android:name=".widgets.WidgetMedible"
+            android:exported="false"
+            android:label="@string/w_medible">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_medible" />
+        </receiver>
+        <receiver
+            android:name=".widgets.WidgetRapido"
+            android:exported="false"
+            android:label="@string/w_rapido">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_rapido" />
+        </receiver>
+        <receiver
+            android:name=".widgets.WidgetRacha"
+            android:exported="false"
+            android:label="@string/w_racha">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_racha" />
+        </receiver>
+        <receiver
+            android:name=".widgets.WidgetMes"
+            android:exported="false"
+            android:label="@string/w_mes">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_mes" />
+        </receiver>
+        <receiver
+            android:name=".widgets.WidgetAvances"
+            android:exported="false"
+            android:label="@string/w_avances">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_avances" />
+        </receiver>
+        <receiver
+            android:name=".widgets.WidgetTiempo"
+            android:exported="false"
+            android:label="@string/w_tiempo">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_tiempo" />
+        </receiver>
+        <receiver
+            android:name=".widgets.WidgetCronometro"
+            android:exported="false"
+            android:label="@string/w_cronometro">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_cronometro" />
+        </receiver>
+        <receiver
+            android:name=".widgets.WidgetIniciar"
+            android:exported="false"
+            android:label="@string/w_iniciar">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_iniciar" />
+        </receiver>
+        <receiver
+            android:name=".widgets.WidgetAgregar"
+            android:exported="false"
+            android:label="@string/w_agregar">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_agregar" />
+        </receiver>
+        <receiver
+            android:name=".widgets.WidgetTareas"
+            android:exported="false"
+            android:label="@string/w_tareas">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_tareas" />
+        </receiver>
+        <!-- fin widgets -->
     </application>
 </manifest>

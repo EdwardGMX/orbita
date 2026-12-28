@@ -141,7 +141,7 @@ fun PantallaRespaldo(ir: Ir) {
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
         Encabezado("Respaldo", ir::atras)
         Column(Modifier.padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Texto("Tus datos viven solo en este teléfono. Guarda una copia de vez en cuando, por ejemplo en Google Drive, para no perderlos si lo cambias.", color = c.media)
+            Texto("Tus datos están en este teléfono y la app no los envía a ningún lado. Guarda una copia de vez en cuando, por ejemplo en Google Drive, para no perderlos si lo cambias.", color = c.media)
             mensaje?.let { m ->
                 Tarjeta(Modifier.fillMaxWidth(), color = c.acentoSuave) { Texto(m, peso = FontWeight.SemiBold) }
             }

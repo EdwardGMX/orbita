@@ -143,7 +143,7 @@ private fun FilaTramo(e: DiaHabito, t: Tramo, numero: Int, ahora: Int?, alAbrir:
         t.omitido -> "Omitido"
         ahora == null -> cuanto.ifEmpty { "Sin marcar" }
         t.inicio > ahora -> "En ${Fechas.duracion(t.inicio - ahora)}" + if (cuanto.isEmpty()) "" else ", $cuanto"
-        t.fin > ahora -> "Es ahora, quedan ${Fechas.duracion(t.fin - ahora)}"
+        t.fin > ahora -> "Es ahora, ${Fechas.conVerbo("queda", t.fin - ahora)}"
         else -> "Pendiente desde hace ${Fechas.duracion(ahora - t.fin)}"
     }
     Row(

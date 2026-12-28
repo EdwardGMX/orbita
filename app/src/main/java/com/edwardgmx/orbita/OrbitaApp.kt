@@ -2,6 +2,7 @@ package com.edwardgmx.orbita
 
 import android.app.Application
 import android.content.Context
+import android.content.res.Configuration
 import com.edwardgmx.orbita.avisos.Notificaciones
 import com.edwardgmx.orbita.avisos.Programador
 import com.edwardgmx.orbita.calendario.LectorCalendario
@@ -59,6 +60,12 @@ class OrbitaApp : Application() {
                     programador.procesar()
                 }
         }
+    }
+
+    /** Los widgets que siguen el tema del teléfono cambian con él. */
+    override fun onConfigurationChanged(nueva: Configuration) {
+        super.onConfigurationChanged(nueva)
+        ambito.launch { Widgets.actualizar(this@OrbitaApp) }
     }
 }
 
