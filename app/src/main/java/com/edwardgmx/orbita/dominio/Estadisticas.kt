@@ -3,6 +3,8 @@ package com.edwardgmx.orbita.dominio
 import com.edwardgmx.orbita.datos.Datos
 import com.edwardgmx.orbita.datos.Frecuencia
 import com.edwardgmx.orbita.datos.Habito
+import com.edwardgmx.orbita.datos.Registro
+import com.edwardgmx.orbita.datos.TipoHabito
 import java.time.LocalDate
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -107,13 +109,17 @@ object Estadisticas {
         return (hechos * 100.0 / tocaban).roundToInt()
     }
 
-    fun tiempos(datos: Datos, desde: Long, hasta: Long): List<TiempoHabito> = datos.activos.map { h ->
-        TiempoHabito(h, datos.registros[h.id].orEmpty().filterKeys { it in desde..hasta }.values.sumOf { l -> l.sumOf { it.segundos } })
-    }.filter { it.segundos > 0 }.sortedByDescending { it.segundos }
+    /** Si el hábito se mide en minutos u horas cuenta todo lo registrado; si no, solo lo cronometrado. */
+    private fun segundos(h: Habito, l: List<Registro>): Long {
+        val porUnidad = if (h.tipo == TipoHabito.MEDIBLE) Unidades.de(h.unidad).segundos else 0
+        return if (porUnidad > 0) Math.round(l.sumOf { it.valor } * porUnidad) else l.sumOf { it.segundos }
+    }
 
-    /** Segundos por día de un hábito, del más viejo al más nuevo. */
-    fun segundosPorDia(datos: Datos, h: Habito, desde: Long, hasta: Long): List<Long> =
-        (desde..hasta).map { d -> datos.registrosDe(h.id, d).sumOf { it.segundos } }
+    fun segundosDe(datos: Datos, h: Habito, dia: Long): Long = segundos(h, datos.registrosDe(h.id, dia))
+
+    fun tiempos(datos: Datos, desde: Long, hasta: Long): List<TiempoHabito> = datos.activos.map { h ->
+        TiempoHabito(h, segundos(h, datos.registros[h.id].orEmpty().filterKeys { it in desde..hasta }.values.flatten()))
+    }.filter { it.segundos > 0 }.sortedByDescending { it.segundos }
 
     /** Hábitos listos y total de los que cuentan hoy. */
     fun conteoHoy(datos: Datos, hoy: Long, inicioSemana: Int = 0): Pair<Int, Int> {

@@ -168,7 +168,7 @@ object Frases {
     /** En 1 h 26 min, o el día si no es hoy. */
     fun falta(e: Elemento, ahora: Int): String = when {
         e.inicio > ahora -> "en ${Fechas.duracion(e.inicio - ahora)}"
-        e.fin > ahora -> "quedan ${Fechas.duracion(e.fin - ahora)}"
+        e.fin > ahora -> Fechas.conVerbo("queda", e.fin - ahora)
         else -> "hace ${Fechas.duracion(ahora - maxOf(e.fin, e.inicio))}"
     }
 

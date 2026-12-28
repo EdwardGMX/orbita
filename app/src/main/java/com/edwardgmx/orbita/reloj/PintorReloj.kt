@@ -160,7 +160,7 @@ class PintorReloj(private val letras: LetrasPintor) {
         val gradosPorMinuto = if (e.modo12) 0.5f else 0.25f
         val trazo = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
         val relleno = Paint(Paint.ANTI_ALIAS_FLAG)
-        val pluma = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+        val pluma = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply { textAlign = Paint.Align.CENTER }
         val caja = RectF()
         val visibles = e.elementos.filter { if (it.forma == Forma.PUNTO) it.inicio in desde until hasta else it.inicio < hasta && it.fin > desde }
 

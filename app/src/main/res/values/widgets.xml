@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w_reloj">Reloj del día</string>
+    <string name="w_reloj_nota">Todo tu día, cuánto falta y tu tiempo libre</string>
+    <string name="w_reloj_chico">Reloj pequeño</string>
+    <string name="w_reloj_chico_nota">La hora y tu día alrededor</string>
+    <string name="w_reloj_siguiente">Reloj con lo siguiente</string>
+    <string name="w_reloj_siguiente_nota">El reloj y las dos cosas que vienen</string>
+    <string name="w_siguiente">Lo que sigue</string>
+    <string name="w_siguiente_nota">Cuánto falta y cuánto dura</string>
+    <string name="w_agenda">Agenda</string>
+    <string name="w_agenda_nota">Eventos, hábitos y tareas en orden</string>
+    <string name="w_lista">Lista de hábitos</string>
+    <string name="w_lista_nota">Márcalos sin abrir la app</string>
+    <string name="w_avance">Avance del día</string>
+    <string name="w_avance_nota">Cuántos hábitos llevas hoy</string>
+    <string name="w_semana">Hábitos en 7 días</string>
+    <string name="w_semana_nota">Todos tus hábitos de la semana</string>
+    <string name="w_tarjeta">Tarjeta de un hábito</string>
+    <string name="w_tarjeta_nota">Meses de historial y tu racha</string>
+    <string name="w_si_no">Hábito de sí o no</string>
+    <string name="w_si_no_nota">Un toque para marcarlo</string>
+    <string name="w_medible">Hábito medible</string>
+    <string name="w_medible_nota">Suma sin abrir la app</string>
+    <string name="w_rapido">Registro rápido</string>
+    <string name="w_rapido_nota">Dos cantidades a un toque</string>
+    <string name="w_racha">Racha</string>
+    <string name="w_racha_nota">Los días que llevas seguidos</string>
+    <string name="w_mes">Mes de un hábito</string>
+    <string name="w_mes_nota">El calendario del mes</string>
+    <string name="w_avances">Avances del mes</string>
+    <string name="w_avances_nota">Qué tanto cumples cada hábito</string>
+    <string name="w_tiempo">Tiempo de la semana</string>
+    <string name="w_tiempo_nota">Horas por día, de uno o de todos</string>
+    <string name="w_cronometro">Cronómetro</string>
+    <string name="w_cronometro_nota">Pausa y termina desde aquí</string>
+    <string name="w_iniciar">Iniciar cronómetro</string>
+    <string name="w_iniciar_nota">Tres hábitos a un toque</string>
+    <string name="w_agregar">Agregar rápido</string>
+    <string name="w_agregar_nota">Hábito, tarea o tiempo</string>
+    <string name="w_tareas">Tareas</string>
+    <string name="w_tareas_nota">Tus pendientes, se completan aquí mismo</string>
+</resources>

@@ -58,6 +58,7 @@ import com.edwardgmx.orbita.datos.Datos
 import com.edwardgmx.orbita.datos.Habito
 import com.edwardgmx.orbita.datos.Registro
 import com.edwardgmx.orbita.datos.TipoHabito
+import com.edwardgmx.orbita.dominio.Estadisticas
 import com.edwardgmx.orbita.dominio.Fechas
 import com.edwardgmx.orbita.dominio.MINUTOS_DIA
 import com.edwardgmx.orbita.dominio.Reglas
@@ -189,18 +190,11 @@ private fun sugerido(d: Datos, posibles: List<Habito>): Long {
     return (posibles.firstOrNull { it.id == ultimo } ?: posibles.firstOrNull { Unidades.esTiempo(it.unidad) } ?: posibles.firstOrNull())?.id ?: 0
 }
 
-/** Segundos de hoy: por la cantidad si se mide en tiempo, o por las sesiones. */
-private fun segundosDe(d: Datos, h: Habito, dia: Long): Long {
-    val porUnidad = Unidades.de(h.unidad).segundos
-    val l = d.registrosDe(h.id, dia)
-    return if (h.tipo == TipoHabito.MEDIBLE && porUnidad > 0) Math.round(l.sumOf { it.valor } * porUnidad) else l.sumOf { it.segundos }
-}
-
 private fun metaEnSegundos(h: Habito): Long =
     if (h.tipo == TipoHabito.MEDIBLE) Math.round(h.meta * Unidades.de(h.unidad).segundos) else 0
 
 private fun llevas(d: Datos, h: Habito, dia: Long, extra: Long): String {
-    val s = segundosDe(d, h, dia) + extra
+    val s = Estadisticas.segundosDe(d, h, dia) + extra
     val meta = metaEnSegundos(h)
     return when {
         meta > 0 -> "Hoy llevas ${Fechas.sesion(s)} de ${Fechas.sesion(meta)}"
@@ -254,7 +248,7 @@ private fun EnVivo(d: Datos, h: Habito, tramo: Int, regresiva: Boolean, ahora: L
             }
             val meta = metaEnSegundos(h)
             if (aqui && meta > 0) Tarjeta(Modifier.fillMaxWidth().padding(top = 18.dp)) {
-                val antes = segundosDe(d, h, hoy)
+                val antes = Estadisticas.segundosDe(d, h, hoy)
                 Row {
                     Texto("Con esta sesión", Modifier.weight(1f), tam = 15, peso = FontWeight.SemiBold)
                     Gris("${Fechas.sesion(antes + pasados)} de ${Fechas.sesion(meta)}", tam = 15)
@@ -391,7 +385,7 @@ private fun Manual(d: Datos, h: Habito, tramo: Int, hoy: Long, modifier: Modifie
     val minutos = if (porHorario) Math.floorMod(fin - inicio, MINUTOS_DIA) else directa
     // Lo que se registra ya tiene que haber terminado.
     val futuro = porHorario && (dia - hoy) * MINUTOS_DIA + inicio + minutos > ahora
-    val total = segundosDe(d, h, dia) + minutos * 60L
+    val total = Estadisticas.segundosDe(d, h, dia) + minutos * 60L
 
     fun guardar() {
         val zona = ZoneId.systemDefault()
