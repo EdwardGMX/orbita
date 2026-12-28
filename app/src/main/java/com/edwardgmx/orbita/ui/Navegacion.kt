@@ -9,7 +9,11 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -76,10 +80,11 @@ class Ir(private val nav: NavHostController, private val editor: EditorVM) {
 
     fun a(ruta: String) = nav.navigate(ruta) { launchSingleTop = true }
 
-    fun principal(ruta: String) = nav.navigate(ruta) {
-        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+    /** Las cinco pantallas de abajo. Al llegar desde un widget se muestran limpias, sin lo que hubiera abierto encima. */
+    fun principal(ruta: String, desdeFuera: Boolean = false) = nav.navigate(ruta) {
+        popUpTo(nav.graph.findStartDestination().id) { saveState = !desdeFuera }
         launchSingleTop = true
-        restoreState = true
+        restoreState = !desdeFuera
     }
 
     fun nuevoHabito() {
@@ -154,7 +159,7 @@ private fun Pantallas(rutaPedida: MutableStateFlow<String?>) {
         when {
             r == "agregar" -> agregando = true
             r == "nuevo" -> ir.nuevoHabito()
-            r in PRINCIPALES -> ir.principal(r)
+            r in PRINCIPALES -> ir.principal(r, desdeFuera = true)
             r.startsWith("habito/") -> d.habito(r.substringAfter('/').toLongOrNull() ?: 0)?.let { ir.habito(it, Reglas.evaluar(d, it, ahora.dia).varios) }
             else -> runCatching { ir.a(r) }
         }
@@ -195,10 +200,12 @@ private fun Pantallas(rutaPedida: MutableStateFlow<String?>) {
             composable("archivados") { PantallaArchivados(ir) }
             composable("widgets") { PantallaWidgets(ir) }
         }
+        // Lo que se desliza no debe encimarse con la hora y la batería.
+        if (ruta in PRINCIPALES) Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Orbita.colores.fondo.copy(alpha = 0.95f)))
         AnimatedVisibility(
             ruta in PRINCIPALES, Modifier.align(Alignment.BottomCenter),
             enter = slideInVertically(tween(200)) { it }, exit = slideOutVertically(tween(160)) { it },
-        ) { BarraInferior(if (ruta == "tareas") "plan" else ruta.orEmpty(), ir::principal) { agregando = true } }
+        ) { BarraInferior(if (ruta == "tareas") "plan" else ruta.orEmpty(), { ir.principal(it) }) { agregando = true } }
     }
 
     if (agregando) Hoja({ agregando = false }, "Agregar") {

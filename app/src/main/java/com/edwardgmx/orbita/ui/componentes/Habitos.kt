@@ -50,7 +50,7 @@ fun AnilloHabito(e: DiaHabito, modifier: Modifier = Modifier, tam: Dp = 46.dp) {
     val avance by animateFloatAsState(e.progreso, tween(420), label = "avance")
     Box(modifier.size(tam), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
-            if (e.varios) tramos(e.tramos.sortedBy { it.indice }.map { it.duracion.coerceAtLeast(1).toFloat() to it.hecho }, color, pista)
+            if (e.porTramos) tramos(e.tramos.sortedBy { it.indice }.map { it.duracion.coerceAtLeast(1).toFloat() to it.hecho }, color, pista)
             else anillo(avance, color, pista)
         }
         Icono(e.habito.icono, tam = tam * 0.44f, color = color)
@@ -81,9 +81,9 @@ private fun DrawScope.tramos(partes: List<Pair<Float, Boolean>>, color: Color, p
 fun TarjetaHabito(e: DiaHabito, alMarcar: () -> Unit, alAbrir: () -> Unit, alMantener: () -> Unit, modifier: Modifier = Modifier) {
     val c = Orbita.colores
     val tono = c.tono(e.habito.color)
-    val lleno = e.cumplido && e.siguiente == null || e.cumplido && !e.varios
+    val lleno = e.lleno
     val fondo by animateColorAsState(if (lleno) tono else c.alta, label = "boton")
-    val suma = e.medible && !lleno && !(e.varios && Unidades.esTiempo(e.habito.unidad))
+    val suma = e.suma
     Tarjeta(modifier.height(112.dp), relleno = PaddingValues(start = 12.dp, end = 10.dp, top = 10.dp, bottom = 11.dp), alTocar = alAbrir, alMantener = alMantener) {
         Row(Modifier.fillMaxWidth()) {
             AnilloHabito(e)
@@ -92,7 +92,7 @@ fun TarjetaHabito(e: DiaHabito, alMarcar: () -> Unit, alAbrir: () -> Unit, alMan
                 if (suma) "mas" else "marca",
                 when {
                     lleno -> "Quitar lo último de ${e.habito.nombre}"
-                    suma && !e.varios -> "Sumar ${Unidades.amable(e.habito.paso, e.habito.unidad)} a ${e.habito.nombre}"
+                    suma -> "Sumar ${Unidades.amable(e.habito.paso, e.habito.unidad)} a ${e.habito.nombre}"
                     else -> "Marcar ${e.habito.nombre}"
                 },
                 alMarcar, fondo = fondo, color = if (lleno) c.sobreTono else c.tinta, icono = 20.dp, grosor = 2.5f,
@@ -106,13 +106,13 @@ fun TarjetaHabito(e: DiaHabito, alMarcar: () -> Unit, alAbrir: () -> Unit, alMan
 
 /** Cuadro de un día: se llena de abajo hacia arriba según el avance. */
 @Composable
-fun CeldaDia(e: DiaHabito?, esHoy: Boolean, modifier: Modifier = Modifier, texto: String = valorCorto(e), alTocar: (() -> Unit)? = null) {
+fun CeldaDia(e: DiaHabito?, esHoy: Boolean, modifier: Modifier = Modifier, texto: String = valorCorto(e), tenue: Boolean = e?.toca == false, alTocar: (() -> Unit)? = null) {
     val c = Orbita.colores
     val forma = Orbita.formas.r(12)
-    val avance = if (e == null) 0f else if (e.cumplido) 1f else if (e.varios && !e.medible) e.progreso else e.progreso
+    val avance = if (e == null) 0f else if (e.cumplido) 1f else e.progreso
     val desc = e?.let { "${Fechas.larga(it.dia)}: ${Frases.estado(it)}" }.orEmpty()
     Box(
-        modifier.clip(forma).background(c.alta).then(if (esHoy) Modifier.border(2.dp, c.tinta, forma) else Modifier)
+        modifier.clip(forma).background(if (tenue) c.alta.copy(alpha = 0.32f) else c.alta).then(if (esHoy) Modifier.border(2.dp, c.tinta, forma) else Modifier)
             .then(if (alTocar != null) Modifier.clickable(onClick = alTocar) else Modifier).semantics { contentDescription = desc },
         contentAlignment = Alignment.Center,
     ) {

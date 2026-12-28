@@ -7,6 +7,7 @@
     android:minHeight="250dp"
     android:minResizeWidth="220dp"
     android:minResizeHeight="140dp"
+    android:previewImage="@drawable/previa_semana"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="4"
     android:targetCellHeight="4"

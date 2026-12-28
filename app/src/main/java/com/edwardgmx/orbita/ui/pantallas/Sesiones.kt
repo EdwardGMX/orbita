@@ -83,7 +83,7 @@ fun PantallaSesiones(ir: Ir, id: Long, diaPedido: Long?) {
     val centro = when {
         h.tipo == TipoHabito.MEDIBLE && e.meta > 0 -> Centro(
             Unidades.cantidad(Math.round(e.valor * 100) / 100.0, h.unidad), "de ${Unidades.cantidad(e.meta, h.unidad)}",
-            if (e.cumplido) "Meta cumplida" else "Faltan ${Unidades.amable(e.meta - e.valor, h.unidad)}", color,
+            if (e.cumplido) "Meta cumplida" else Unidades.conVerbo("Falta", e.meta - e.valor, h.unidad), color,
         )
         else -> Centro("${e.hechos} de ${e.tramos.size}", if (e.cumplido) "Hoy ya cuenta" else "hechos", h.nombre, color)
     }

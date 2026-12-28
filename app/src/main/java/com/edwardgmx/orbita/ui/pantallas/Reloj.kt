@@ -58,6 +58,7 @@ import com.edwardgmx.orbita.ui.componentes.Gris
 import com.edwardgmx.orbita.ui.componentes.RelojVista
 import com.edwardgmx.orbita.ui.componentes.Segmentos
 import com.edwardgmx.orbita.ui.componentes.Texto
+import com.edwardgmx.orbita.ui.componentes.Titulo
 import com.edwardgmx.orbita.ui.componentes.Vacio
 import com.edwardgmx.orbita.ui.componentes.relojDeHoy
 import com.edwardgmx.orbita.ui.recordarEventos
@@ -131,10 +132,11 @@ fun abrirElemento(e: Elemento, varios: Boolean, d: Datos, ir: Ir) {
 private fun Seguidos(lista: List<Elemento>, primero: Elemento?, ahora: Int?, dormir: Int?, alTocar: (Elemento) -> Unit) {
     val c = Orbita.colores
     val colores = ColoresReloj.de(c.oscuro)
+    val (deHoy, manana) = lista.partition { it.inicio < MINUTOS_DIA }
     var fin = primero?.fin ?: ahora
-    for (e in lista) {
+    for (e in deHoy) {
         val libre = fin?.let { e.inicio - it }
-        if (e.forma != Forma.FRANJA && libre != null && libre >= 5 && e.inicio < MINUTOS_DIA) {
+        if (e.forma != Forma.FRANJA && libre != null && libre >= 5) {
             Row(Modifier.height(26.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(20.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(2.dp, 24.dp).background(c.borde)) }
                 Spacer(Modifier.width(12.dp))
@@ -153,6 +155,13 @@ private fun Seguidos(lista: List<Elemento>, primero: Elemento?, ahora: Int?, dor
                 Gris(Fechas.hora(dormir), tam = 13)
             }
             if (ahora != null) Texto("en ${Fechas.duracion(dormir - ahora)}", tam = 14, peso = FontWeight.SemiBold)
+        }
+    }
+    if (manana.isNotEmpty()) {
+        Titulo("Mañana", 18, Modifier.padding(top = 16.dp, bottom = 4.dp))
+        for (e in manana.take(6)) {
+            val visto = e.copy(inicio = e.inicio - MINUTOS_DIA, fin = e.fin - MINUTOS_DIA)
+            FilaElemento(visto, Color(colores.marca(e)), null, Modifier.clickable { alTocar(e) })
         }
     }
 }

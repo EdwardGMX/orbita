@@ -321,8 +321,8 @@ class Escena(
 
     /** El mismo botón de las tarjetas de la app: marca, suma o quita lo último. */
     private fun marcar(e: DiaHabito, x0: Float, y0: Float, lado: Float) {
-        val lleno = e.cumplido && (!e.varios || e.siguiente == null)
-        val suma = e.medible && !lleno && !(e.varios && Unidades.esTiempo(e.habito.unidad))
+        val lleno = e.lleno
+        val suma = e.suma
         boton(
             if (suma) "mas" else "marca", x0, y0, lado, if (lleno) t.tono(e.habito.color) else t.alta, if (lleno) t.sobreTono else t.tinta,
             if (lleno) "Quitar lo último de ${e.habito.nombre}" else if (suma) "Sumar a ${e.habito.nombre}" else "Marcar ${e.habito.nombre}",

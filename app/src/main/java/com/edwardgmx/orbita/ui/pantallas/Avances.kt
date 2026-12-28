@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -109,8 +110,8 @@ fun PantallaAvances(ir: Ir) {
             }
         }
 
-        Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Cifra("${r.logros}", if (r.logros == 1) "vez cumpliste" else "veces cumpliste", "circulo_marca", c.acento, Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth().padding(top = 18.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Cifra("${r.logros}", if (r.logros == 1) "meta lograda" else "metas logradas", "circulo_marca", c.acento, Modifier.weight(1f))
             Cifra(mejor?.second?.let { "${it.actual}" } ?: "0", mejor?.let { (_, x) -> "${x.unidad()} de racha" } ?: "días de racha", "fuego", c.tono(mejor?.first?.color ?: 3), Modifier.weight(1f)) {
                 mejor?.let { ir.detalle(it.first.id) }
             }
@@ -173,7 +174,7 @@ private fun Anillos(l: List<AvanceHabito>, modifier: Modifier) {
 
 @Composable
 private fun Cifra(valor: String, nombre: String, icono: String, color: Color, modifier: Modifier, alTocar: (() -> Unit)? = null) {
-    Tarjeta(modifier.heightIn(min = 104.dp), relleno = PaddingValues(12.dp), alTocar = alTocar) {
+    Tarjeta(modifier.fillMaxHeight().heightIn(min = 104.dp), relleno = PaddingValues(12.dp), alTocar = alTocar) {
         Icono(icono, tam = 20.dp, color = color)
         Titulo(valor, 26, Modifier.padding(top = 6.dp), lineas = 1)
         Gris(nombre, tam = 13, lineas = 2)

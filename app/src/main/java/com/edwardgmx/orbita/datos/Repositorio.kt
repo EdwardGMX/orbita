@@ -68,7 +68,7 @@ class Repositorio(private val dao: OrbitaDao, ambito: CoroutineScope) {
         val pendiente = if (e.varios) e.siguiente else null
         when {
             pendiente != null -> marcarTramo(h, dia, pendiente.indice)
-            e.varios || e.cumplido -> {
+            e.cumplido || e.varios && !e.medible -> {
                 val ultimo = d.registrosDe(h.id, dia).maxByOrNull { it.id } ?: return true
                 if (ultimo.segundos > 0 && !borrarTiempo) return false
                 dao.borrarRegistro(ultimo.id)

@@ -1,6 +1,7 @@
 package com.edwardgmx.orbita.ui.pantallas
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
@@ -123,7 +125,7 @@ fun PantallaWidgets(ir: Ir) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                             fila.forEach { t ->
                                 Column(Modifier.weight(1f)) {
-                                    MuestraWidget(t, OpcionesWidget(), Modifier.fillMaxWidth().clip(Orbita.formas.r(28)).clickable(onClickLabel = "Agregar") { elegido = t })
+                                    Escaparate(Modifier.clickable(onClickLabel = "Agregar") { elegido = t }) { MuestraWidget(t, OpcionesWidget(), Modifier.fillMaxWidth()) }
                                     Texto(t.nombre, Modifier.padding(top = 8.dp), tam = 15, peso = FontWeight.SemiBold, lineas = 1)
                                     Gris("${t.nota}, ${t.columnas}×${t.filas}", tam = 13, lineas = 2)
                                 }
@@ -154,9 +156,18 @@ private fun HojaAgregar(tipo: TipoWidget, alCerrar: () -> Unit) {
     }
 }
 
+/** Un fondo como el de una pantalla de inicio, para que se noten las orillas del widget. */
+@Composable
+private fun Escaparate(modifier: Modifier = Modifier, contenido: @Composable () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().clip(Orbita.formas.r(30)).background(if (Orbita.colores.oscuro) Color(0xFF2D4A47) else Color(0xFFB9CEC7)).then(modifier).padding(10.dp),
+        contentAlignment = Alignment.Center,
+    ) { contenido() }
+}
+
 @Composable
 private fun MuestraGrande(tipo: TipoWidget, op: OpcionesWidget) {
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    Escaparate {
         MuestraWidget(tipo, op, Modifier.widthIn(max = if (tipo.columnas <= 2) 172.dp else if (tipo.filas >= 4) 280.dp else 360.dp).fillMaxWidth())
     }
 }
