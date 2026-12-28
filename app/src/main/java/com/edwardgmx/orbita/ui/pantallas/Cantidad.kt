@@ -107,7 +107,7 @@ fun PantallaCantidad(ir: Ir, id: Long) {
                 Texto(
                     when {
                         e.cumplido -> "Meta cumplida"
-                        e.meta > 0 -> "Te faltan ${Unidades.amable(e.meta - e.valor, h.unidad)}"
+                        e.meta > 0 -> Unidades.conVerbo("Te falta", e.meta - e.valor, h.unidad)
                         else -> "Suma lo que quieras"
                     },
                     Modifier.padding(top = 4.dp), color = c.media,

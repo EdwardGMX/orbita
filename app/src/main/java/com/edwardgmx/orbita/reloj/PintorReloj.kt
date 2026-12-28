@@ -139,6 +139,8 @@ class PintorReloj(private val letras: LetrasPintor) {
             minuto > i.fin -> minuto - i.fin
             else -> 0f
         }
+        val punto = e.elementos.filter { it.forma == Forma.PUNTO && distancia(it) <= margen / 2 }.minByOrNull(::distancia)
+        if (punto != null && r > m.radio + m.ancho / 5) return punto
         return e.elementos.filter { it.forma != Forma.FRANJA && distancia(it) <= margen }.minByOrNull(::distancia)
             ?: e.elementos.firstOrNull { it.forma == Forma.FRANJA && minuto >= it.inicio && minuto <= it.fin }
     }
@@ -316,8 +318,12 @@ class PintorReloj(private val letras: LetrasPintor) {
                 val r1 = m.radio - m.ancho / 2
                 val r2 = m.radio + m.ancho / 2
                 c.drawLine(px(min, r1), py(min, r1), px(min, r2), py(min, r2), trazo)
-                val x = px(min, m.radio)
-                val y = py(min, m.radio)
+                // Sobre un bloque va en la orilla, para no tapar su icono.
+                val margen = if (e.modo12) 5 else 9
+                val encima = visibles.any { it.forma == Forma.BLOQUE && it.inicio - margen < i.inicio && i.inicio < it.fin + margen }
+                val r = if (encima) r2 else m.radio
+                val x = px(min, r)
+                val y = py(min, r)
                 val esquina = if (i.origen == Origen.TAREA) 4.5f else l / 2
                 caja.set(x - l / 2, y - l / 2, x + l / 2, y + l / 2)
                 relleno.color = if (i.hecho) color else t.fondo

@@ -171,7 +171,6 @@ def _():
     tocar("Hábito")
     d(description="Nombre del hábito").click()
     d.send_keys("Guitarra")
-    d.press("back")
     time.sleep(0.4)
     tocar("Medible")
     tocar("min")
@@ -198,6 +197,7 @@ def _():
     foto("14_editor_abajo")
     tocar("Guardar hábito")
     revisar("Guitarra")
+    revisar("0 de 3, sigue")
     foto("15_hoy_con_guitarra")
 
 
@@ -281,8 +281,6 @@ def _():
     d.send_keys("Llamar al banco")
     tocar("Agregar tarea")
     revisar("Llamar al banco")
-    d.press("back")
-    tocar("Completar Llamar al banco") if hay("Completar Llamar al banco", 1) else None
     tocar("Enviar el reporte")
     revisar("Guardar tarea")
     foto("29_editar_tarea")
@@ -307,10 +305,15 @@ def _():
     tocar("Horarios de hoy")
     revisar("Mover el que sigue")
     foto("35_sesiones")
+    revisar("Falta 1 h")
     tocar("Marcar el de las 6:00 pm")
-    revisar("Meta cumplida")
+    revisar("Desmarcar el de las 6:00 pm")
     foto("36_sesiones_hechas")
     tocar("Desmarcar el de las 6:00 pm")
+    tocar("Mover el que sigue")
+    revisar("Mover solo por este día")
+    foto("36_mover")
+    tocar("Cancelar")
 
 
 @paso("cantidad")
@@ -421,23 +424,117 @@ def _():
         time.sleep(0.4)
 
 
-@paso("recordatorio a su hora")
+def esperar_aviso(titulo, vueltas=12):
+    for _ in range(vueltas):
+        time.sleep(4)
+        if re.search(rf"android.title=String \({re.escape(titulo)}\)", sh("dumpsys notification --noredact")):
+            return
+    raise AssertionError(f"no llegó «{titulo}»\n" + sh(f"dumpsys alarm | grep -A3 {APP}")[:1500])
+
+
+def poner_hora(hhmm, segundos="45", dia=0):
+    fecha = time.localtime(time.time() + dia * 86400)
+    sh("date " + time.strftime("%m%d", fecha) + hhmm + time.strftime("%Y", fecha) + "." + segundos)
+    time.sleep(1.5)
+
+
+@paso("widgets en la pantalla de inicio")
+def _():
+    # Se agregan desde la app, como lo haría cualquiera, y luego se revisa la pantalla de inicio.
+    puestos = 0
+    for nombre in ["Reloj del día", "Reloj pequeño", "Avance del día", "Reloj con lo siguiente", "Lo que sigue", "Lista de hábitos", "Hábito medible",
+                   "Hábito de sí o no", "Registro rápido", "Cronómetro", "Iniciar cronómetro", "Agregar rápido", "Tareas", "Agenda"]:
+        abrir("widgets")
+        d.swipe_ext("down", scale=0.9)
+        d.swipe_ext("down", scale=0.9)
+        for _ in range(16):
+            n = d(text=nombre)
+            if n.exists and n.center()[1] > 700:
+                break
+            d.swipe_ext("up", scale=0.35)
+            time.sleep(0.2)
+        x, y = d(text=nombre).center()
+        d.click(x, y - 150)
+        if not hay("Agregar a la pantalla de inicio", 5):
+            raise AssertionError(f"no se abrió {nombre}")
+        if puestos == 0:
+            foto("64_opciones_widget")
+        for _ in range(4):
+            b = d(text="Agregar a la pantalla de inicio")
+            if b.exists and b.center()[1] < d.window_size()[1] * 0.93:
+                break
+            d.swipe_ext("up", scale=0.5)
+        d(text="Agregar a la pantalla de inicio").click()
+        time.sleep(1.8)
+        if puestos == 0:
+            foto("65_pregunta_del_telefono")
+            print("       lanzador:", re.findall(r'text="([^"]+)"[^>]*class="([^"]*Button[^"]*)"', d.dump_hierarchy()), flush=True)
+        botones = d(className="android.widget.Button")
+        if not botones.wait(timeout=5):
+            raise AssertionError("el teléfono no preguntó dónde ponerlo")
+        botones[botones.count - 1].click()
+        time.sleep(1.4)
+        puestos += 1
+    print("       puestos:", puestos, "| instalados:", sh(f"dumpsys appwidget | grep -c 'provider=.*{APP}'"), flush=True)
+    d.press("home")
+    time.sleep(1)
+    d.press("home")
+    time.sleep(2)
+    for i in range(8):
+        foto(f"66_inicio_{i + 1}")
+        d.swipe(0.9, 0.45, 0.1, 0.45, 0.15)
+        time.sleep(0.8)
+
+
+@paso("widgets que se tocan")
 def _():
     d.press("home")
-    sh("date " + time.strftime("%m%d1749%Y.45"))
-    sh(f"am broadcast -a android.intent.action.TIME_SET -p {APP}")
-    for _ in range(12):
-        time.sleep(4)
-        n = sh("dumpsys notification --noredact")
-        if re.search(r"android.title=String \(Estudiar\)", n):
+    time.sleep(1)
+    d.press("home")
+    time.sleep(1)
+    for _ in range(8):
+        n = d(description="Sumar 250 ml a Agua")
+        if n.exists:
             break
+        d.swipe(0.9, 0.45, 0.1, 0.45, 0.15)
+        time.sleep(0.8)
     else:
-        alarmas = sh(f"dumpsys alarm | grep -A3 {APP}")
-        raise AssertionError("no llegó el recordatorio\n" + alarmas[:1500])
+        raise AssertionError("no se encontró el botón de sumar agua")
+    antes = re.findall(r"Agua: ([0-9.]+) de", d.dump_hierarchy())
+    n.click()
+    time.sleep(2.5)
+    despues = re.findall(r"Agua: ([0-9.]+) de", d.dump_hierarchy())
+    print("       agua:", antes, "->", despues, flush=True)
+    if antes == despues:
+        raise AssertionError("el widget no sumó")
+    foto("67_widget_sumado")
+    abrir("hoy")
+    revisar(f"{despues[0]} de 2.5 L")
+
+
+@paso("recordatorio de una tarea")
+def _():
+    d.press("home")
+    poner_hora("1829")
+    esperar_aviso("Enviar el reporte")
     d.open_notification()
     time.sleep(1.2)
-    foto("70_recordatorio")
+    foto("70_recordatorio_tarea")
+    tocar("Hecha", 4)
+    time.sleep(2)
     d.press("back")
+    abrir("tareas")
+    revisar("Reabrir Enviar el reporte")
+
+
+@paso("recordatorio de un hábito")
+def _():
+    d.press("home")
+    poner_hora("0659", dia=1)
+    esperar_aviso("Ejercicio")
+    d.press("home")
+    time.sleep(1.5)
+    foto("71_inicio_otro_dia")
 
 
 @paso("fin de la cuenta regresiva")
@@ -452,13 +549,57 @@ def _():
     tocar("Usar")
     tocar("Iniciar")
     time.sleep(2)
-    foto("71_regresiva_corre")
+    foto("72_regresiva_corre")
     d.press("home")
     for _ in range(20):
         time.sleep(4)
         if "Terminó el tiempo" in sh("dumpsys notification --noredact"):
             return
     raise AssertionError("no avisó al llegar a cero")
+
+
+@paso("después de reiniciar")
+def _():
+    sh(f"am force-stop {APP}")
+    sh(f"am broadcast -a android.intent.action.BOOT_COMPLETED -p {APP} -f 0x20")
+    time.sleep(6)
+    alarmas = sh(f"dumpsys alarm | grep {APP}")
+    if f"{APP}.AVISO" not in alarmas:
+        raise AssertionError("al reiniciar no se programó el siguiente recordatorio\n" + alarmas[:800])
+
+
+@paso("pantalla chica y letra grande")
+def _():
+    sh("wm size 720x1280")
+    sh("wm density 320")
+    sh("settings put system font_scale 1.15")
+    time.sleep(3)
+    for i, ruta in enumerate(["hoy", "reloj", "plan", "habitos", "detalle/3", "sesiones/3", "cantidad/2", "tiempo?habito=3", "avances", "personalizar", "tarea?id=3", "widgets"]):
+        abrir(ruta)
+        foto(f"80_chica_{i + 1:02d}")
+        viva()
+    abrir("nuevo")
+    tocar("Medible")
+    foto("80_chica_13")
+    tocar("Cuándo")
+    tocar("Hora exacta")
+    foto("80_chica_14")
+    sh("wm size reset")
+    sh("wm density reset")
+    sh("settings put system font_scale 1.0")
+    time.sleep(2)
+
+
+@paso("girar el teléfono")
+def _():
+    abrir("reloj")
+    d.set_orientation("l")
+    time.sleep(1.5)
+    foto("81_acostado_reloj")
+    abrir("hoy")
+    foto("82_acostado_hoy")
+    d.set_orientation("n")
+    time.sleep(1)
 
 
 print("\nNotas:", *notas, sep="\n  ")

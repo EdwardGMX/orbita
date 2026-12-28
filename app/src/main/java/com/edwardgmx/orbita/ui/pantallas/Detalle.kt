@@ -8,13 +8,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -53,6 +55,7 @@ import com.edwardgmx.orbita.ui.componentes.Barras
 import com.edwardgmx.orbita.ui.componentes.BotonGrande
 import com.edwardgmx.orbita.ui.componentes.BotonIcono
 import com.edwardgmx.orbita.ui.componentes.Gris
+import com.edwardgmx.orbita.ui.componentes.IconosDeEstado
 import com.edwardgmx.orbita.ui.componentes.Texto
 import com.edwardgmx.orbita.ui.componentes.Titulo
 import com.edwardgmx.orbita.ui.componentes.valorCorto
@@ -79,10 +82,13 @@ fun PantallaDetalle(ir: Ir, id: Long) {
     val racha = remember(d, h, hoy) { Reglas.racha(d, h, hoy, aj.inicioSemana) }
     val hoyVa = Reglas.evaluar(d, h, hoy)
 
+    IconosDeEstado(oscuros = c.oscuro)
     Column(Modifier.fillMaxSize()) {
+        // La franja de arriba conserva el color aunque se deslice, para que la hora se siga leyendo.
+        Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(tono))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 34.dp, bottomEnd = 34.dp)).background(tono).statusBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 22.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 34.dp, bottomEnd = 34.dp)).background(tono).padding(start = 20.dp, end = 20.dp, bottom = 22.dp),
             ) {
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     BotonIcono("atras", "Volver", ir::atras, Modifier.padding(end = 4.dp), color = sobre)
@@ -164,7 +170,7 @@ private fun cumplidosDelMes(d: Datos, h: Habito, mes: LocalDate, hoy: Long): Pai
     val primero = Reglas.primerDia(d, h)
     val dias = diasDe(mes).filter { it in primero..hoy }.map { Reglas.evaluar(d, h, it) }
     val semanal = h.frecuencia == Frecuencia.VECES_SEMANA
-    return dias.count { it.cumplido } to if (semanal) 0 else dias.count { it.cumplido || it.toca && !it.omitido }
+    return dias.count { it.cumplido } to if (semanal) 0 else dias.count { it.cumplido || it.toca && !it.omitido && it.dia != hoy }
 }
 
 @Composable

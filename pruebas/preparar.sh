@@ -15,6 +15,7 @@ if [ "$(adb shell getprop persist.sys.locale | tr -d '\r')" != es-MX ]; then
 fi
 adb shell "date $(date +%m%d)1434$(date +%Y).00"
 echo "idioma $(adb shell getprop persist.sys.locale), hora $(adb shell date)"
+adb shell settings put system time_12_24 12
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0

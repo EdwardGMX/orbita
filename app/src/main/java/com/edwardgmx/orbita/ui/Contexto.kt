@@ -101,6 +101,8 @@ object Frases {
         if (e.omitido) return "Omitido por hoy"
         if (e.varios) {
             val sigue = e.siguiente
+            // Hizo todos los horarios pero no llegó a la cantidad: importa cuánto le falta.
+            if (sigue == null && !e.cumplido && e.medible && e.meta > 0) return Unidades.avance(redondo(e.valor), e.meta, h.unidad)
             val van = "${e.hechos} de ${e.tramos.size}"
             return if (sigue == null) (if (e.cumplido) "$van, listo" else van) else "$van, sigue ${Fechas.hora(sigue.inicio)}"
         }

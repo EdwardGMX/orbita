@@ -156,7 +156,7 @@ private fun Muestra() {
     val elementos = remember(d, eventos, ahora.dia) { Dia.conManana(d, eventos, ahora.dia) }
     val borde = Orbita.formas.r(28)
     Row(
-        Modifier.fillMaxWidth().clip(borde).background(c.barra).border(1.dp, c.borde, borde).padding(14.dp),
+        Modifier.fillMaxWidth().clip(borde).background(if (c.oscuro) c.barra else c.fondo).border(1.dp, c.borde, borde).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         RelojVista(relojDeHoy(elementos, ahora.minuto, aj.reloj12, aj.sueno, c.oscuro), NivelReloj.MINI, Modifier.size(136.dp))

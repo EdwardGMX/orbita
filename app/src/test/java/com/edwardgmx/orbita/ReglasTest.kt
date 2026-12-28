@@ -10,6 +10,8 @@ import com.edwardgmx.orbita.datos.Registro
 import com.edwardgmx.orbita.datos.ReglaDia
 import com.edwardgmx.orbita.datos.TipoHabito
 import com.edwardgmx.orbita.dominio.Reglas
+import com.edwardgmx.orbita.dominio.Unidades
+import com.edwardgmx.orbita.dominio.Fechas
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -182,5 +184,28 @@ class ReglasTest {
         assertEquals(1, Reglas.tramoCercano(e, 740))
         assertEquals(2, Reglas.tramoCercano(e, 1150))
         assertEquals(-1, Reglas.tramoCercano(e, 300))
+    }
+
+    @Test
+    fun `el boton suma cuando ya no quedan horarios pero falta para la meta`() {
+        val antes = Reglas.evaluar(datos(cursos, listOf(reg(hoy, 0.5, 0)), tresHorarios), cursos, hoy)
+        assertFalse(antes.suma)
+        assertFalse(antes.lleno)
+        val sinPendientes = Reglas.evaluar(datos(cursos, listOf(reg(hoy, 0.2, 0), reg(hoy, 0.2, 1), reg(hoy, 0.2, 2)), tresHorarios), cursos, hoy)
+        assertTrue(sinPendientes.suma)
+        assertFalse(sinPendientes.porTramos)
+        val completo = Reglas.evaluar(datos(cursos, listOf(reg(hoy, 1.0, 0), reg(hoy, 1.0, 1), reg(hoy, 1.0, 2)), tresHorarios), cursos, hoy)
+        assertTrue(completo.lleno)
+        assertFalse(completo.suma)
+    }
+
+    @Test
+    fun `singular y plural de lo que falta`() {
+        assertEquals("Falta 1 h", Unidades.conVerbo("Falta", 1.0, "h"))
+        assertEquals("Falta 1 h 15 min", Unidades.conVerbo("Falta", 1.25, "h"))
+        assertEquals("Faltan 45 min", Unidades.conVerbo("Falta", 45.0, "min"))
+        assertEquals("Faltan 750 ml", Unidades.conVerbo("Falta", 0.75, "L"))
+        assertEquals("Queda 1 min", Fechas.conVerbo("Queda", 1))
+        assertEquals("Quedan 2 h", Fechas.conVerbo("Queda", 120))
     }
 }

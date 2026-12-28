@@ -77,7 +77,7 @@ object Ejemplo {
         return Datos.de(
             habitos, horarios, registros.filter { it.valor > 0 }, emptyList(),
             listOf(
-                Tarea(1, "Enviar el reporte", 1, hoy, 18 * 60 + 30, orden = 0),
+                Tarea(1, "Enviar el reporte", 1, hoy, 18 * 60 + 30, aviso = true, orden = 0),
                 Tarea(2, "Comprar material", 1, hoy, null, orden = 1),
                 Tarea(3, "Repasar apuntes", 1, hoy + 1, 9 * 60, 60, orden = 2),
                 Tarea(4, "Renovar credencial", 1, orden = 3),

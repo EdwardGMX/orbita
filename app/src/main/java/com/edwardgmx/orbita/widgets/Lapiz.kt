@@ -131,7 +131,7 @@ class Lapiz(val c: Canvas, val letras: LetrasPintor) {
         val color = t.tono(e.habito.color)
         val pista = if (t.oscuro) 0xFF323C3F.toInt() else 0xFFC9D3CF.toInt()
         val g = radio * 0.15f
-        if (e.varios) {
+        if (e.porTramos) {
             val partes = e.tramos.sortedBy { it.indice }.map { it.duracion.coerceAtLeast(1).toFloat() to it.hecho }
             val total = partes.sumOf { it.first.toDouble() }.toFloat()
             val hueco = min(16f, 360f / partes.size * 0.3f)

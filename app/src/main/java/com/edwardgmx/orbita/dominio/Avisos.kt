@@ -72,7 +72,7 @@ object Avisos {
 
     private fun textoLibre(h: Habito, e: DiaHabito): String = when {
         h.tipo == TipoHabito.DEJAR -> "¿Lo evitaste hoy?"
-        h.tipo == TipoHabito.MEDIBLE && e.meta > 0 -> "Te faltan ${Unidades.amable(e.meta - e.valor, h.unidad)} para tu meta"
+        h.tipo == TipoHabito.MEDIBLE && e.meta > 0 -> "${Unidades.conVerbo("Te falta", e.meta - e.valor, h.unidad)} para tu meta"
         else -> "Aún no lo marcas hoy"
     }
 }

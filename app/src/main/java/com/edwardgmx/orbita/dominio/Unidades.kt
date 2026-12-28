@@ -73,6 +73,13 @@ object Unidades {
         else -> cantidad(valor, unidad)
     }
 
+    /** Falta 1 h, pero Faltan 45 min. */
+    fun conVerbo(verbo: String, valor: Double, unidad: String): String {
+        val porUnidad = de(unidad).segundos
+        val uno = if (porUnidad > 0) Math.round(valor * porUnidad / 60).let { it == 1L || it in 60..119 } else valor == 1.0
+        return "$verbo${if (uno) "" else "n"} ${amable(valor, unidad)}"
+    }
+
     /** Lee lo que escribe la persona: acepta coma o punto decimal. */
     fun leer(texto: String): Double? {
         val t = texto.trim().replace(" ", "").replace("$", "")

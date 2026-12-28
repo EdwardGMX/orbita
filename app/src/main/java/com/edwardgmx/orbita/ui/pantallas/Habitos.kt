@@ -115,12 +115,13 @@ fun PantallaHabitos(ir: Ir) {
                             Gris(if (racha.enSemanas) racha.unidad() else if (racha.actual == 1) "día de racha" else "días de racha", tam = 12)
                         }
                     }
+                    val primero = Reglas.primerDia(d, h)
                     Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (dia in hoy - 6..hoy) {
                             val e = Reglas.evaluar(d, h, dia)
                             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Texto(Fechas.letra(dia), tam = 12, peso = FontWeight.SemiBold, color = if (dia == hoy) c.tinta else c.gris)
-                                CeldaDia(e, dia == hoy, Modifier.fillMaxWidth().height(40.dp), alTocar = {
+                                CeldaDia(e, dia == hoy, Modifier.fillMaxWidth().height(40.dp), tenue = !e.toca || dia < primero, alTocar = {
                                     if (e.varios) ir.sesiones(h.id, dia) else editar = h to dia
                                 })
                             }

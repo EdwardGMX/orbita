@@ -1,5 +1,6 @@
 package com.edwardgmx.orbita.ui.componentes
 
+import android.app.Activity
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
@@ -35,6 +36,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -49,6 +51,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -58,6 +61,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import com.edwardgmx.orbita.dominio.Trazos
 import com.edwardgmx.orbita.ui.tema.Orbita
 
@@ -350,6 +354,18 @@ fun Vacio(icono: String, titulo: String, nota: String, modifier: Modifier = Modi
             Spacer(Modifier.height(18.dp))
             BotonGrande(accion, alTocar, alto = 50.dp)
         }
+    }
+}
+
+/** Pone oscuros o claros la hora y los iconos de arriba, para pantallas con encabezado de color. */
+@Composable
+fun IconosDeEstado(oscuros: Boolean) {
+    val vista = LocalView.current
+    val normal = !Orbita.colores.oscuro
+    DisposableEffect(vista, oscuros, normal) {
+        val control = (vista.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, vista) }
+        control?.isAppearanceLightStatusBars = oscuros
+        onDispose { control?.isAppearanceLightStatusBars = normal }
     }
 }
 
