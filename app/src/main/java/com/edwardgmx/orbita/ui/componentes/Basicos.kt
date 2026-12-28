@@ -186,7 +186,7 @@ fun BotonGrande(
             Icono(icono, tam = 20.dp, color = c)
             Spacer(Modifier.width(10.dp))
         }
-        Texto(texto, tam = 17, peso = FontWeight.Bold, color = c, lineas = 1)
+        Texto(texto, tam = 17, peso = FontWeight.Bold, color = c, lineas = 2, alineado = TextAlign.Center)
     }
 }
 

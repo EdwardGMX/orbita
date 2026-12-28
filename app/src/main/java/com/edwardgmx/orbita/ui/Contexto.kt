@@ -1,5 +1,6 @@
 package com.edwardgmx.orbita.ui
 
+import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
@@ -23,6 +24,7 @@ import com.edwardgmx.orbita.datos.minutoActual
 import com.edwardgmx.orbita.dominio.Elemento
 import com.edwardgmx.orbita.dominio.Fechas
 import com.edwardgmx.orbita.dominio.MINUTOS_DIA
+import com.edwardgmx.orbita.dominio.Reglas
 import com.edwardgmx.orbita.dominio.Unidades
 import com.edwardgmx.orbita.dominio.DiaHabito
 import com.edwardgmx.orbita.datos.ModoHorario
@@ -35,7 +37,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-data class Ahora(val dia: Long, val minuto: Int)
+data class Ahora(val dia: Long, val minuto: Int, val formato24: Boolean = false)
 
 /** Todo lo guardado, disponible en cualquier pantalla. */
 val LocalDatos = compositionLocalOf { Datos() }
@@ -46,10 +48,15 @@ val LocalAhora = compositionLocalOf { Ahora(0, 0) }
 @Composable
 fun recordarAhora(): State<Ahora> {
     val dueno = LocalLifecycleOwner.current
-    return produceState(Ahora(hoy(), minutoActual()), dueno) {
+    val ctx = LocalContext.current
+    fun leer(): Ahora {
+        Fechas.formato24 = DateFormat.is24HourFormat(ctx)
+        return Ahora(hoy(), minutoActual(), Fechas.formato24)
+    }
+    return produceState(remember { leer() }, dueno) {
         dueno.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                value = Ahora(hoy(), minutoActual())
+                value = leer()
                 delay(60_000 - System.currentTimeMillis() % 60_000 + 50)
             }
         }
@@ -100,11 +107,11 @@ object Frases {
         val h = e.habito
         if (e.omitido) return "Omitido por hoy"
         if (e.varios) {
-            val sigue = e.siguiente
             // Hizo todos los horarios pero no llegó a la cantidad: importa cuánto le falta.
-            if (sigue == null && !e.cumplido && e.medible && e.meta > 0) return Unidades.avance(redondo(e.valor), e.meta, h.unidad)
+            if (e.siguiente == null && !e.cumplido && e.medible && e.meta > 0) return Unidades.avance(redondo(e.valor), e.meta, h.unidad)
+            val sigue = Reglas.proximo(e, if (e.dia == hoy()) minutoActual() else null)
             val van = "${e.hechos} de ${e.tramos.size}"
-            return if (sigue == null) (if (e.cumplido) "$van, listo" else van) else "$van, sigue ${Fechas.hora(sigue.inicio)}"
+            return if (e.siguiente == null) (if (e.cumplido) "$van, listo" else van) else if (sigue == null) van else "$van, sigue ${Fechas.hora(sigue.inicio)}"
         }
         if (h.tipo == TipoHabito.MEDIBLE) return Unidades.avance(redondo(e.valor), e.meta, h.unidad)
         if (e.cumplido) return if (h.tipo == TipoHabito.DEJAR) "Lo evitaste" else "Hecho"

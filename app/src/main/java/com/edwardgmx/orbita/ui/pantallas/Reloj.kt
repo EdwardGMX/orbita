@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -102,7 +103,7 @@ fun PantallaReloj(ir: Ir) {
             ) { Gris(if (esHoy) "Hoy, ${Fechas.larga(dia).lowercase()}" else Fechas.larga(dia)) }
             BotonIcono("adelante", "Día siguiente", { corrido++ }, icono = 18.dp, color = c.gris)
         }
-        RelojVista(estado, NivelReloj.COMPLETO, Modifier.widthIn(max = 440.dp).fillMaxWidth().padding(horizontal = 10.dp)) { e -> elegida = e?.clave }
+        RelojVista(estado, NivelReloj.COMPLETO, Modifier.widthIn(max = minOf(440, LocalConfiguration.current.screenHeightDp * 3 / 4).dp).fillMaxWidth().padding(horizontal = 10.dp)) { e -> elegida = e?.clave }
         Column(Modifier.padding(horizontal = 16.dp).padding(top = 10.dp, bottom = 24.dp)) {
             if (principal != null) {
                 TarjetaSiguiente(

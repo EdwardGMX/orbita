@@ -42,10 +42,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import com.edwardgmx.orbita.avisos.Notificaciones
 import com.edwardgmx.orbita.datos.ListaTareas
 import com.edwardgmx.orbita.datos.Tarea
 import com.edwardgmx.orbita.dominio.Dia
@@ -191,6 +193,8 @@ fun PantallaTarea(ir: Ir, id: Long, diaInicial: Long?, horaInicial: Int?) {
     val c = Orbita.colores
     val aj = Orbita.ajustes
     val accion = recordarAccion()
+    val ctx = LocalContext.current
+    val pedirAvisos = recordarPermisoAvisos { }
     val original = remember(id) { d.tareas.firstOrNull { it.id == id } }
     var titulo by rememberSaveable { mutableStateOf(original?.titulo.orEmpty()) }
     var nota by rememberSaveable { mutableStateOf(original?.nota.orEmpty()) }
@@ -256,7 +260,7 @@ fun PantallaTarea(ir: Ir, id: Long, diaInicial: Long?, horaInicial: Int?) {
                 SelectorHora("Hora", h, { ponerHora(it) }, { eligeHora = true })
                 Etiqueta("Duración, opcional", Modifier.padding(top = 14.dp, bottom = 8.dp))
                 RejillaDuracion(duracion, c.tinta, c.fondo) { duracion = it }
-                FilaConInterruptor("Recordarme", aviso, { aviso = it }, Modifier.padding(top = 10.dp))
+                FilaConInterruptor("Recordarme", aviso, { aviso = it; if (it && !Notificaciones.permitidas(ctx)) pedirAvisos() }, Modifier.padding(top = 10.dp))
                 if (aviso) FichasAntes(antes) { antes = it }
             }
             if (d.listas.size > 1) {

@@ -188,6 +188,6 @@ fun PantallaArchivados(ir: Ir) {
         }
     }
     borrar?.let { h ->
-        Confirmar("¿Borrar ${h.nombre}?", "Se borra todo su historial y no se puede recuperar.", "Borrar", { accion(false) { repo.borrarHabito(h.id) } }, { borrar = null })
+        Confirmar("¿Borrar ${h.nombre}?", "Se borra todo su historial y no se puede recuperar.", "Borrar", { accion(false) { borrarHabito(h.id) } }, { borrar = null })
     }
 }

@@ -88,12 +88,23 @@ class EditorVM : ViewModel() {
     val hayCambios: Boolean get() = borrador != original
 
     fun abrir(h: Habito?, horarios: List<Horario>) {
+        iconoAMano = h != null
         original = Borrador(h ?: Habito(nombre = "", icono = "estrella", color = (0..11).random()), horarios)
         borrador = original
     }
 
     fun cambiar(f: (Habito) -> Habito) {
         borrador = borrador.copy(h = f(borrador.h))
+    }
+
+    /** Mientras no se elija un icono a mano, sigue al nombre que se escribe. */
+    private var iconoAMano = false
+
+    fun nombrar(t: String) = cambiar { it.copy(nombre = t, icono = if (iconoAMano) it.icono else sugerencias(t, "estrella").first()) }
+
+    fun ponerIcono(i: String) {
+        iconoAMano = true
+        cambiar { it.copy(icono = i) }
     }
 
     fun ponerHorarios(l: List<Horario>) {
@@ -143,7 +154,7 @@ fun PantallaEditor(ir: Ir, vm: EditorVM) {
                 Column(Modifier.weight(1f)) {
                     Texto("Nombre", tam = 13, peso = FontWeight.SemiBold, color = sobre)
                     BasicTextField(
-                        h.nombre, { t -> if (t.length <= 40) vm.cambiar { it.copy(nombre = t) } }, Modifier.fillMaxWidth().padding(vertical = 2.dp).semantics { contentDescription = "Nombre del hábito" },
+                        h.nombre, { t -> if (t.length <= 40) vm.nombrar(t) }, Modifier.fillMaxWidth().padding(vertical = 2.dp).semantics { contentDescription = "Nombre del hábito" },
                         textStyle = Orbita.letras.titulo(22, sobre), singleLine = true, cursorBrush = SolidColor(sobre),
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                         decorationBox = { campo ->
@@ -224,7 +235,7 @@ fun PantallaEditor(ir: Ir, vm: EditorVM) {
                     val si = i == h.icono
                     Box(
                         Modifier.weight(1f).height(46.dp).clip(Orbita.formas.r(15)).background(if (si) tono else c.superficie)
-                            .selectable(selected = si, role = Role.RadioButton) { vm.cambiar { it.copy(icono = i) } }.semantics { contentDescription = "Icono $i" },
+                            .selectable(selected = si, role = Role.RadioButton) { vm.ponerIcono(i) }.semantics { contentDescription = "Icono $i" },
                         contentAlignment = Alignment.Center,
                     ) { Icono(i, tam = 22.dp, color = if (si) sobre else c.media) }
                 }
@@ -250,7 +261,7 @@ fun PantallaEditor(ir: Ir, vm: EditorVM) {
     val cerrar = { dialogo = "" }
     when (dialogo) {
         "salir" -> Confirmar("¿Salir sin guardar?", "Se perderán los cambios de este hábito.", "Salir", { ir.atras() }, cerrar)
-        "iconos" -> HojaIconos(h.icono, tono, sobre, { i -> vm.cambiar { it.copy(icono = i) } }, cerrar)
+        "iconos" -> HojaIconos(h.icono, tono, sobre, vm::ponerIcono, cerrar)
         "meta" -> DialogoNumero("Meta diaria", h.meta, h.unidad, "Usar", { v -> vm.cambiar { it.copy(meta = v) } }, cerrar, nota = "Con 0, cualquier cantidad cuenta.", permiteCero = true)
         "paso" -> DialogoNumero("Cada toque suma", h.paso, h.unidad, "Usar", { v -> vm.cambiar { it.copy(paso = v) } }, cerrar)
         "unidad" -> DialogoTexto("Crear unidad", "", "Por ejemplo, tazas", "Crear", { u ->

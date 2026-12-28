@@ -1,6 +1,7 @@
 package com.edwardgmx.orbita.ui.pantallas
 
 import android.Manifest
+import android.app.Activity
 import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
@@ -24,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -31,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.edwardgmx.orbita.avisos.Notificaciones
 import com.edwardgmx.orbita.datos.Habito
@@ -64,15 +67,27 @@ fun abrirAjustesDeAvisos(ctx: Context) {
         .onFailure { abrirAjustesDeLaApp(ctx) }
 }
 
-/** Pide el permiso de notificaciones, o abre los ajustes si el teléfono ya no lo pregunta. */
+/** Pide un permiso. Si Android ya no hace la pregunta porque antes se negó, usa [siYaNoPregunta]. */
+@Composable
+fun recordarPermiso(permiso: String, siYaNoPregunta: () -> Unit, alCambiar: (Boolean) -> Unit): () -> Unit {
+    val actividad = LocalContext.current as? Activity
+    var podiaAntes by remember { mutableStateOf(false) }
+    fun puedeExplicar() = actividad != null && ActivityCompat.shouldShowRequestPermissionRationale(actividad, permiso)
+    val pedir = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { si ->
+        alCambiar(si)
+        if (!si && !podiaAntes && !puedeExplicar()) siYaNoPregunta()
+    }
+    return {
+        podiaAntes = puedeExplicar()
+        pedir.launch(permiso)
+    }
+}
+
 @Composable
 fun recordarPermisoAvisos(alCambiar: (Boolean) -> Unit): () -> Unit {
     val ctx = LocalContext.current
-    val pedir = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { si ->
-        alCambiar(si)
-        if (!si) abrirAjustesDeAvisos(ctx)
-    }
-    return { if (Build.VERSION.SDK_INT >= 33) pedir.launch(Manifest.permission.POST_NOTIFICATIONS) else abrirAjustesDeAvisos(ctx) }
+    if (Build.VERSION.SDK_INT < 33) return { abrirAjustesDeAvisos(ctx) }
+    return recordarPermiso(Manifest.permission.POST_NOTIFICATIONS, { abrirAjustesDeAvisos(ctx) }, alCambiar)
 }
 
 @Composable

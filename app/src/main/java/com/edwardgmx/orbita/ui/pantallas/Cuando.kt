@@ -29,11 +29,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.edwardgmx.orbita.avisos.Notificaciones
 import com.edwardgmx.orbita.datos.Frecuencia
 import com.edwardgmx.orbita.datos.Habito
 import com.edwardgmx.orbita.datos.Horario
@@ -75,6 +77,7 @@ import com.edwardgmx.orbita.ui.componentes.Titulo
 import com.edwardgmx.orbita.ui.componentes.Ventana
 import com.edwardgmx.orbita.ui.recordarEventos
 import com.edwardgmx.orbita.ui.tema.Orbita
+import kotlin.math.abs
 
 /** Cómo quedaría el hábito en el reloj, con lo demás del día en tenue. */
 @Composable
@@ -104,6 +107,8 @@ fun PantallaCuando(ir: Ir, vm: EditorVM) {
     val h = vm.borrador.h
     val horarios = vm.borrador.horarios
     val tono = c.tono(h.color)
+    val ctx = LocalContext.current
+    val pedirAvisos = recordarPermisoAvisos { }
     var hora by remember { mutableStateOf("") }
     val varios = h.modo == ModoHorario.CADA || h.modo == ModoHorario.EXACTA && horarios.size > 1
     val uno = horarios.firstOrNull() ?: Horario(inicio = 7 * 60, duracion = 30)
@@ -171,7 +176,11 @@ fun PantallaCuando(ir: Ir, vm: EditorVM) {
 
             if (h.modo != ModoHorario.LIBRE) FilaConInterruptor("Mostrar en el reloj", h.enReloj, { si -> vm.cambiar { it.copy(enReloj = si) } }, Modifier.padding(top = 6.dp))
             FilaConInterruptor(
-                "Recordatorio", h.aviso, { si -> vm.cambiar { it.copy(aviso = si) } },
+                "Recordatorio", h.aviso,
+                { si ->
+                    vm.cambiar { it.copy(aviso = si) }
+                    if (si && !Notificaciones.permitidas(ctx)) pedirAvisos()
+                },
                 nota = if (!h.aviso) null else when (h.modo) {
                     ModoHorario.PARTE -> "Al empezar esa parte del día"
                     ModoHorario.LIBRE -> "Solo si todavía no lo cumples"
@@ -327,7 +336,7 @@ fun PantallaHorarios(ir: Ir, vm: EditorVM) {
                     FilaCada("Desde", Fechas.hora(h.cadaDesde), { vm.cambiar { it.copy(cadaDesde = (it.cadaDesde - 30).coerceAtLeast(0)) } }, { vm.cambiar { it.copy(cadaDesde = (it.cadaDesde + 30).coerceAtMost(it.cadaHasta - 60)) } }) { hora = "desde" }
                     FilaCada("Hasta", Fechas.hora(h.cadaHasta), { vm.cambiar { it.copy(cadaHasta = (it.cadaHasta - 30).coerceAtLeast(it.cadaDesde + 60)) } }, { vm.cambiar { it.copy(cadaHasta = (it.cadaHasta + 30).coerceAtMost(1439)) } }) { hora = "hasta" }
                 }
-                val porcion = if (h.tipo == TipoHabito.MEDIBLE && h.meta > 0 && n > 0) ", unos ${Unidades.amable(h.meta / n, h.unidad)} cada una" else ""
+                val porcion = if (h.tipo == TipoHabito.MEDIBLE && h.meta > 0 && n > 0) ", unos ${Unidades.aprox(h.meta / n, h.unidad)} cada una" else ""
                 Box(Modifier.fillMaxWidth().padding(top = 8.dp).clip(Orbita.formas.r(16)).background(c.parcial(h.color)).heightIn(min = 46.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
                     Texto("$n veces$porcion", tam = 15, peso = FontWeight.SemiBold)
                 }
@@ -348,6 +357,11 @@ fun PantallaHorarios(ir: Ir, vm: EditorVM) {
                     Ajustador("${h.reglaN.coerceIn(1, n)}", { vm.cambiar { it.copy(reglaN = (it.reglaN - 1).coerceIn(1, n)) } }, { vm.cambiar { it.copy(reglaN = (it.reglaN + 1).coerceIn(1, n)) } }, ancho = 40.dp, descripcion = "mínimo")
                 }
             }
+            // Si las sesiones suman otra cosa que la meta, lo más probable es que se quiera esa suma.
+            val enUnidad = if (!cada && h.tipo == TipoHabito.MEDIBLE && Unidades.esTiempo(h.unidad)) total * 60.0 / Unidades.de(h.unidad).segundos else 0.0
+            if (enUnidad > 0 && abs(enUnidad - h.meta) > 0.01) BotonSuave(
+                "Usar ${Fechas.duracion(total)} como meta", { vm.cambiar { it.copy(meta = enUnidad) } }, Modifier.fillMaxWidth().padding(top = 12.dp),
+            )
             Spacer(Modifier.height(20.dp))
         }
         BotonGrande("Listo", { ir.cerrarHasta("cuando") }, Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp))

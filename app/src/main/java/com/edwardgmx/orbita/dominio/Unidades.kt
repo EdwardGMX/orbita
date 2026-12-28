@@ -73,6 +73,10 @@ object Unidades {
         else -> cantidad(valor, unidad)
     }
 
+    /** Para porciones: sin decimales en lo que se cuenta de uno en uno. */
+    fun aprox(valor: Double, unidad: String): String =
+        if (unidad in listOf("min", "págs.", "reps", "pasos")) cantidad(Math.round(valor).coerceAtLeast(1).toDouble(), unidad) else amable(valor, unidad)
+
     /** Falta 1 h, pero Faltan 45 min. */
     fun conVerbo(verbo: String, valor: Double, unidad: String): String {
         val porUnidad = de(unidad).segundos

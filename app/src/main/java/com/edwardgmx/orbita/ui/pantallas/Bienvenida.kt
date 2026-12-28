@@ -2,8 +2,6 @@ package com.edwardgmx.orbita.ui.pantallas
 
 import android.Manifest
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -140,15 +138,12 @@ private fun ColumnScope.Permisos() {
     }
     val calendario = remember(vuelta) { app.calendario.permitido() }
     val avisos = remember(vuelta) { Notificaciones.permitidas(ctx) }
-    val pedirCalendario = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { si ->
-        vuelta++
-        if (!si) abrirAjustesDeLaApp(ctx)
-    }
+    val pedirCalendario = recordarPermiso(Manifest.permission.READ_CALENDAR, { abrirAjustesDeLaApp(ctx) }) { vuelta++ }
     val pedirAvisos = recordarPermisoAvisos { vuelta++ }
 
     Titulo("Dos permisos, si quieres", 28, Modifier.padding(top = 28.dp))
     Gris("Órbita funciona sin ellos. Puedes cambiarlos cuando quieras.", Modifier.padding(top = 4.dp, bottom = 20.dp), tam = 16)
-    Permiso("calendario", 1, "Ver tu calendario", "Tus eventos de Google Calendar aparecen en el reloj. Solo se leen, nunca se crean ni se cambian.", calendario) { pedirCalendario.launch(Manifest.permission.READ_CALENDAR) }
+    Permiso("calendario", 1, "Ver tu calendario", "Tus eventos de Google Calendar aparecen en el reloj. Solo se leen, nunca se crean ni se cambian.", calendario, pedirCalendario)
     Spacer(Modifier.height(12.dp))
     Permiso("campana", 4, "Avisarte a tiempo", "Recordatorios de hábitos y tareas, y el aviso al terminar una cuenta regresiva.", avisos, pedirAvisos)
 }

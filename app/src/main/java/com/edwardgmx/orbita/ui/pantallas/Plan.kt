@@ -188,7 +188,7 @@ private fun Semana(dia: Long, hoy: Long, inicio: Int, alElegir: (Long) -> Unit) 
 
 @Composable
 private fun Hora(texto: String, fuerte: Boolean) = Texto(
-    texto, Modifier.width(62.dp).padding(end = 10.dp, top = 20.dp), tam = 13, peso = FontWeight.Medium,
+    texto, Modifier.width(68.dp).padding(end = 10.dp, top = 20.dp), tam = 13, peso = FontWeight.Medium,
     color = if (fuerte) Orbita.colores.tinta else Orbita.colores.gris, alineado = TextAlign.End, lineas = 2,
 )
 
@@ -231,7 +231,7 @@ private fun FilaAhora(minuto: Int, elementos: List<Elemento>, ir: Ir, dia: Long)
     val ocupado = Dia.enCurso(elementos, minuto) != null
     val libre = sigue?.let { it - minuto }
     Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Texto(Fechas.hora(minuto), Modifier.width(62.dp).padding(end = 10.dp), tam = 13, peso = FontWeight.SemiBold, alineado = TextAlign.End, lineas = 1)
+        Texto(Fechas.hora(minuto), Modifier.width(68.dp).padding(end = 10.dp), tam = 13, peso = FontWeight.SemiBold, alineado = TextAlign.End, lineas = 1)
         Box(Modifier.size(12.dp).clip(Orbita.formas.r(6)).background(c.tinta))
         Box(Modifier.weight(1f).padding(start = 8.dp).height(2.dp).background(c.tinta))
         if (!ocupado && (libre == null || libre >= 15)) {

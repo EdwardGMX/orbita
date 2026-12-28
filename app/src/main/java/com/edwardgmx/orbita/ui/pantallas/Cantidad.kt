@@ -70,6 +70,8 @@ fun PantallaCantidad(ir: Ir, id: Long) {
     val fase by rememberInfiniteTransition(label = "ola").animateFloat(0f, 1f, infiniteRepeatable(tween(5200, easing = LinearEasing), RepeatMode.Restart), label = "fase")
     val color = c.parcial(h.color)
     var otra by remember { mutableStateOf(false) }
+    // Sin agua detrás, los botones necesitan su propio fondo para notarse.
+    val fondoBoton = if (nivel < 0.34f) c.superficie else c.fondo
     val u = Unidades.de(h.unidad)
     val rapidos = if (u in Unidades.BASE) u.rapidos else listOf(h.paso, h.paso * 2, h.paso * 5).map { Rapido(it, "") }
 
@@ -118,7 +120,7 @@ fun PantallaCantidad(ir: Ir, id: Long) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     rapidos.forEach { r ->
                         Column(
-                            Modifier.weight(1f).clip(Orbita.formas.r(24)).background(c.fondo).clickable { accion(true) { repo.sumar(h, hoy, r.valor) } }.heightIn(min = 90.dp).padding(6.dp),
+                            Modifier.weight(1f).clip(Orbita.formas.r(24)).background(fondoBoton).clickable { accion(true) { repo.sumar(h, hoy, r.valor) } }.heightIn(min = 90.dp).padding(6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                         ) {
                             Titulo(Unidades.suma(r.valor, h.unidad), 20, lineas = 1)
@@ -127,8 +129,8 @@ fun PantallaCantidad(ir: Ir, id: Long) {
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    BotonGrande("Deshacer", { accion(true) { repo.deshacer(h, hoy) } }, Modifier.weight(1f), fondo = c.fondo, tinta = c.tinta, activo = e.valor > 0)
-                    BotonGrande("Otra cantidad", { otra = true }, Modifier.weight(1f), fondo = c.fondo, tinta = c.tinta)
+                    BotonGrande("Deshacer", { accion(true) { repo.deshacer(h, hoy) } }, Modifier.weight(1f), fondo = fondoBoton, tinta = c.tinta, activo = e.valor > 0)
+                    BotonGrande("Otra cantidad", { otra = true }, Modifier.weight(1f), fondo = fondoBoton, tinta = c.tinta)
                 }
                 BotonGrande("Listo", ir::atras, Modifier.fillMaxWidth(), fondo = c.tono(h.color), tinta = c.sobreTono)
             }

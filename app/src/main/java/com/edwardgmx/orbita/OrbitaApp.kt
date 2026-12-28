@@ -3,6 +3,7 @@ package com.edwardgmx.orbita
 import android.app.Application
 import android.content.Context
 import android.content.res.Configuration
+import android.util.Log
 import com.edwardgmx.orbita.avisos.Notificaciones
 import com.edwardgmx.orbita.avisos.Programador
 import com.edwardgmx.orbita.calendario.LectorCalendario
@@ -13,6 +14,7 @@ import com.edwardgmx.orbita.datos.Repositorio
 import com.edwardgmx.orbita.dominio.Fechas
 import com.edwardgmx.orbita.tiempo.Cronometro
 import com.edwardgmx.orbita.widgets.Widgets
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -24,7 +26,9 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 
 class OrbitaApp : Application() {
-    val ambito = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    /** Un error al guardar o al dibujar un widget queda anotado, pero no cierra la app. */
+    private val errores = CoroutineExceptionHandler { _, e -> Log.e("Orbita", "Falló un trabajo en segundo plano", e) }
+    val ambito = CoroutineScope(SupervisorJob() + Dispatchers.Default + errores)
 
     lateinit var ajustes: AlmacenAjustes
         private set
@@ -56,10 +60,16 @@ class OrbitaApp : Application() {
             combine(repo.datos.filterNotNull(), ajustes.estado, cronometro.estado) { _, _, _ -> }
                 .debounce(300)
                 .collect {
-                    Widgets.actualizar(this@OrbitaApp)
-                    programador.procesar()
+                    // Por separado: si uno falla, el otro sigue y los próximos cambios se atienden igual.
+                    ambito.launch { Widgets.actualizar(this@OrbitaApp) }
+                    ambito.launch { programador.procesar() }
                 }
         }
+    }
+
+    suspend fun borrarHabito(id: Long) {
+        if (cronometro.estado.value.habitoId == id) cronometro.cancelar()
+        repo.borrarHabito(id)
     }
 
     /** Los widgets que siguen el tema del teléfono cambian con él. */

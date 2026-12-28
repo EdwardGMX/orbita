@@ -208,4 +208,16 @@ class ReglasTest {
         assertEquals("Queda 1 min", Fechas.conVerbo("Queda", 1))
         assertEquals("Quedan 2 h", Fechas.conVerbo("Queda", 120))
     }
+
+    @Test
+    fun `un toque marca lo mas reciente que ya tocaba`() {
+        val vacio = Reglas.evaluar(datos(cursos, emptyList(), tresHorarios), cursos, hoy)
+        val horas = vacio.tramos.map { it.inicio }
+        assertEquals(horas[0], Reglas.queMarcar(vacio, 0)?.inicio)
+        assertEquals(horas[1], Reglas.queMarcar(vacio, horas[1] + 40)?.inicio)
+        assertEquals(horas[2], Reglas.queMarcar(vacio, horas[2] - 20)?.inicio)
+        assertEquals(horas[0], Reglas.queMarcar(vacio, null)?.inicio)
+        assertEquals(horas[1], Reglas.proximo(vacio, 700)?.inicio)
+        assertNull(Reglas.proximo(vacio, 1439))
+    }
 }

@@ -91,7 +91,7 @@ object Fechas {
     fun conVerbo(verbo: String, minutos: Int): String = "$verbo${if (minutos == 1 || minutos in 60..119) "" else "n"} ${duracion(minutos)}"
 
     /** 40 s, 25 min o 1 h 5 min, para lo que se mide con el cronómetro. */
-    fun sesion(segundos: Long): String = if (segundos < 60) "$segundos s" else duracion(Math.round(segundos / 60.0).toInt())
+    fun sesion(segundos: Long): String = if (segundos in 1..59) "$segundos s" else duracion(Math.round(segundos / 60.0).toInt())
 
     /** 1h26, 45m o 2h, para espacios pequeños dentro del reloj. */
     fun duracionCorta(minutos: Int): String {

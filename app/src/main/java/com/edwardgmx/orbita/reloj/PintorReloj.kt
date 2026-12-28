@@ -315,12 +315,12 @@ class PintorReloj(private val letras: LetrasPintor) {
                 trazo.strokeWidth = 2.5f
                 trazo.strokeCap = Paint.Cap.ROUND
                 trazo.pathEffect = null
-                val r1 = m.radio - m.ancho / 2
-                val r2 = m.radio + m.ancho / 2
-                c.drawLine(px(min, r1), py(min, r1), px(min, r2), py(min, r2), trazo)
                 // Sobre un bloque va en la orilla, para no tapar su icono.
                 val margen = if (e.modo12) 5 else 9
                 val encima = visibles.any { it.forma == Forma.BLOQUE && it.inicio - margen < i.inicio && i.inicio < it.fin + margen }
+                val r2 = m.radio + m.ancho / 2
+                val r1 = if (encima) r2 - m.ancho * 0.3f else m.radio - m.ancho / 2
+                c.drawLine(px(min, r1), py(min, r1), px(min, r2), py(min, r2), trazo)
                 val r = if (encima) r2 else m.radio
                 val x = px(min, r)
                 val y = py(min, r)

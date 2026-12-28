@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,6 +36,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.edwardgmx.orbita.datos.Habito
@@ -185,7 +189,7 @@ fun TarjetaSiguiente(e: Elemento, todos: List<Elemento>, ahora: Int, modifier: M
             val enCurso = e.inicio <= ahora && e.fin > ahora
             Dato(if (enCurso) "Queda" else if (e.inicio > ahora) "Falta" else "Terminó hace", Fechas.duracion(if (enCurso) e.fin - ahora else if (e.inicio > ahora) e.inicio - ahora else ahora - e.fin), tinta, Modifier.weight(1f))
             Dato("Dura", if (e.duracion > 0) Fechas.duracion(e.duracion) else "Un momento", tinta, Modifier.weight(1f))
-            Dato("Libre después", if (libre == null) "El resto" else if (libre <= 0) "Nada" else Fechas.duracion(libre), tinta, Modifier.weight(1f))
+            Dato("Libre después", if (libre == null) "El resto" else if (libre <= 0) "Nada" else Fechas.duracion(libre), tinta, Modifier.weight(1.15f))
         }
     }
 }
@@ -201,7 +205,8 @@ fun FilaTarea(t: Tarea, hoy: Long, alMarcar: () -> Unit, alAbrir: () -> Unit, mo
     val c = Orbita.colores
     Row(modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.size(44.dp).clip(CircleShape).clickable(onClickLabel = if (t.hecha) "Reabrir ${t.titulo}" else "Completar ${t.titulo}", onClick = alMarcar),
+            Modifier.size(44.dp).clip(CircleShape).toggleable(value = t.hecha, role = Role.Checkbox) { alMarcar() }
+                .semantics { contentDescription = if (t.hecha) "Reabrir ${t.titulo}" else "Completar ${t.titulo}" },
             contentAlignment = Alignment.Center,
         ) {
             if (t.hecha) Box(Modifier.size(24.dp).clip(CircleShape).background(c.acento), contentAlignment = Alignment.Center) {
@@ -237,7 +242,7 @@ fun MenuHabito(h: Habito, dia: Long, ir: Ir, alCerrar: () -> Unit) {
     if (borrar) {
         Confirmar(
             "¿Borrar ${h.nombre}?", "Se borra todo su historial y no se puede recuperar. Si solo quieres dejar de verlo, archívalo.", "Borrar",
-            { accion(false) { repo.borrarHabito(h.id) } }, alCerrar,
+            { accion(false) { borrarHabito(h.id) } }, alCerrar,
         )
         return
     }

@@ -190,6 +190,7 @@ def _():
     tocar("Cada cierto tiempo")
     foto("12_cada_cierto_tiempo")
     tocar("Yo elijo las horas")
+    tocar("Usar 1 h 30 min como meta")
     tocar("Listo")
     revisar("Guardar hábito")
     foto("13_editor_listo")
@@ -444,10 +445,10 @@ def _():
     puestos = 0
     for nombre in ["Reloj del día", "Reloj pequeño", "Avance del día", "Reloj con lo siguiente", "Lo que sigue", "Lista de hábitos", "Hábito medible",
                    "Hábito de sí o no", "Registro rápido", "Cronómetro", "Iniciar cronómetro", "Agregar rápido", "Tareas", "Agenda"]:
+        sh(f"am force-stop {APP}")
         abrir("widgets")
-        d.swipe_ext("down", scale=0.9)
-        d.swipe_ext("down", scale=0.9)
-        for _ in range(16):
+        revisar("Reloj y agenda", 10)
+        for _ in range(24):
             n = d(text=nombre)
             if n.exists and n.center()[1] > 700:
                 break
@@ -581,6 +582,7 @@ def _():
     abrir("nuevo")
     tocar("Medible")
     foto("80_chica_13")
+    bajar_hasta("Cuándo")
     tocar("Cuándo")
     tocar("Hora exacta")
     foto("80_chica_14")
