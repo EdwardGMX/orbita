@@ -448,14 +448,14 @@ def _():
         sh(f"am force-stop {APP}")
         abrir("widgets")
         revisar("Reloj y agenda", 10)
-        for _ in range(24):
+        for _ in range(50):
             n = d(text=nombre)
-            if n.exists and n.center()[1] > 700:
+            if n.exists and n.center()[1] > 620:
                 break
-            d.swipe_ext("up", scale=0.35)
-            time.sleep(0.2)
+            d.swipe_ext("up", scale=0.24)
+            time.sleep(0.15)
         x, y = d(text=nombre).center()
-        d.click(x, y - 150)
+        d.click(x, y - 130)
         if not hay("Agregar a la pantalla de inicio", 5):
             raise AssertionError(f"no se abrió {nombre}")
         if puestos == 0:
