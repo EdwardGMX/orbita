@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -146,13 +145,13 @@ private fun HojaAgregar(tipo: TipoWidget, alCerrar: () -> Unit) {
     var op by remember { mutableStateOf(OpcionesWidget()) }
     var sinAyuda by remember { mutableStateOf(false) }
     Hoja(alCerrar, tipo.nombre) {
-        Column(Modifier.heightIn(max = 620.dp).verticalScroll(rememberScrollState())) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             MuestraGrande(tipo, op)
-            OpcionesDelWidget(tipo, op) { op = it }
-            Spacer(Modifier.height(18.dp))
-            if (sinAyuda) Texto("Tu pantalla de inicio no deja agregarlo desde aquí. Mantén presionado un espacio vacío, toca Widgets y busca Órbita.", color = Orbita.colores.media)
-            else BotonGrande("Agregar a la pantalla de inicio", { if (fijarWidget(ctx, tipo, op)) alCerrar() else sinAyuda = true }, Modifier.fillMaxWidth(), icono = "mas")
+            OpcionesDelWidget(tipo, op, Orbita.colores.alta) { op = it }
         }
+        Spacer(Modifier.height(16.dp))
+        if (sinAyuda) Texto("Tu pantalla de inicio no deja agregarlo desde aquí. Mantén presionado un espacio vacío, toca Widgets y busca Órbita.", color = Orbita.colores.media)
+        else BotonGrande("Agregar a la pantalla de inicio", { if (fijarWidget(ctx, tipo, op)) alCerrar() else sinAyuda = true }, Modifier.fillMaxWidth(), icono = "mas")
     }
 }
 
@@ -168,14 +167,14 @@ private fun Escaparate(modifier: Modifier = Modifier, contenido: @Composable () 
 @Composable
 private fun MuestraGrande(tipo: TipoWidget, op: OpcionesWidget) {
     Escaparate {
-        MuestraWidget(tipo, op, Modifier.widthIn(max = if (tipo.columnas <= 2) 172.dp else if (tipo.filas >= 4) 280.dp else 360.dp).fillMaxWidth())
+        MuestraWidget(tipo, op, Modifier.widthIn(max = if (tipo.columnas <= 2) 172.dp else if (tipo.filas >= 4) 232.dp else 360.dp).fillMaxWidth())
     }
 }
 
 /** Lo que se puede cambiar de un widget. Cada uno guarda lo suyo. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun OpcionesDelWidget(tipo: TipoWidget, op: OpcionesWidget, alCambiar: (OpcionesWidget) -> Unit) {
+fun OpcionesDelWidget(tipo: TipoWidget, op: OpcionesWidget, pista: Color = Orbita.colores.superficie, alCambiar: (OpcionesWidget) -> Unit) {
     val d = LocalDatos.current
     val c = Orbita.colores
     if (tipo.pide == Pide.HABITO || tipo.pide == Pide.HABITO_OPCIONAL) {
@@ -200,14 +199,14 @@ fun OpcionesDelWidget(tipo: TipoWidget, op: OpcionesWidget, alCambiar: (Opciones
     if (tipo.esfera) {
         Etiqueta("Vista del reloj", Modifier.padding(top = 18.dp, bottom = 8.dp))
         val vistas = listOf(null, true, false)
-        Segmentos(listOf("Como la app", "12 h", "24 h"), vistas.indexOf(op.reloj12), { alCambiar(op.copy(reloj12 = vistas[it])) }, Modifier.fillMaxWidth())
+        Segmentos(listOf("Como la app", "12 h", "24 h"), vistas.indexOf(op.reloj12), { alCambiar(op.copy(reloj12 = vistas[it])) }, Modifier.fillMaxWidth(), pista = pista)
     }
     Etiqueta("Tema", Modifier.padding(top = 18.dp, bottom = 8.dp))
     val temas = listOf(null, Tema.OSCURO, Tema.CLARO)
-    Segmentos(listOf("Como la app", "Oscuro", "Claro"), temas.indexOf(op.tema).coerceAtLeast(0), { alCambiar(op.copy(tema = temas[it])) }, Modifier.fillMaxWidth())
+    Segmentos(listOf("Como la app", "Oscuro", "Claro"), temas.indexOf(op.tema).coerceAtLeast(0), { alCambiar(op.copy(tema = temas[it])) }, Modifier.fillMaxWidth(), pista = pista)
     Etiqueta("Fondo", Modifier.padding(top = 18.dp, bottom = 8.dp))
     val fondos = listOf(100, 80, 55)
-    Segmentos(listOf("Sólido", "Medio", "Tenue"), fondos.indexOf(op.opacidad).coerceAtLeast(0), { alCambiar(op.copy(opacidad = fondos[it])) }, Modifier.fillMaxWidth())
+    Segmentos(listOf("Sólido", "Medio", "Tenue"), fondos.indexOf(op.opacidad).coerceAtLeast(0), { alCambiar(op.copy(opacidad = fondos[it])) }, Modifier.fillMaxWidth(), pista = pista)
 }
 
 @Composable

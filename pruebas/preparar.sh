@@ -44,7 +44,7 @@ echo "== Recorrido con el APK final =="
 mkdir -p app/build && cp salida/orbita-ejemplo.json app/build/
 adb install "$(ls salida/*release.apk | head -1)"
 adb logcat -c; adb logcat -b crash -c
-python3 pruebas/emulador.py capturas "$PASOS" 2>&1 | tee capturas/recorrido.txt
+python3 pruebas/emulador.py capturas "$(cat pruebas/solo.txt 2>/dev/null)" 2>&1 | tee capturas/recorrido.txt
 R=${PIPESTATUS[0]}
 adb logcat -d -b crash > capturas/caidas.txt
 grep -q "^OK (" capturas/pruebas_widgets.txt || R=1

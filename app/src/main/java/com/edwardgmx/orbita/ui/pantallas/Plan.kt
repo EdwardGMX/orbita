@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.edwardgmx.orbita.datos.Habito
 import com.edwardgmx.orbita.dominio.Dia
 import com.edwardgmx.orbita.dominio.Elemento
 import com.edwardgmx.orbita.dominio.Fechas
@@ -86,6 +87,13 @@ fun PantallaPlan(ir: Ir) {
     val c = Orbita.colores
     val accion = recordarAccion()
     var dia by rememberSaveable { mutableLongStateOf(ahora.dia) }
+    // Si pasa la medianoche con la app abierta, "hoy" avanza junto con la pantalla.
+    var hoyVisto by rememberSaveable { mutableLongStateOf(ahora.dia) }
+    LaunchedEffect(ahora.dia) {
+        if (dia == hoyVisto) dia = ahora.dia
+        hoyVisto = ahora.dia
+    }
+    var quitarTiempo by remember { mutableStateOf<Habito?>(null) }
     val eventos = recordarEventos(dia, dia)
     val elementos = remember(d, eventos, dia) { Dia.elementos(d, eventos, dia) }
     val completos = remember(eventos, dia) { Dia.todoElDia(eventos, dia) }
@@ -141,7 +149,7 @@ fun PantallaPlan(ir: Ir) {
                                 accion(true) {
                                     if (e.origen == Origen.TAREA) repo.foto().tareas.firstOrNull { it.id == e.refId }?.let { repo.alternar(it) }
                                     else repo.foto().habito(e.refId)?.let { h ->
-                                        if (Reglas.evaluar(repo.foto(), h, dia).varios) repo.marcarTramo(h, dia, e.tramo) else repo.tocar(h, dia)
+                                        if (Reglas.evaluar(repo.foto(), h, dia).varios) repo.marcarTramo(h, dia, e.tramo) else if (!repo.completar(h, dia)) quitarTiempo = h
                                     }
                                 }
                             }
@@ -153,6 +161,7 @@ fun PantallaPlan(ir: Ir) {
         if (corte == elementos.size && elementos.isNotEmpty()) item(key = "ahora") { FilaAhora(ahora.minuto, elementos, ir, ahora.dia) }
     }
     evento?.let { e -> HojaEvento(e) { evento = null } }
+    quitarTiempo?.let { h -> ConfirmarQuitarTiempo(h, dia) { quitarTiempo = null } }
 }
 
 /** Una semana por página. Se desliza hacia los lados para ver otras. */

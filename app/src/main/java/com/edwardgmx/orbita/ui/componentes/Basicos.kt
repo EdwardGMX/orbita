@@ -204,10 +204,11 @@ fun Segmentos(
     modifier: Modifier = Modifier,
     llenar: Boolean = true,
     fuerte: Boolean = true,
+    pista: Color = Orbita.colores.superficie,
 ) {
     val c = Orbita.colores
     Row(
-        modifier.clip(Orbita.formas.r(18)).background(c.superficie).padding(horizontal = 4.dp).selectableGroup(),
+        modifier.clip(Orbita.formas.r(18)).background(pista).padding(horizontal = 4.dp).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         opciones.forEachIndexed { i, texto ->

@@ -162,12 +162,17 @@ fun PantallaHoy(ir: Ir) {
     }
 
     menu?.let { h -> MenuHabito(h, ahora.dia, ir) { menu = null } }
-    quitarTiempo?.let { h ->
-        Confirmar(
-            "¿Quitar el último tiempo?", "Se borrará la última sesión que registraste hoy en ${h.nombre}.", "Quitar",
-            { accion(true) { repo.tocar(h, ahora.dia, borrarTiempo = true) } }, { quitarTiempo = null },
-        )
-    }
+    quitarTiempo?.let { h -> ConfirmarQuitarTiempo(h, ahora.dia) { quitarTiempo = null } }
+}
+
+/** Quitar una marca puede borrar una sesión del cronómetro, así que se pregunta antes. */
+@Composable
+fun ConfirmarQuitarTiempo(h: Habito, dia: Long, alCerrar: () -> Unit) {
+    val accion = recordarAccion()
+    Confirmar(
+        "¿Quitar el último tiempo?", "Se borrará la última sesión que registraste ese día en ${h.nombre}.", "Quitar",
+        { accion(true) { repo.tocar(h, dia, borrarTiempo = true) } }, alCerrar,
+    )
 }
 
 private fun LazyGridScope.ancho(clave: String, contenido: @Composable () -> Unit) =

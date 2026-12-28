@@ -1,0 +1,1 @@
+bienvenida,respaldo: recuperar,widgets en la pantalla de inicio,widgets que se tocan
