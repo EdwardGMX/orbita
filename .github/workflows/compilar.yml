@@ -3,6 +3,7 @@ name: Compilar APK
 on:
   push:
     branches: [main, desarrollo]
+    paths-ignore: ["**.md", "imagenes/**", "licencias/**"]
   workflow_dispatch:
 
 permissions:
@@ -28,7 +29,19 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-read-only: false
+      - name: Preparar la llave privada, si el repositorio tiene una
+        env:
+          LLAVE_BASE64: ${{ secrets.LLAVE_BASE64 }}
+        run: |
+          if [ -n "$LLAVE_BASE64" ]; then
+            echo "$LLAVE_BASE64" | base64 -d > "$RUNNER_TEMP/orbita.keystore"
+            echo "LLAVE_ARCHIVO=$RUNNER_TEMP/orbita.keystore" >> "$GITHUB_ENV"
+          fi
       - name: Probar la lógica y compilar
+        env:
+          LLAVE_CLAVE: ${{ secrets.LLAVE_CLAVE }}
+          LLAVE_ALIAS: ${{ secrets.LLAVE_ALIAS }}
+          LLAVE_ALIAS_CLAVE: ${{ secrets.LLAVE_ALIAS_CLAVE }}
         run: |
           set -o pipefail
           ./gradlew testReleaseUnitTest assembleRelease --stacktrace 2>&1 | tee compilacion.log
@@ -46,6 +59,15 @@ jobs:
         with:
           name: orbita
           path: salida
+      - name: Publicar el APK
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv salida/app-release.apk salida/orbita.apk
+          gh release create "v1.0.$GITHUB_RUN_NUMBER" salida/orbita.apk --target "$GITHUB_SHA" --latest \
+            --title "Órbita 1.0.$GITHUB_RUN_NUMBER" \
+            --notes "Descarga **orbita.apk** en tu teléfono y ábrelo para instalarlo. Si ya tienes Órbita, instálalo encima: tus datos se conservan."
 
   emulador:
     needs: compilar
@@ -72,7 +94,7 @@ jobs:
           profile: pixel_6
           cores: 4
           ram-size: 4096M
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -change-locale es-MX -timezone America/Mexico_City
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -timezone America/Mexico_City
           script: bash pruebas/preparar.sh
       - name: Subir las capturas a una rama temporal
         if: always()
