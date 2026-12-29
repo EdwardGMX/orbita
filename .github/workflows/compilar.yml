@@ -92,7 +92,7 @@ jobs:
         with:
           name: orbita
           path: salida
-      - run: pip install uiautomator2 pillow
+      - run: pip install uiautomator2
       - name: Permitir la aceleración del emulador
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -108,16 +108,10 @@ jobs:
           ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -timezone America/Mexico_City
           script: bash pruebas/preparar.sh
-      - name: Subir las capturas a una rama temporal
+      - name: Guardar las capturas
         if: always()
-        run: |
-          mkdir -p capturas && cp -r salida/esquemas capturas/
-          python3 - <<'P'
-          import glob, os
-          from PIL import Image
-          for f in glob.glob('capturas/*.png'):
-              i = Image.open(f).convert('RGB'); i.thumbnail((720, 1600)); i.save(f[:-3] + 'jpg', quality=84); os.remove(f)
-          P
-          cd capturas && git init -q -b capturas-${{ matrix.api }} && git add -A
-          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Capturas de ${{ github.sha }}"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" capturas-${{ matrix.api }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-android-${{ matrix.api }}
+          path: capturas
+          retention-days: 14
