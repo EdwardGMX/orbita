@@ -1,0 +1,7 @@
+BIEN   humo (7 s)
+BIEN   respaldo: recuperar (14 s)
+BIEN   recorrer todo (35 s)
+
+Notas:
+
+0 pasos con falla: ninguno
