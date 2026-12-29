@@ -12,6 +12,8 @@ APP = "com.edwardgmx.orbita"
 SALIDA = sys.argv[1] if len(sys.argv) > 1 else "capturas"
 SOLO = sys.argv[2].split(",") if len(sys.argv) > 2 and sys.argv[2] else []
 os.makedirs(SALIDA, exist_ok=True)
+# Pasos que solo se corren si se piden por nombre.
+APARTE = {"humo", "recorrer todo"}
 fallas, notas = [], []
 
 
@@ -99,7 +101,7 @@ def viva():
 
 def paso(nombre):
     def deco(f):
-        if SOLO and nombre not in SOLO:
+        if nombre not in SOLO if SOLO else nombre in APARTE:
             return f
         t = time.time()
         try:
@@ -151,6 +153,19 @@ def _():
     revisar("Tus hábitos", 10)
     revisar("Tomar agua")
     foto("05_hoy_nuevo")
+
+
+@paso("humo")
+def _():
+    """Para versiones viejas de Android: entrar sin permisos ni hábitos."""
+    sh(f"pm clear {APP}")
+    abrir()
+    tocar("Empezar", 20)
+    foto("01_permisos")
+    tocar("Continuar")
+    tocar("Empezar sin hábitos")
+    revisar("Empieza con un hábito", 10)
+    foto("02_hoy_vacio")
 
 
 @paso("marcar y deshacer")
@@ -443,8 +458,7 @@ def poner_hora(hhmm, segundos="45", dia=0):
 def _():
     # Se agregan desde la app, como lo haría cualquiera, y luego se revisa la pantalla de inicio.
     puestos = 0
-    for nombre in ["Reloj del día", "Reloj pequeño", "Avance del día", "Reloj con lo siguiente", "Lo que sigue", "Lista de hábitos", "Hábito medible",
-                   "Hábito de sí o no", "Registro rápido", "Cronómetro", "Iniciar cronómetro", "Agregar rápido", "Tareas", "Agenda"]:
+    for nombre in ["Reloj del día", "Lo que sigue", "Lista de hábitos", "Registro rápido", "Cronómetro"]:
         sh(f"am force-stop {APP}")
         abrir("widgets")
         revisar("Reloj y agenda", 10)
@@ -476,26 +490,30 @@ def _():
     time.sleep(1)
     d.press("home")
     time.sleep(2)
-    for i in range(8):
+    for i in range(5):
         foto(f"66_inicio_{i + 1}")
         d.swipe(0.9, 0.45, 0.1, 0.45, 0.15)
         time.sleep(0.8)
 
 
-@paso("widgets que se tocan")
-def _():
+def en_inicio(descripcion):
+    """Pasa las páginas de la pantalla de inicio hasta ver algo."""
     d.press("home")
     time.sleep(1)
     d.press("home")
     time.sleep(1)
     for _ in range(8):
-        n = d(description="Sumar 250 ml a Agua")
+        n = d(description=descripcion)
         if n.exists:
-            break
+            return n
         d.swipe(0.9, 0.45, 0.1, 0.45, 0.15)
         time.sleep(0.8)
-    else:
-        raise AssertionError("no se encontró el botón de sumar agua")
+    raise AssertionError(f"no se encontró «{descripcion}» en la pantalla de inicio")
+
+
+@paso("widgets que se tocan")
+def _():
+    n = en_inicio("Sumar 250 ml a Agua")
     antes = re.findall(r"Agua: ([0-9.]+) de", d.dump_hierarchy())
     n.click()
     time.sleep(2.5)
@@ -506,6 +524,41 @@ def _():
     foto("67_widget_sumado")
     abrir("hoy")
     revisar(f"{despues[0]} de 2.5 L")
+
+
+@paso("cronómetro desde un widget")
+def _():
+    en_inicio("Iniciar Estudiar").click()
+    time.sleep(5)
+    foto("68_widget_cronometro")
+    if not d(description="Pausar").exists:
+        raise AssertionError("el widget no muestra el tiempo en marcha")
+    d(description="Terminar y guardar").click()
+    time.sleep(3)
+    if not d(description="Iniciar Estudiar").exists:
+        raise AssertionError("el widget no volvió a quedar listo")
+
+
+@paso("cambiar un widget ya puesto")
+def _():
+    n = re.search(r"id=(\d+)(?:(?!id=\d).)*?WidgetReloj\}", sh("dumpsys appwidget"), re.S)
+    if not n:
+        raise AssertionError("no se encontró el widget del reloj")
+    sh(f"am start -W -n {APP}/.widgets.ConfigurarWidget --ei appWidgetId {n.group(1)}")
+    revisar("Vista del reloj", 8)
+    foto("69_configurar_widget")
+    tocar("12 h")
+    tocar("Claro")
+    tocar("Tenue")
+    tocar("Listo")
+    time.sleep(1.5)
+    d.press("home")
+    time.sleep(1)
+    d.press("home")
+    time.sleep(1)
+    d.swipe(0.9, 0.45, 0.1, 0.45, 0.15)
+    time.sleep(1)
+    foto("69_widget_claro")
 
 
 @paso("recordatorio de una tarea")
@@ -597,6 +650,16 @@ def _():
     foto("82_acostado_hoy")
     d.set_orientation("n")
     time.sleep(1)
+
+
+@paso("recorrer todo")
+def _():
+    rutas = ["hoy", "reloj", "plan", "tareas", "habitos", "avances", "detalle/3", "sesiones/3", "cantidad/2", "tiempo?habito=3", "tarea?id=1",
+             "personalizar", "calendarios", "recordatorios", "respaldo", "archivados", "widgets", "nuevo"]
+    for i, ruta in enumerate(rutas):
+        abrir(ruta)
+        foto(f"90_todo_{i + 1:02d}")
+        viva()
 
 
 print("\nNotas:", *notas, sep="\n  ")

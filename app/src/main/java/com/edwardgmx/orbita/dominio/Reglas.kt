@@ -67,6 +67,9 @@ data class Vigencia(val desde: Long, val frecuencia: Frecuencia, val dias: Int, 
 
 object Reglas {
     private const val MARGEN = 1e-6
+
+    /** Se guarda como meta cuando no hay: cualquier cantidad la alcanza. */
+    const val SIN_META = 1e-5
     private val vigencias = ConcurrentHashMap<String, List<Vigencia>>()
 
     // --- Días que tocan ---
@@ -131,6 +134,17 @@ object Reglas {
         return if (h.meta > 0) h.meta / base.size else h.paso
     }
 
+    /** Lo que se pide en un día. Con meta libre basta cualquier cantidad. */
+    fun metaDe(h: Habito): Double = if (h.tipo != TipoHabito.MEDIBLE) 1.0 else if (h.meta > 0) h.meta else SIN_META
+
+    /** Cuántos horarios hacen falta para que el día cuente, o [Registro.POR_CANTIDAD] si se decide por la meta. */
+    fun necesarios(h: Habito, horarios: List<Horario>, registros: List<Registro>, cambios: List<CambioDia>): Int {
+        val base = horariosBase(h, horarios)
+        if (base.size <= 1 || h.regla == ReglaDia.META && h.tipo == TipoHabito.MEDIBLE) return Registro.POR_CANTIDAD
+        val exigibles = base.indices.count { i -> registros.any { it.tramo == i } || cambios.none { it.tramo == i && it.omitido } }
+        return (if (h.regla == ReglaDia.AL_MENOS) min(h.reglaN, exigibles) else exigibles).coerceAtLeast(1)
+    }
+
     // --- Evaluar un día ---
 
     fun evaluar(datos: Datos, h: Habito, dia: Long): DiaHabito =
@@ -144,12 +158,9 @@ object Reglas {
         cambios: List<CambioDia>,
     ): DiaHabito {
         val valor = registros.sumOf { it.valor }
-        val meta = registros.lastOrNull { it.meta > 0 }?.meta ?: h.meta
-        val lograda = when {
-            h.tipo != TipoHabito.MEDIBLE -> valor >= 1 - MARGEN
-            meta > 0 -> valor >= meta - MARGEN
-            else -> valor > 0
-        }
+        val pedido = registros.lastOrNull { it.meta > 0 }?.meta ?: metaDe(h)
+        val meta = if (pedido <= SIN_META) 0.0 else pedido
+        val lograda = valor > 0 && valor >= pedido - MARGEN
         val base = horariosBase(h, horarios)
         val varios = base.size > 1
         val tramos = base.mapIndexed { i, (inicio, duracion) ->
@@ -164,21 +175,14 @@ object Reglas {
             )
         }.sortedBy { it.inicio }
 
-        val hechos = tramos.count { it.hecho }
-        val exigibles = tramos.count { it.hecho || !it.omitido }
-        val porMeta = h.regla == ReglaDia.META && h.tipo == TipoHabito.MEDIBLE
-        val objetivo = when {
-            !varios -> 1
-            h.regla == ReglaDia.AL_MENOS -> min(h.reglaN, exigibles).coerceAtLeast(1)
-            else -> exigibles.coerceAtLeast(1)
-        }
-        val cumplido = when {
-            !varios || porMeta -> lograda
-            else -> hechos >= objetivo
-        }
+        // Se respeta lo que pedía el hábito cuando se registró, aunque después se haya partido en más horarios.
+        val faltaban = registros.lastOrNull { it.necesarios != 0 }?.necesarios ?: necesarios(h, horarios, registros, cambios)
+        val porCantidad = faltaban == Registro.POR_CANTIDAD
+        val marcados = registros.filter { it.tramo >= 0 }.distinctBy { it.tramo }.size
+        val cumplido = if (porCantidad) lograda else marcados >= faltaban
         val progreso = when {
             cumplido -> 1f
-            varios && !porMeta -> hechos.toFloat() / objetivo
+            !porCantidad -> marcados.toFloat() / faltaban
             h.tipo == TipoHabito.MEDIBLE && meta > 0 -> (valor / meta).toFloat()
             else -> 0f
         }.coerceIn(0f, 1f)

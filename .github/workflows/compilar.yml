@@ -74,6 +74,16 @@ jobs:
     if: github.ref == 'refs/heads/desarrollo'
     runs-on: ubuntu-latest
     timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: 34
+            pasos: ""
+          - api: 28
+            pasos: "humo,respaldo: recuperar,recorrer todo"
+    env:
+      PASOS: ${{ matrix.pasos }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -88,7 +98,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_6
@@ -106,6 +116,6 @@ jobs:
           for f in glob.glob('capturas/*.png'):
               i = Image.open(f).convert('RGB'); i.thumbnail((720, 1600)); i.save(f[:-3] + 'jpg', quality=84); os.remove(f)
           P
-          cd capturas && git init -q -b capturas && git add -A
+          cd capturas && git init -q -b capturas-${{ matrix.api }} && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Capturas de ${{ github.sha }}"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" capturas
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" capturas-${{ matrix.api }}

@@ -44,7 +44,8 @@ class Repositorio(private val dao: OrbitaDao, ambito: CoroutineScope) {
         val listo = if (antes == null) h.copy(creado = if (h.creado == 0L) hoy else h.creado, orden = dao.siguienteOrden())
         else Reglas.conHistoria(antes, h, hoy)
         val id = dao.guardarHabito(listo, if (h.modo == ModoHorario.EXACTA) horarios else emptyList())
-        if (antes != null && antes.meta != h.meta) dao.cambiarMeta(id, hoy, h.meta)
+        // Lo de hoy sigue las reglas nuevas. Los días anteriores conservan las suyas.
+        if (antes != null) anotarPedido(listo.copy(id = id), hoy)
         return id
     }
 
@@ -54,13 +55,24 @@ class Repositorio(private val dao: OrbitaDao, ambito: CoroutineScope) {
 
     // --- Registros ---
 
-    private fun registro(h: Habito, dia: Long, valor: Double, tramo: Int) = Registro(
-        habitoId = h.id, dia = dia, valor = valor, tramo = tramo,
-        meta = if (h.tipo == TipoHabito.MEDIBLE) h.meta else 0.0, momento = System.currentTimeMillis(),
-    )
+    private fun registro(h: Habito, dia: Long, valor: Double, tramo: Int) =
+        Registro(habitoId = h.id, dia = dia, valor = valor, tramo = tramo, meta = Reglas.metaDe(h), necesarios = Registro.POR_CANTIDAD, momento = System.currentTimeMillis())
+
+    /** Escribe en los registros de un día lo que el hábito pide ahora. */
+    private suspend fun anotarPedido(h: Habito, dia: Long) {
+        val d = foto()
+        dao.anotarPedido(h.id, dia, Reglas.metaDe(h), Reglas.necesarios(h, d.horariosDe(h.id), d.registrosDe(h.id, dia), d.cambiosDe(h.id, dia)))
+    }
+
+    /** Un día pasado que ya tenía registros conserva lo que pedía entonces. */
+    private suspend fun agregar(h: Habito, r: Registro) {
+        val previo = if (r.dia < hoy()) foto().registrosDe(h.id, r.dia).lastOrNull { it.necesarios != 0 } else null
+        dao.agregar(if (previo == null) r else r.copy(meta = previo.meta, necesarios = previo.necesarios))
+        if (previo == null) anotarPedido(h, r.dia)
+    }
 
     suspend fun sumar(h: Habito, dia: Long, valor: Double, tramo: Int = Registro.SIN_TRAMO) {
-        if (valor > 0) dao.agregar(registro(h, dia, valor, tramo))
+        if (valor > 0) agregar(h, registro(h, dia, valor, tramo))
     }
 
     /**
@@ -79,7 +91,7 @@ class Repositorio(private val dao: OrbitaDao, ambito: CoroutineScope) {
                 dao.borrarRegistro(ultimo.id)
             }
             h.tipo == TipoHabito.MEDIBLE -> sumar(h, dia, h.paso)
-            else -> dao.agregar(registro(h, dia, 1.0, Registro.SIN_TRAMO))
+            else -> agregar(h, registro(h, dia, 1.0, Registro.SIN_TRAMO))
         }
         dao.borrarCambio(h.id, dia, Registro.SIN_TRAMO)
         true
@@ -100,7 +112,7 @@ class Repositorio(private val dao: OrbitaDao, ambito: CoroutineScope) {
         val d = foto()
         val base = Reglas.horariosBase(h, d.horariosDe(h.id))
         if (d.registrosDe(h.id, dia).any { it.tramo == tramo }) dao.borrarTramo(h.id, dia, tramo)
-        else dao.agregar(registro(h, dia, Reglas.porcion(h, base, tramo), tramo))
+        else agregar(h, registro(h, dia, Reglas.porcion(h, base, tramo), tramo))
     }
 
     /** Pone el total de un día. Sirve para corregir días pasados. */
@@ -123,21 +135,27 @@ class Repositorio(private val dao: OrbitaDao, ambito: CoroutineScope) {
         }
         // Si se mide en otra cosa, como km, el tiempo se guarda pero no completa ningún horario.
         val lugar = if (h.tipo == TipoHabito.MEDIBLE && porUnidad == 0) Registro.SIN_TRAMO else tramo
-        dao.agregar(registro(h, dia, valor, lugar).copy(segundos = segundos, inicio = inicio))
+        agregar(h, registro(h, dia, valor, lugar).copy(segundos = segundos, inicio = inicio))
     }
 
     suspend fun borrarRegistro(id: Long) = dao.borrarRegistro(id)
 
     // --- Cambios de un solo día ---
 
-    suspend fun mover(h: Habito, dia: Long, tramo: Int, inicio: Int) =
+    suspend fun mover(h: Habito, dia: Long, tramo: Int, inicio: Int) {
         dao.ponerCambio(CambioDia(habitoId = h.id, dia = dia, tramo = tramo, inicio = inicio))
+        anotarPedido(h, dia)
+    }
 
-    suspend fun quitarCambio(h: Habito, dia: Long, tramo: Int) = dao.borrarCambio(h.id, dia, tramo)
+    suspend fun quitarCambio(h: Habito, dia: Long, tramo: Int) {
+        dao.borrarCambio(h.id, dia, tramo)
+        anotarPedido(h, dia)
+    }
 
     suspend fun omitir(h: Habito, dia: Long, tramo: Int, omitido: Boolean) {
         val inicio = foto().cambiosDe(h.id, dia).firstOrNull { it.tramo == tramo }?.inicio
         dao.ponerCambio(CambioDia(habitoId = h.id, dia = dia, tramo = tramo, inicio = inicio, omitido = omitido))
+        anotarPedido(h, dia)
     }
 
     // --- Tareas ---
