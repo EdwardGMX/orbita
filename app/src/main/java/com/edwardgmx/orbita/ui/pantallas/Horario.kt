@@ -123,7 +123,7 @@ class HorarioVM : ViewModel() {
         b = b.copy(f = g(b.f))
     }
 
-    fun nombrar(t: String) = cambiar { it.copy(nombre = t, icono = if (iconoAMano) it.icono else sugerencias(t, icono(it.tipo)).first()) }
+    fun nombrar(t: String) = cambiar { it.copy(nombre = t, icono = if (iconoAMano) it.icono else sugerir(t, it.tipo)) }
 
     fun ponerIcono(i: String) {
         iconoAMano = true
@@ -139,7 +139,7 @@ class HorarioVM : ViewModel() {
     fun ponerTipo(t: TipoFijo) {
         cambiar {
             it.copy(
-                tipo = t, icono = if (iconoAMano) it.icono else sugerencias(it.nombre, icono(t)).first(),
+                tipo = t, icono = if (iconoAMano) it.icono else sugerir(it.nombre, t),
                 enReloj = if (relojAMano) it.enReloj else if (t == TipoFijo.TRABAJO) EnReloj.FONDO else EnReloj.BLOQUE,
             )
         }
@@ -170,10 +170,15 @@ class HorarioVM : ViewModel() {
     private companion object {
         /** En el orden en que se reparten, para que las primeras materias se distingan bien. */
         val COLORES = listOf(1, 4, 0, 2, 3, 5, 6, 8, 10, 7, 9)
-        fun icono(t: TipoFijo) = when (t) {
-            TipoFijo.CLASE -> "graduacion"
-            TipoFijo.TRABAJO -> "maletin"
-            TipoFijo.OTRO -> "repetir"
+
+        /** Según el nombre, o el de su tipo. Los de dejar algo no van aquí: Redes es una materia. */
+        fun sugerir(nombre: String, t: TipoFijo): String {
+            val base = when (t) {
+                TipoFijo.CLASE -> "graduacion"
+                TipoFijo.TRABAJO -> "maletin"
+                TipoFijo.OTRO -> "repetir"
+            }
+            return sugerencias(nombre, base).first().takeUnless { it.startsWith("sin_") } ?: base
         }
     }
 }

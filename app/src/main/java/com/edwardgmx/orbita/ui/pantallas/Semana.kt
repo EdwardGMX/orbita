@@ -149,7 +149,7 @@ private fun Cuadricula(ratos: List<RatoSemana>, hoy: Long, elegido: Long, alEleg
                             .then(if (si) Modifier.border(2.dp, c.tinta, forma) else Modifier).clickable { alElegir(r.fijo.id) }
                             .semantics { contentDescription = "${r.fijo.nombre}, ${Fechas.nombreDia(r.dia)} ${Fechas.rango(r.inicio, r.fin)}" },
                         contentAlignment = Alignment.TopCenter,
-                    ) { Texto(Fijos.corto(r.fijo.nombre), Modifier.padding(top = 3.dp, start = 1.dp, end = 1.dp).heightIn(max = 20.dp), tam = 12, peso = FontWeight.Bold, color = c.sobreTono, lineas = 1) }
+                    ) { Texto(Fijos.corto(r.fijo.nombre), Modifier.padding(top = 5.dp, start = 1.dp, end = 1.dp).heightIn(max = 22.dp), tam = 12, peso = FontWeight.Bold, color = c.sobreTono, lineas = 1) }
                 }
                 if (x == hoy && ahora in desde * 60..hasta * 60) Box(
                     Modifier.offset(x = margen + ancho * k - 2.dp, y = alto * (ahora / 60f - desde) - 1.5.dp).width(ancho + 1.dp).height(3.dp).clip(Orbita.formas.r(2)).background(c.tinta),

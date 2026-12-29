@@ -192,6 +192,9 @@ object Agenda {
             cuantos("evento", "eventos") { it.origen == Origen.EVENTO },
             cuantos("hábito hecho", "hábitos hechos") { it.origen == Origen.HABITO },
             cuantos("tarea hecha", "tareas hechas") { it.origen == Origen.TAREA },
-        ).filter { it.isNotEmpty() }.joinToString(", ").ifEmpty { "Nada pendiente" }
+        ).filter { it.isNotEmpty() }.let { partes ->
+            // Con muchas cosas distintas no cabe todo en un renglón.
+            if (partes.size > 2) partes.map { it.replace(Regex(" hech[oa]s?$"), "") } else partes
+        }.joinToString(", ").ifEmpty { "Nada pendiente" }
     }
 }

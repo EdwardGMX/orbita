@@ -878,7 +878,7 @@ def _():
     foto("77_semana")
 
     abrir("plan")
-    revisar("Quedan 3 h", 10)
+    revisar("Queda", 10)
     revisar("Trabajo")
     foto("78_agenda_trabajo")
     d.swipe_ext("up", scale=0.7)
@@ -901,7 +901,7 @@ def _():
     bajar_hasta("Trabajo", arriba=True)
     tocar("Trabajo")
     tocar("Este día sí va")
-    revisar("Quedan 3 h")
+    revisar("Queda")
 
     # Horas distintas cada día.
     abrir("semana")

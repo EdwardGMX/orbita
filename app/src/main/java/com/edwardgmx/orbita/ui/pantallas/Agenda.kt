@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -170,10 +171,10 @@ private fun notaDe(r: Renglon.Cosa): String {
     return when {
         e.omitido -> "Este día no va"
         e.origen == Origen.FIJO -> juntar(e.nota, dura)
-        e.origen == Origen.EVENTO -> juntar(dura, e.nota.ifEmpty { "de tu calendario" })
+        e.origen == Origen.EVENTO -> juntar(e.nota.ifEmpty { "Evento" }, dura)
         e.hecho -> if (r.conHora || e.nota.isEmpty()) "Hecho" else e.nota
         e.origen == Origen.TAREA -> juntar(if (e.nota.isEmpty()) "Tarea" else e.nota, dura, if (r.aunPuedes) "aún puedes" else "")
-        r.aunPuedes -> juntar(dura.ifEmpty { e.nota }, "aún puedes").mayuscula()
+        r.aunPuedes -> juntar("Aún puedes", dura.ifEmpty { e.nota }.replaceFirstChar { it.lowercaseChar() })
         e.forma == Forma.FRANJA && !r.conHora -> juntar(e.nota, "hasta ${Fechas.conArticulo(e.fin)}").mayuscula()
         e.forma == Forma.FRANJA -> juntar(e.nota, "sin hora fija").mayuscula()
         else -> dura.ifEmpty { e.nota.ifEmpty { "Hábito" } }
@@ -237,7 +238,7 @@ private fun FilaAhora(r: Renglon.Ahora, m: ManosAgenda) {
         else -> ""
     }
     Row(Modifier.fillMaxWidth().height(46.dp), verticalAlignment = Alignment.CenterVertically) {
-        Texto(Fechas.hora(r.minuto), Modifier.width(68.dp).padding(end = 10.dp), tam = 14, peso = FontWeight.Bold, alineado = TextAlign.End, lineas = 1)
+        Texto(Fechas.hora(r.minuto), Modifier.widthIn(min = 68.dp).padding(end = 10.dp), tam = 14, peso = FontWeight.Bold, alineado = TextAlign.End, lineas = 1)
         Box(Modifier.size(13.dp).clip(Orbita.formas.r(7)).background(c.tinta))
         Box(Modifier.weight(1f).height(3.dp).background(c.tinta))
         if (texto.isNotEmpty()) Box(
@@ -259,7 +260,14 @@ fun HojaFijo(e: Elemento, ir: Ir, alCerrar: () -> Unit) {
             if (e.omitido) "Este día sí va" else "Este día no va", { accion(true) { repo.saltar(e.refId, e.dia, !e.omitido) }; alCerrar() },
             Modifier.fillMaxWidth().padding(top = 8.dp),
         )
-        Gris(if (e.omitido) "Las demás semanas siguen igual." else "Por ejemplo, si no hay clase. Las demás semanas siguen igual.", Modifier.padding(top = 8.dp))
+        Gris(
+            when {
+                e.omitido || e.tipo == TipoFijo.OTRO -> ""
+                e.tipo == TipoFijo.TRABAJO -> "Por ejemplo, si es tu día libre. "
+                else -> "Por ejemplo, si no hay clase. "
+            } + "Las demás semanas siguen igual.",
+            Modifier.padding(top = 8.dp),
+        )
     }
 }
 
