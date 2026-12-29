@@ -155,31 +155,34 @@ def _():
     r = adb("install", "anterior.apk")
     if "Success" not in r:
         raise AssertionError(f"no se instaló la versión anterior: {r}")
-    abrir()
-    tocar("Empezar", 20)
-    tocar("Continuar")
-    tocar("Empezar sin hábitos")
-    recuperar()
-    abrir("hoy")
-    revisar("1 de 2, sigue 6:00 pm", 10)
-    tocar("Sumar 250 ml a Agua")
-    revisar("1.5 de 2.5 L")
-    abrir("detalle/3")
-    revisar("días de racha", 8)
-    antes = re.findall(r'text="([^"]+)"', d.dump_hierarchy())
-    r = adb("install", "-r", NUEVA)
+    try:
+        abrir()
+        tocar("Empezar", 20)
+        tocar("Continuar")
+        tocar("Empezar sin hábitos")
+        recuperar()
+        abrir("hoy")
+        revisar("Estudiar", 10)
+        tocar("Sumar 250 ml a Agua")
+        revisar("1.5 de 2.5 L")
+        antes = {ruta: textos(ruta) for ruta in ("detalle/1", "detalle/3", "detalle/5", "sesiones/3", "habitos")}
+    finally:
+        r = adb("install", "-r", NUEVA)
     if "Success" not in r:
         raise AssertionError(f"no se actualizó: {r}")
     abrir("hoy")
-    revisar("1 de 2, sigue 6:00 pm", 12)
-    revisar("1.5 de 2.5 L")
+    revisar("1.5 de 2.5 L", 12)
     foto("00_actualizada")
-    abrir("detalle/3")
-    revisar("días de racha", 8)
-    ahora = re.findall(r'text="([^"]+)"', d.dump_hierarchy())
-    faltan = [t for t in antes if t not in ahora and not re.match(r"\d+:\d\d", t)]
-    if faltan:
-        raise AssertionError(f"cambió algo del historial: {faltan}")
+    for ruta, t in antes.items():
+        faltan = [x for x in t if x not in textos(ruta) and not re.search(r"\d:\d\d|\bmin\b", x)]
+        if faltan or not t:
+            raise AssertionError(f"cambió algo en {ruta}: {faltan}")
+
+
+def textos(ruta):
+    abrir(ruta)
+    time.sleep(1.2)
+    return re.findall(r'(?:text|content-desc)="([^"]+)"[^>]*package="com.edwardgmx', d.dump_hierarchy())
 
 
 @paso("bienvenida")
@@ -477,7 +480,7 @@ def _():
     revisar("Noche del sábado")
     for _ in range(4):
         tocar("Me duermo, 15 minutos más")
-    revisar("12:00 am")
+    revisar("12 a 7 am")
     foto("74_sueno")
     d(description="Tomarlas de mi calendario").click()
     revisar("Usa tu evento «Dormir», así se ve una sola vez")
