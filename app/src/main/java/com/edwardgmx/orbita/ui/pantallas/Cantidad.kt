@@ -52,6 +52,7 @@ import com.edwardgmx.orbita.ui.recordarAccion
 import com.edwardgmx.orbita.ui.tema.Orbita
 import kotlin.math.PI
 import kotlin.math.sin
+import com.edwardgmx.orbita.ui.tema.placa
 
 /** La pantalla se llena como un vaso conforme te acercas a la meta. */
 @Composable
@@ -71,7 +72,7 @@ fun PantallaCantidad(ir: Ir, id: Long) {
     val color = c.parcial(h.color)
     var otra by remember { mutableStateOf(false) }
     // Sin agua detrás, los botones necesitan su propio fondo para notarse.
-    val fondoBoton = if (nivel < 0.34f) c.superficie else c.fondo
+    val fondoBoton = if (nivel < 0.34f || c.vidrio) c.superficie else c.fondo
     val u = Unidades.de(h.unidad)
     val rapidos = if (u in Unidades.BASE) u.rapidos else listOf(h.paso, h.paso * 2, h.paso * 5).map { Rapido(it, "") }
 
@@ -120,7 +121,7 @@ fun PantallaCantidad(ir: Ir, id: Long) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     rapidos.forEach { r ->
                         Column(
-                            Modifier.weight(1f).clip(Orbita.formas.r(24)).background(fondoBoton).clickable { accion(true) { repo.sumar(h, hoy, r.valor) } }.heightIn(min = 90.dp).padding(6.dp),
+                            Modifier.weight(1f).placa(Orbita.formas.r(24), fondoBoton).clickable { accion(true) { repo.sumar(h, hoy, r.valor) } }.heightIn(min = 90.dp).padding(6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                         ) {
                             Titulo(Unidades.suma(r.valor, h.unidad), 20, lineas = 1)

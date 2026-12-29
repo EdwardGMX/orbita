@@ -57,6 +57,7 @@ import com.edwardgmx.orbita.ui.componentes.Texto
 import com.edwardgmx.orbita.ui.recordarAccion
 import com.edwardgmx.orbita.ui.recordarEventos
 import com.edwardgmx.orbita.ui.tema.Orbita
+import com.edwardgmx.orbita.ui.tema.placa
 
 /** Los horarios de un hábito en un día: cada uno se marca, se mueve o se omite por separado. */
 @Composable
@@ -149,7 +150,7 @@ private fun FilaTramo(e: DiaHabito, t: Tramo, numero: Int, ahora: Int?, alAbrir:
         else -> "Pendiente desde hace ${Fechas.duracion(ahora - t.fin)}"
     }
     Row(
-        Modifier.fillMaxWidth().clip(Orbita.formas.r(22)).background(c.superficie).clickable(onClickLabel = "Mover u omitir", onClick = alAbrir).heightIn(min = 66.dp).padding(start = 14.dp, end = 11.dp),
+        Modifier.fillMaxWidth().placa(Orbita.formas.r(22), c.superficie).clickable(onClickLabel = "Mover u omitir", onClick = alAbrir).heightIn(min = 66.dp).padding(start = 14.dp, end = 11.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(Modifier.size(30.dp).clip(Orbita.formas.r(10)).background(if (t.omitido) c.borde else tono), contentAlignment = Alignment.Center) {

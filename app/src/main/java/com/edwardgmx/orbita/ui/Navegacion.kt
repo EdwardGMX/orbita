@@ -78,6 +78,16 @@ import com.edwardgmx.orbita.ui.pantallas.PantallaWidgets
 import com.edwardgmx.orbita.ui.tema.Orbita
 import com.edwardgmx.orbita.ui.tema.TemaOrbita
 import kotlinx.coroutines.flow.MutableStateFlow
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.toSize
+import com.edwardgmx.orbita.ui.tema.ConLuz
+import com.edwardgmx.orbita.ui.tema.LocalPantalla
+import com.edwardgmx.orbita.ui.tema.copiarEn
+import com.edwardgmx.orbita.ui.tema.fondoAmbiental
+import com.edwardgmx.orbita.ui.tema.puedeDesenfocar
 
 /** Atajos para moverse entre pantallas sin escribir rutas a mano. */
 class Ir(private val nav: NavHostController, private val editor: EditorVM) {
@@ -135,12 +145,13 @@ fun Marco(contenido: @Composable () -> Unit) {
     val app = LocalContext.current.orbita
     val ajustes by app.ajustes.estado.collectAsStateWithLifecycle()
     val datos by app.repo.datos.collectAsStateWithLifecycle()
-    TemaOrbita(ajustes) {
-        Box(Modifier.fillMaxSize().background(Orbita.colores.fondo)) {
-            val d = datos
-            if (d != null) {
-                val ahora by recordarAhora()
-                CompositionLocalProvider(LocalContentColor provides Orbita.colores.tinta, LocalDatos provides d, LocalAhora provides ahora, content = contenido)
+    val ahora by recordarAhora()
+    val pantalla = remember { mutableStateOf(Size.Zero) }
+    TemaOrbita(ajustes, ahora.minuto) {
+        CompositionLocalProvider(LocalPantalla provides { pantalla.value }) {
+            Box(Modifier.fillMaxSize().onSizeChanged { pantalla.value = it.toSize() }.fondoAmbiental()) {
+                val d = datos
+                if (d != null) CompositionLocalProvider(LocalContentColor provides Orbita.colores.tinta, LocalDatos provides d, LocalAhora provides ahora, content = contenido)
             }
         }
     }
@@ -175,9 +186,12 @@ private fun Pantallas(rutaPedida: MutableStateFlow<String?>) {
         }
     }
 
+    val c = Orbita.colores
+    val copia = rememberGraphicsLayer().takeIf { c.vidrio && puedeDesenfocar }
+
     Box(Modifier.fillMaxSize()) {
         NavHost(
-            nav, startDestination = "hoy", modifier = Modifier.fillMaxSize(),
+            nav, startDestination = "hoy", modifier = Modifier.fillMaxSize().copiarEn(copia),
             enterTransition = { fadeIn(tween(200)) }, exitTransition = { fadeOut(tween(140)) },
             popEnterTransition = { fadeIn(tween(200)) }, popExitTransition = { fadeOut(tween(140)) },
         ) {
@@ -202,7 +216,7 @@ private fun Pantallas(rutaPedida: MutableStateFlow<String?>) {
             composable("mediciones?habito={habito}", listOf(numero("habito", 0))) { PantallaMediciones(ir, it.largo("habito")) }
             composable("registros?habito={habito}", listOf(numero("habito", 0))) { PantallaRegistros(ir, it.largo("habito")) }
             composable("cantidad/{id}", listOf(numero("id", 0))) { PantallaCantidad(ir, it.largo("id")) }
-            composable("detalle/{id}", listOf(numero("id", 0))) { PantallaDetalle(ir, it.largo("id")) }
+            composable("detalle/{id}", listOf(numero("id", 0))) { e -> ConLuz(d.habito(e.largo("id"))?.let { c.tono(it.color) }) { PantallaDetalle(ir, e.largo("id")) } }
             composable("sesiones/{id}?dia={dia}", listOf(numero("id", 0), numero("dia", -1))) {
                 PantallaSesiones(ir, it.largo("id"), it.largo("dia").takeIf { d -> d >= 0 })
             }
@@ -218,19 +232,18 @@ private fun Pantallas(rutaPedida: MutableStateFlow<String?>) {
             composable("widgets") { PantallaWidgets(ir) }
         }
         // Lo que se desliza no debe encimarse con la hora y la batería.
-        if (ruta in PRINCIPALES) Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Orbita.colores.fondo.copy(alpha = 0.95f)))
+        if (ruta in PRINCIPALES) Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).then(if (c.vidrio) Modifier.clipToBounds().fondoAmbiental() else Modifier.background(c.fondo.copy(alpha = 0.95f))))
         // Ni con los tres botones de Android, si el teléfono los usa en lugar de los gestos.
         else if (ruta?.startsWith("cantidad") == false) {
-            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsBottomHeight(WindowInsets.tappableElement).background(Orbita.colores.fondo.copy(alpha = 0.95f)))
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsBottomHeight(WindowInsets.tappableElement).background(c.fondo.copy(alpha = 0.95f)))
         }
         AnimatedVisibility(
             ruta in PRINCIPALES, Modifier.align(Alignment.BottomCenter),
             enter = slideInVertically(tween(200)) { it }, exit = slideOutVertically(tween(160)) { it },
-        ) { BarraInferior(if (ruta == "tareas") "plan" else ruta.orEmpty(), { ir.principal(it) }) { agregando = true } }
+        ) { BarraInferior(if (ruta == "tareas") "plan" else ruta.orEmpty(), { ir.principal(it) }, { agregando = true }, copia) }
     }
 
     if (agregando) Hoja({ agregando = false }, "Agregar") {
-        val c = Orbita.colores
         Opcion("circulo_marca", "Hábito", { agregando = false; ir.nuevoHabito() }, "De sí o no, con cantidad, o para dejar algo", color = c.acento)
         Opcion("tarea", "Tarea", { agregando = false; ir.tarea(dia = ahora.dia) }, "La hora es opcional", color = c.acento)
         Opcion("cronometro", "Tiempo", { agregando = false; ir.tiempo() }, "Cronómetro, cuenta regresiva o manual", color = c.acento)

@@ -67,6 +67,7 @@ import com.edwardgmx.orbita.widgets.TipoWidget
 import com.edwardgmx.orbita.widgets.Widgets
 import com.edwardgmx.orbita.widgets.ejemplo
 import com.edwardgmx.orbita.widgets.fijarWidget
+import com.edwardgmx.orbita.datos.Estilo
 
 /** El widget dibujado igual que en la pantalla de inicio. Si faltan hábitos, usa datos de muestra. */
 @Composable
@@ -206,7 +207,7 @@ fun OpcionesDelWidget(tipo: TipoWidget, op: OpcionesWidget, pista: Color = Orbit
     Segmentos(listOf("Como la app", "Oscuro", "Claro"), temas.indexOf(op.tema).coerceAtLeast(0), { alCambiar(op.copy(tema = temas[it])) }, Modifier.fillMaxWidth(), pista = pista)
     Etiqueta("Fondo", Modifier.padding(top = 18.dp, bottom = 8.dp))
     val fondos = listOf(100, 84, 68)
-    Segmentos(listOf("Sólido", "Medio", "Tenue"), fondos.indexOf(op.opacidad).coerceAtLeast(0), { alCambiar(op.copy(opacidad = fondos[it])) }, Modifier.fillMaxWidth(), pista = pista)
+    Segmentos(if (Orbita.ajustes.estilo == Estilo.VIDRIO) listOf("Denso", "Medio", "Ligero") else listOf("Sólido", "Medio", "Tenue"), fondos.indexOf(op.opacidad).coerceAtLeast(0), { alCambiar(op.copy(opacidad = fondos[it])) }, Modifier.fillMaxWidth(), pista = pista)
 }
 
 @Composable

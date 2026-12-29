@@ -61,6 +61,8 @@ import com.edwardgmx.orbita.ui.componentes.Titulo
 import com.edwardgmx.orbita.ui.componentes.valorCorto
 import com.edwardgmx.orbita.ui.tema.Orbita
 import java.time.LocalDate
+import com.edwardgmx.orbita.ui.tema.placa
+import com.edwardgmx.orbita.ui.tema.Seccion
 
 @Composable
 fun PantallaDetalle(ir: Ir, id: Long) {
@@ -74,7 +76,8 @@ fun PantallaDetalle(ir: Ir, id: Long) {
         return
     }
     val tono = c.tono(h.color)
-    val sobre = c.sobreTono
+    // Con vidrio el color del hábito es la luz de la pantalla, no un bloque arriba.
+    val sobre = if (c.vidrio) c.tinta else c.sobreTono
     var atras by rememberSaveable { mutableIntStateOf(0) }
     var menu by remember { mutableStateOf(false) }
     var editar by remember { mutableStateOf<Long?>(null) }
@@ -82,13 +85,13 @@ fun PantallaDetalle(ir: Ir, id: Long) {
     val racha = remember(d, h, hoy) { Reglas.racha(d, h, hoy, aj.inicioSemana) }
     val hoyVa = Reglas.evaluar(d, h, hoy)
 
-    IconosDeEstado(oscuros = c.oscuro)
+    IconosDeEstado(oscuros = c.oscuro != c.vidrio)
     Column(Modifier.fillMaxSize()) {
         // La franja de arriba conserva el color aunque se deslice, para que la hora se siga leyendo.
-        Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(tono))
+        Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(if (c.vidrio) Color.Transparent else tono))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 34.dp, bottomEnd = 34.dp)).background(tono).padding(start = 20.dp, end = 20.dp, bottom = 22.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 34.dp, bottomEnd = 34.dp)).background(if (c.vidrio) Color.Transparent else tono).padding(start = 20.dp, end = 20.dp, bottom = if (c.vidrio) 0.dp else 22.dp),
             ) {
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     BotonIcono("atras", "Volver", ir::atras, Modifier.padding(end = 4.dp), color = sobre)
@@ -99,17 +102,18 @@ fun PantallaDetalle(ir: Ir, id: Long) {
                 Titulo(h.nombre, 30, Modifier.padding(top = 4.dp), color = sobre)
                 Texto(Frases.resumen(h, d.horariosDe(h.id)), tam = 15, peso = FontWeight.Medium, color = sobre)
                 Texto(Frases.cuando(h, d.horariosDe(h.id)), tam = 14, color = sobre.copy(alpha = 0.85f), lineas = 2)
-                Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Seccion(18.dp) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     val (total, nombreTotal) = totalDelMes(d, h, mes)
                     val (cumplidos, tocaban) = cumplidosDelMes(d, h, mes, hoy)
                     Dato("${racha.actual}", "${racha.unidad()} de racha", "Mejor: ${racha.mejor}", sobre, Modifier.weight(1f))
                     Dato(total, "$nombreTotal en ${Fechas.mes(mes)}", null, sobre, Modifier.weight(1f))
                     Dato("$cumplidos", if (tocaban > 0) "de $tocaban ${if (tocaban == 1) "día cumplido" else "días cumplidos"}" else if (cumplidos == 1) "día cumplido" else "días cumplidos", null, sobre, Modifier.weight(1f))
-                }
+                } }
             }
 
             Column(Modifier.padding(horizontal = 20.dp)) {
-                Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Seccion(14.dp) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Titulo(Fechas.mes(mes).mayuscula() + if (mes.year == LocalDate.ofEpochDay(hoy).year) "" else " ${mes.year}", 18, Modifier.weight(1f))
                     BotonIcono("atras", "Mes anterior", { atras++ }, icono = 18.dp)
                     BotonIcono("adelante", "Mes siguiente", { atras-- }, icono = 18.dp, activo = atras > 0)
@@ -119,9 +123,12 @@ fun PantallaDetalle(ir: Ir, id: Long) {
                     if (medido && !Reglas.evaluar(d, h, dia).varios) ir.corregir(h.id, dia) else editar = dia
                 }
                 Gris("Toca un día para corregirlo.", Modifier.padding(top = 8.dp), tam = 13)
+                }
 
-                Titulo(tituloSemana(d, h, hoy), 18, Modifier.padding(top = 20.dp, bottom = 8.dp))
-                Barras(barrasSemana(d, h, hoy, tono, c.parcial(h.color)), 122.dp)
+                Seccion(20.dp) {
+                    Titulo(tituloSemana(d, h, hoy), 18, Modifier.padding(bottom = 8.dp))
+                    Barras(barrasSemana(d, h, hoy, tono, c.parcial(h.color)), 122.dp)
+                }
                 if (Mediciones.medidos(d).any { it.id == h.id }) BotonSuave("Ver mediciones a lo largo del tiempo", { ir.mediciones(h.id) }, Modifier.fillMaxWidth().padding(top = 18.dp))
                 Spacer(Modifier.height(20.dp))
             }
@@ -208,7 +215,7 @@ private fun Mes(d: Datos, h: Habito, mes: LocalDate, hoy: Long, inicio: Int, alT
                         }
                         val forma = Orbita.formas.r(12)
                         Box(
-                            Modifier.weight(1f).height(40.dp).clip(forma).background(fondo).then(if (dia == hoy) Modifier.border(2.dp, c.tinta, forma) else Modifier)
+                            Modifier.weight(1f).height(40.dp).placa(forma, fondo).then(if (dia == hoy) Modifier.border(2.dp, c.tinta, forma) else Modifier)
                                 .clickable(enabled = dia <= hoy) { alTocar(dia) }.semantics { contentDescription = "${Fechas.larga(dia)}: ${Frases.estado(e)}" },
                             contentAlignment = Alignment.Center,
                         ) {

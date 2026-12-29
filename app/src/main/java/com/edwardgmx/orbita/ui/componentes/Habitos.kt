@@ -40,13 +40,16 @@ import com.edwardgmx.orbita.dominio.Fechas
 import com.edwardgmx.orbita.dominio.Unidades
 import com.edwardgmx.orbita.ui.Frases
 import com.edwardgmx.orbita.ui.tema.Orbita
+import com.edwardgmx.orbita.ui.tema.tenue
+import androidx.compose.ui.graphics.toArgb
+import com.edwardgmx.orbita.dominio.Vidrio
 
 /** Anillo de avance con el icono al centro. Con varios horarios se parte en tramos. */
 @Composable
 fun AnilloHabito(e: DiaHabito, modifier: Modifier = Modifier, tam: Dp = 46.dp) {
     val c = Orbita.colores
     val color = c.tono(e.habito.color)
-    val pista = c.borde.copy(alpha = if (c.oscuro) 0.75f else 0.6f)
+    val pista = c.borde.tenue(if (c.oscuro) 0.75f else 0.6f)
     val avance by animateFloatAsState(e.progreso, tween(420), label = "avance")
     Box(modifier.size(tam), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
@@ -84,7 +87,7 @@ fun TarjetaHabito(e: DiaHabito, alMarcar: () -> Unit, alAbrir: () -> Unit, alMan
     val lleno = e.lleno
     val fondo by animateColorAsState(if (lleno) tono else c.alta, label = "boton")
     val suma = e.suma
-    Tarjeta(modifier.height(112.dp), relleno = PaddingValues(start = 12.dp, end = 10.dp, top = 10.dp, bottom = 11.dp), alTocar = alAbrir, alMantener = alMantener) {
+    Tarjeta(modifier.height(112.dp), color = tinte(e.habito.color, e.cumplido), relleno = PaddingValues(start = 12.dp, end = 10.dp, top = 10.dp, bottom = 11.dp), alTocar = alAbrir, alMantener = alMantener) {
         Row(Modifier.fillMaxWidth()) {
             AnilloHabito(e)
             Spacer(Modifier.weight(1f))
@@ -104,6 +107,14 @@ fun TarjetaHabito(e: DiaHabito, alMarcar: () -> Unit, alAbrir: () -> Unit, alMan
     }
 }
 
+/** Con vidrio, la tarjeta de algo cumplido se tiñe de su color. */
+@Composable
+fun tinte(color: Int, si: Boolean = true): Color {
+    val c = Orbita.colores
+    val fondo by animateColorAsState(if (si && c.vidrio) Color(Vidrio.tinte(c.tono(color).toArgb(), c.oscuro)) else c.superficie, tween(350), label = "tinte")
+    return fondo
+}
+
 /** Cuadro de un día: se llena de abajo hacia arriba según el avance. */
 @Composable
 fun CeldaDia(e: DiaHabito?, esHoy: Boolean, modifier: Modifier = Modifier, texto: String = valorCorto(e), tenue: Boolean = e?.toca == false, alTocar: (() -> Unit)? = null) {
@@ -112,7 +123,7 @@ fun CeldaDia(e: DiaHabito?, esHoy: Boolean, modifier: Modifier = Modifier, texto
     val avance = if (e == null) 0f else if (e.cumplido) 1f else e.progreso
     val desc = e?.let { "${Fechas.larga(it.dia)}: ${Frases.estado(it)}" }.orEmpty()
     Box(
-        modifier.clip(forma).background(if (tenue) c.alta.copy(alpha = 0.32f) else c.alta).then(if (esHoy) Modifier.border(2.dp, c.tinta, forma) else Modifier)
+        modifier.clip(forma).background(if (tenue) c.alta.tenue(0.32f) else c.alta).then(if (esHoy) Modifier.border(2.dp, c.tinta, forma) else Modifier)
             .then(if (alTocar != null) Modifier.clickable(onClick = alTocar) else Modifier).semantics { contentDescription = desc },
         contentAlignment = Alignment.Center,
     ) {

@@ -78,6 +78,7 @@ import com.edwardgmx.orbita.ui.componentes.Ventana
 import com.edwardgmx.orbita.ui.recordarEventos
 import com.edwardgmx.orbita.ui.tema.Orbita
 import kotlin.math.abs
+import com.edwardgmx.orbita.ui.tema.placa
 
 /** Cómo quedaría el hábito en el reloj, con lo demás del día en tenue. */
 @Composable
@@ -270,7 +271,7 @@ private fun DiasDeLaSemana(h: Habito, vm: EditorVM) {
                     }.semantics { contentDescription = Fechas.nombreDia(i) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Box(Modifier.size(38.dp).clip(CircleShape).background(if (si) c.tono(h.color) else c.superficie), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(38.dp).placa(CircleShape, if (si) c.tono(h.color) else c.superficie), contentAlignment = Alignment.Center) {
                         Texto(Fechas.LETRAS[i], tam = 14, peso = FontWeight.SemiBold, color = if (si) c.sobreTono else c.gris)
                     }
                 }
@@ -396,10 +397,10 @@ fun PantallaHorarios(ir: Ir, vm: EditorVM) {
 @Composable
 private fun FilaHorario(numero: Int, x: Horario, h: Habito, alMover: (Int) -> Unit, alPedirHora: () -> Unit, alPedirDuracion: () -> Unit, alQuitar: (() -> Unit)?) {
     val c = Orbita.colores
-    BoxWithConstraints(Modifier.fillMaxWidth().clip(Orbita.formas.r(18)).background(c.superficie)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().placa(Orbita.formas.r(18), c.superficie)) {
         val angosto = maxWidth < 330.dp
         Row(Modifier.heightIn(min = 56.dp).padding(start = 10.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Box(Modifier.size(26.dp).clip(Orbita.formas.r(9)).background(c.tono(h.color)), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(26.dp).placa(Orbita.formas.r(9), c.tono(h.color)), contentAlignment = Alignment.Center) {
                 Texto("$numero", tam = 14, peso = FontWeight.Bold, color = c.sobreTono)
             }
             Box(Modifier.weight(1f).clip(Orbita.formas.r(12)).clickable(onClickLabel = "Elegir hora", onClick = alPedirHora).heightIn(min = 44.dp).padding(start = 6.dp), contentAlignment = Alignment.CenterStart) {
@@ -410,7 +411,7 @@ private fun FilaHorario(numero: Int, x: Horario, h: Habito, alMover: (Int) -> Un
                 Paso("+15", "Quince minutos después") { alMover(15) }
             }
             Box(Modifier.clip(Orbita.formas.r(12)).clickable(onClickLabel = "Cambiar duración", onClick = alPedirDuracion).padding(vertical = 5.dp)) {
-                Box(Modifier.clip(Orbita.formas.r(12)).background(c.alta).heightIn(min = 34.dp).padding(horizontal = 11.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.placa(Orbita.formas.r(12), c.alta).heightIn(min = 34.dp).padding(horizontal = 11.dp), contentAlignment = Alignment.Center) {
                     Texto(if (x.duracion == 0) "Punto" else if (x.duracion <= 60) Fechas.duracion(x.duracion) else Fechas.duracionCorta(x.duracion), tam = 14, peso = FontWeight.SemiBold, lineas = 1)
                 }
             }
@@ -427,7 +428,7 @@ private fun Paso(texto: String, descripcion: String, alTocar: () -> Unit) = Box(
 @Composable
 private fun FilaCada(nombre: String, valor: String, alBajar: () -> Unit, alSubir: () -> Unit, alTocar: (() -> Unit)?) {
     Row(
-        Modifier.fillMaxWidth().clip(Orbita.formas.r(18)).background(Orbita.colores.superficie).heightIn(min = 56.dp).padding(start = 16.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+        Modifier.fillMaxWidth().placa(Orbita.formas.r(18), Orbita.colores.superficie).heightIn(min = 56.dp).padding(start = 16.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Texto(nombre, Modifier.weight(1f), peso = FontWeight.SemiBold)

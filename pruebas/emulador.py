@@ -203,6 +203,10 @@ def _():
     abrir("hoy")
     revisar("1.5 de 2.5 L", 12)
     foto("00_actualizada")
+    # Se compara con el mismo estilo de antes, para que quepa lo mismo en la pantalla.
+    abrir("personalizar")
+    tocar("Sólido", 10)
+    time.sleep(1)
     for ruta, t in antes.items():
         hoy = textos(ruta)
         faltan = [x for x in t if x not in hoy and not re.search(r"\d:\d\d|\bmin\b", x)]
@@ -602,6 +606,61 @@ def _():
     foto("62_archivados")
 
 
+def mover_hora(horas):
+    n = d(description="Hora de la muestra").info["bounds"]
+    d.click(n["left"] + 26 + (n["right"] - n["left"] - 52) * horas / 23.75, (n["top"] + n["bottom"]) // 2)
+    time.sleep(1.2)
+
+
+@paso("estilos")
+def _():
+    abrir("personalizar")
+    revisar("Grosor del vidrio", 10)
+    for h in (2, 6.75, 9, 13, 18, 20):
+        mover_hora(h)
+        foto(f"85_luz_{int(h):02d}")
+    tocar("Mi color")
+    foto("86_mi_color")
+    revisar("Siempre usa tu color principal.")
+    tocar("Apagada")
+    foto("86_apagada")
+    tocar("Según la hora")
+    tocar("Denso")
+    foto("86_denso")
+    tocar("Ligero")
+    foto("86_ligero")
+    tocar("Medio")
+    tocar("Sólido")
+    time.sleep(0.6)
+    if hay("Grosor del vidrio", 1):
+        raise AssertionError("el estilo sólido no debe mostrar las opciones del vidrio")
+    foto("87_solido")
+    abrir("hoy")
+    foto("87_solido_hoy")
+    abrir("detalle/3")
+    foto("87_solido_detalle")
+    abrir("avances")
+    foto("87_solido_avances")
+    abrir("personalizar")
+    tocar("Vidrio")
+    revisar("Luz ambiental")
+    for i, ruta in enumerate(["hoy", "reloj", "plan", "habitos", "avances"]):
+        abrir(ruta)
+        foto(f"88_vidrio_{i}")
+        d.swipe_ext("up", scale=0.4)
+        foto(f"88_vidrio_{i}_abajo")
+    for i, ruta in enumerate(["detalle/3", "detalle/1", "tiempo?habito=3", "cantidad/2", "mediciones?habito=3", "tarea?id=1", "calendarios", "sesiones/3", "corregir/3", "widgets", "respaldo"]):
+        abrir(ruta)
+        foto(f"89_vidrio_{i:02d}")
+    abrir("tiempo?habito=3")
+    tocar("Iniciar")
+    time.sleep(3)
+    foto("89_vidrio_corre")
+    tocar("Descartar sin guardar")
+    foto("89_vidrio_ventana")
+    tocar("Descartar")
+
+
 @paso("catálogo de widgets")
 def _():
     abrir("widgets")
@@ -725,7 +784,7 @@ def _():
     foto("69_configurar_widget")
     tocar("12 h")
     tocar("Claro")
-    tocar("Tenue")
+    tocar("Ligero")
     tocar("Listo")
     time.sleep(1.5)
     d.press("home")

@@ -74,6 +74,9 @@ import com.edwardgmx.orbita.ui.componentes.relojDeHoy
 import com.edwardgmx.orbita.ui.recordarAccion
 import com.edwardgmx.orbita.ui.recordarEventos
 import com.edwardgmx.orbita.ui.tema.Orbita
+import com.edwardgmx.orbita.ui.tema.placa
+import androidx.compose.ui.graphics.toArgb
+import com.edwardgmx.orbita.dominio.Vidrio
 
 /** Margen para que la barra de estado y la inferior no tapen el contenido. */
 @Composable
@@ -119,7 +122,7 @@ fun PantallaHoy(ir: Ir) {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         RelojVista(
                             relojDeHoy(elementos, ahora.minuto, aj.reloj12, aj.sueno(ahora.dia, eventos), c.oscuro), NivelReloj.MEDIO,
-                            Modifier.widthIn(max = 300.dp).fillMaxWidth(0.84f).clip(CircleShape), alTocar = { ir.a("reloj") },
+                            Modifier.widthIn(max = 300.dp).fillMaxWidth(0.84f).then(if (c.vidrio) Modifier else Modifier.clip(CircleShape)), alTocar = { ir.a("reloj") },
                         )
                     }
                 }
@@ -182,10 +185,13 @@ private fun LazyGridScope.ancho(clave: String, contenido: @Composable () -> Unit
 /** Lo que sigue, con cuánto falta, cuánto dura y el rato libre que queda después. */
 @Composable
 fun TarjetaSiguiente(e: Elemento, todos: List<Elemento>, sueno: Sueno, ahora: Int, modifier: Modifier = Modifier) {
-    val fondo = Color(ColoresReloj.OSCURO.bloque(e))
-    val tinta = Color(0xFF0B1720)
+    val c = Orbita.colores
+    val vivo = Color(ColoresReloj.OSCURO.bloque(e))
+    // Con vidrio la tarjeta solo se tiñe del color de lo que sigue.
+    val fondo = if (c.vidrio) Color(Vidrio.tinte((if (c.oscuro) vivo else Color(ColoresReloj.CLARO.marca(e))).toArgb(), c.oscuro)) else vivo
+    val tinta = if (c.vidrio) c.tinta else Color(0xFF0B1720)
     val libre = Dia.libreDespues(todos, e, sueno)
-    Column(modifier.fillMaxWidth().clip(Orbita.formas.r(26)).background(fondo).padding(horizontal = 16.dp, vertical = 14.dp)) {
+    Column(modifier.fillMaxWidth().placa(Orbita.formas.r(26), fondo, sombra = true).padding(horizontal = 16.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Titulo(e.titulo, 22, Modifier.weight(1f), color = tinta, lineas = 1)
             Texto(Frases.horario(e), tam = 14, peso = FontWeight.SemiBold, color = tinta, lineas = 1)
@@ -215,7 +221,7 @@ fun FilaTarea(t: Tarea, hoy: Long, alMarcar: () -> Unit, alAbrir: () -> Unit, mo
                 .semantics { contentDescription = if (t.hecha) "Reabrir ${t.titulo}" else "Completar ${t.titulo}" },
             contentAlignment = Alignment.Center,
         ) {
-            if (t.hecha) Box(Modifier.size(24.dp).clip(CircleShape).background(c.acento), contentAlignment = Alignment.Center) {
+            if (t.hecha) Box(Modifier.size(24.dp).placa(CircleShape, c.acento), contentAlignment = Alignment.Center) {
                 Icono("marca", tam = 15.dp, color = c.sobreAcento, grosor = 3f)
             } else Box(Modifier.size(24.dp).border(2.dp, c.gris, CircleShape))
         }

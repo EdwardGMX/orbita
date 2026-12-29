@@ -29,6 +29,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.edwardgmx.orbita.ui.tema.Orbita
+import com.edwardgmx.orbita.ui.tema.placa
+import com.edwardgmx.orbita.ui.tema.tenue
 
 /** Una hora o duración con botones para moverla poco a poco. Tocar el valor permite elegirlo directo. */
 @Composable
@@ -41,7 +43,7 @@ fun AjusteTiempo(nombre: String, valor: String, paso: Int, alMover: (Int) -> Uni
         }
         listOf(-paso to "−$paso", paso to "+$paso").forEach { (n, texto) ->
             Box(
-                Modifier.size(54.dp, 46.dp).clip(Orbita.formas.r(15)).background(c.alta).clickable(role = Role.Button) { alMover(n) }
+                Modifier.size(54.dp, 46.dp).placa(Orbita.formas.r(15), c.alta).clickable(role = Role.Button) { alMover(n) }
                     .semantics { contentDescription = "$nombre, ${if (n < 0) "$paso minutos menos" else "$paso minutos más"}" },
                 contentAlignment = Alignment.Center,
             ) { Texto(texto, tam = 15, peso = FontWeight.SemiBold) }
@@ -53,7 +55,7 @@ fun AjusteTiempo(nombre: String, valor: String, paso: Int, alMover: (Int) -> Uni
 @Composable
 fun LineaDeTiempo(ratos: List<Triple<Int, Int, Color>>, desde: Int, hasta: Int, modifier: Modifier = Modifier, alto: Dp = 16.dp) {
     val total = (hasta - desde).coerceAtLeast(1).toFloat()
-    BoxWithConstraints(modifier.fillMaxWidth().height(alto).clip(Orbita.formas.r(7)).background(Orbita.colores.alta.copy(alpha = 0.7f))) {
+    BoxWithConstraints(modifier.fillMaxWidth().height(alto).clip(Orbita.formas.r(7)).background(Orbita.colores.alta.tenue(0.7f))) {
         val w = maxWidth
         ratos.forEach { (a, b, color) ->
             val x = ((a - desde) / total).coerceIn(0f, 1f)
@@ -68,7 +70,7 @@ fun LineaDeTiempo(ratos: List<Triple<Int, Int, Color>>, desde: Int, hasta: Int, 
 fun FilaDia(nombre: String, ratos: List<Triple<Int, Int, Color>>, desde: Int, hasta: Int, texto: String, elegido: Boolean, tenue: Boolean, alTocar: () -> Unit) {
     val c = Orbita.colores
     Row(
-        Modifier.fillMaxWidth().clip(Orbita.formas.r(14)).background(if (elegido) c.alta else Color.Transparent)
+        Modifier.fillMaxWidth().placa(Orbita.formas.r(14), if (elegido) c.alta else Color.Transparent)
             .selectable(selected = elegido, role = Role.RadioButton, onClick = alTocar).heightIn(min = 46.dp).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {

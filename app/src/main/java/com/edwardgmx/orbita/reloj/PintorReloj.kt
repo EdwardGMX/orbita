@@ -1,11 +1,16 @@
 package com.edwardgmx.orbita.reloj
 
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
+import android.os.Build
 import android.text.TextPaint
 import android.text.TextUtils
 import androidx.compose.ui.graphics.asAndroidPath
@@ -14,11 +19,13 @@ import com.edwardgmx.orbita.dominio.Carril
 import com.edwardgmx.orbita.dominio.Elemento
 import com.edwardgmx.orbita.dominio.Fechas
 import com.edwardgmx.orbita.dominio.Forma
+import com.edwardgmx.orbita.dominio.Luz
 import com.edwardgmx.orbita.dominio.MINUTOS_DIA
 import com.edwardgmx.orbita.dominio.Origen
 import com.edwardgmx.orbita.dominio.Paleta
 import com.edwardgmx.orbita.dominio.Sueno
 import com.edwardgmx.orbita.dominio.Trazos
+import com.edwardgmx.orbita.dominio.Vidrio
 import com.edwardgmx.orbita.dominio.carriles
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
@@ -54,10 +61,15 @@ data class EstadoReloj(
     val desde12: Int get() = if (ahora == null) 7 * 60 else ((ahora / 60 - 1) * 60).coerceAtLeast(0)
 }
 
+/** Las capas del reloj de vidrio. [disco] va debajo de todo y [nucleo] flota al centro. */
+data class VidrioReloj(val luz: Luz, val disco: Int, val nucleo: Int, val brillo: Int, val sol: Int)
+
 data class ColoresReloj(
     val oscuro: Boolean, val fondo: Int, val linea: Int, val tinta: Int, val pista: Int, val noche: Int, val gris: Int,
     /** Cuánto se acercan a la tinta las líneas y los nombres de color, cuando el fondo deja ver lo de atrás. */
     val refuerzo: Float = 0f,
+    /** Con esto el reloj se dibuja en capas de vidrio y su sol da luz. */
+    val vidrio: VidrioReloj? = null,
 ) {
     /** Color del bloque. Siempre pastel, porque encima lleva tinta oscura. */
     fun bloque(e: Elemento): Int = when {
@@ -85,6 +97,15 @@ data class ColoresReloj(
         )
 
         fun de(oscuro: Boolean) = if (oscuro) OSCURO else CLARO
+
+        fun deVidrio(oscuro: Boolean, luz: Luz, fondo: Int, gris: Int, disco: Int = Vidrio.superficie(oscuro, 1)): ColoresReloj = ColoresReloj(
+            oscuro, fondo, Vidrio.velo(oscuro, 0.16f, 0.16f), if (oscuro) 0xFFF7FAFB.toInt() else 0xFF101D1B.toInt(),
+            if (oscuro) Paleta.conAlfa(0x000000, 0.24f) else Paleta.conAlfa(0x14323C, 0.09f), Vidrio.velo(oscuro, 0.13f, 0.14f), gris,
+            vidrio = VidrioReloj(
+                luz, disco, Vidrio.nucleo(oscuro), Paleta.mezclar(luz.brillo, 0xFFFFFFFF.toInt(), if (oscuro) 0.45f else 0f),
+                if (oscuro) 0xFFFFFFFF.toInt() else 0xFFE08A00.toInt(),
+            ),
+        )
     }
 }
 
@@ -184,7 +205,7 @@ class PintorReloj(private val letras: LetrasPintor) {
             val giro = (b - a) * gradosPorMinuto - margen * 2
             if (giro <= 0) return
             trazo.color = color
-            trazo.alpha = (alfa * 255).toInt()
+            trazo.alpha = (alfa * (color ushr 24)).toInt()
             trazo.strokeWidth = ancho
             trazo.strokeCap = if (redondo) Paint.Cap.ROUND else Paint.Cap.BUTT
             trazo.pathEffect = if (puntos) DashPathEffect(floatArrayOf(1f, 5f), 0f) else null
@@ -207,6 +228,7 @@ class PintorReloj(private val letras: LetrasPintor) {
         }
 
         fun todo() {
+            t.vidrio?.let(::capas)
             pista()
             bloques()
             franjas()
@@ -217,6 +239,38 @@ class PintorReloj(private val letras: LetrasPintor) {
             centro()
         }
 
+        /** Un disco grande de vidrio y otro más oscuro que flota encima, con la orilla iluminada del lado de la luz. */
+        fun capas(v: VidrioReloj) {
+            circulo(m.radio + m.ancho / 2 + 2, v.disco, v)
+            relleno.color = Paleta.conAlfa(0x000000, if (t.oscuro) 0.3f else 0.12f)
+            relleno.maskFilter = BlurMaskFilter(9f, BlurMaskFilter.Blur.NORMAL)
+            val r = if (completo) 63f else 85f
+            c.save()
+            c.clipPath(Path().apply { addCircle(180f, 180f, r, Path.Direction.CW) }.let { hueco -> Path().apply { addCircle(180f, 180f, r + 30, Path.Direction.CW); op(hueco, Path.Op.DIFFERENCE) } })
+            if (sombras) c.drawCircle(180f - v.luz.x * 4, 180f - v.luz.y * 4, r, relleno)
+            c.restore()
+            relleno.maskFilter = null
+            circulo(r, v.nucleo, v)
+        }
+
+        fun circulo(r: Float, color: Int, v: VidrioReloj) {
+            relleno.color = color
+            c.drawCircle(180f, 180f, r, relleno)
+            trazo.pathEffect = null
+            trazo.color = -1
+            trazo.strokeWidth = 1.2f
+            val dx = v.luz.x * r
+            val dy = v.luz.y * r
+            trazo.shader = LinearGradient(
+                180 + dx, 180 + dy, 180 - dx, 180 - dy, Paleta.conAlfa(0xFFFFFF, if (t.oscuro) 0.42f else 0.95f), Paleta.conAlfa(0xFFFFFF, if (t.oscuro) 0.07f else 0.5f), Shader.TileMode.CLAMP,
+            )
+            c.drawCircle(180f, 180f, r - 0.6f, trazo)
+            trazo.shader = null
+        }
+
+        /** Los desenfoques de un trazo se ignoran en pantalla antes de Android 9. */
+        val sombras = !c.isHardwareAccelerated || Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+
         fun pista() {
             if (m.orbita) arco(0f, 360f / gradosPorMinuto, 165f, 1.5f, t.linea)
             e.ahora?.let { ahora ->
@@ -224,7 +278,7 @@ class PintorReloj(private val letras: LetrasPintor) {
                     e.modo12 -> desde
                     else -> e.sueno.despertar(ahora) ?: 0
                 }
-                arco(inicio.toFloat(), ahora.toFloat(), if (completo) 96f else 165f, 2.5f, t.tinta, redondo = true)
+                arco(inicio.toFloat(), ahora.toFloat(), if (completo) 96f else 165f, if (t.vidrio != null) 3f else 2.5f, if (t.oscuro && t.vidrio != null) t.vidrio.brillo else t.tinta, redondo = true)
             }
             arco(0f, 360f / gradosPorMinuto, m.radio, m.ancho, t.pista)
             for (n in e.sueno.noches) arco(max(n.inicio, desde).toFloat(), min(n.fin, hasta).toFloat(), m.radio, m.ancho, t.noche)
@@ -240,7 +294,13 @@ class PintorReloj(private val letras: LetrasPintor) {
                 val grosor = m.anchoBloque / lugar.total
                 val r = m.radio + m.anchoBloque / 2 - grosor * (lugar.indice + 0.5f)
                 val margen = if ((b - a) * gradosPorMinuto > 3) 0.6f else 0f
-                arco(a, b, r, grosor - if (lugar.total > 1) 1.5f else 0f, t.bloque(i), alfa(i), margen = margen)
+                if (t.vidrio != null && sombras && alfa(i) == 1f) {
+                    // El color del bloque ilumina un poco a su alrededor.
+                    trazo.maskFilter = BlurMaskFilter(8f, BlurMaskFilter.Blur.NORMAL)
+                    arco(a, b, r, grosor, t.bloque(i), if (t.oscuro) 0.5f else 0.3f, margen = margen)
+                    trazo.maskFilter = null
+                }
+                arco(a, b, r, grosor - if (lugar.total > 1) 1.5f else 0f, t.bloque(i), if (t.vidrio != null && alfa(i) == 0.62f) 0.74f else alfa(i), margen = margen)
                 if (i.clave == e.elegido) arco(a, b, m.radio + m.anchoBloque / 2 + 1.5f, 4f, t.tinta, redondo = true)
                 if (!mini) contenido(i, a, b, r, grosor, lugar.total)
             }
@@ -398,6 +458,18 @@ class PintorReloj(private val letras: LetrasPintor) {
             val b = if (completo) 156f else 160f
             c.drawLine(px(ahora, a), py(ahora, a), px(ahora, b), py(ahora, b), trazo)
             val r = if (completo) m.radio else 165f
+            if (t.vidrio != null) {
+                val x = px(ahora, r)
+                val y = py(ahora, r)
+                val b = t.vidrio.brillo
+                relleno.color = -1
+                relleno.shader = RadialGradient(x, y, 40f, intArrayOf(Paleta.conAlfa(b, 0.9f), Paleta.conAlfa(b, 0.38f), Paleta.conAlfa(b, 0f)), floatArrayOf(0f, 0.32f, 1f), Shader.TileMode.CLAMP)
+                c.drawCircle(x, y, 40f, relleno)
+                relleno.shader = null
+                relleno.color = t.vidrio.sol
+                c.drawCircle(x, y, 10f, relleno)
+                return
+            }
             relleno.color = t.tinta
             relleno.alpha = 255
             c.drawCircle(px(ahora, r), py(ahora, r), 11f, relleno)

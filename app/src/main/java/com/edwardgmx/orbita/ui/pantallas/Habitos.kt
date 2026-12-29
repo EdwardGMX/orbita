@@ -48,6 +48,7 @@ import com.edwardgmx.orbita.ui.componentes.Titulo
 import com.edwardgmx.orbita.ui.componentes.Vacio
 import com.edwardgmx.orbita.ui.recordarAccion
 import com.edwardgmx.orbita.ui.tema.Orbita
+import com.edwardgmx.orbita.ui.tema.placa
 
 @Composable
 fun PantallaHabitos(ir: Ir) {
@@ -142,7 +143,7 @@ fun PantallaHabitos(ir: Ir) {
 @Composable
 fun CuadroIcono(h: Habito, tam: Int = 42) {
     val c = Orbita.colores
-    Box(Modifier.size(tam.dp).clip(Orbita.formas.r(14)).background(c.tono(h.color)), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(tam.dp).placa(Orbita.formas.r(14), c.tono(h.color)), contentAlignment = Alignment.Center) {
         Icono(h.icono, tam = (tam * 0.52f).dp, color = c.sobreTono)
     }
 }

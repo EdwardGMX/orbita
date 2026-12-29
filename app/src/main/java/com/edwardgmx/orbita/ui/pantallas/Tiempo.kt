@@ -93,6 +93,11 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
+import com.edwardgmx.orbita.ui.tema.placa
+import com.edwardgmx.orbita.dominio.Vidrio
+import com.edwardgmx.orbita.ui.tema.ConLuz
+import com.edwardgmx.orbita.ui.tema.disco
+import com.edwardgmx.orbita.ui.tema.resplandor
 
 private const val REGRESIVA = 1
 private const val MANUAL = 2
@@ -138,7 +143,8 @@ fun PantallaTiempo(ir: Ir, habito: Long, tramo: Int, modo: Int) {
         onDispose { vista.keepScreenOn = false }
     }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+    // La luz toma el color del hábito, y baja cuando no corre.
+    ConLuz(c.tono(h.color), if (mia && est.corriendo) 0.7f else 0.3f) { Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 16.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(
                 Modifier.weight(1f).clip(Orbita.formas.r(18)).clickable(onClickLabel = "Elegir otro hábito") { elegir = true }.padding(horizontal = 6.dp, vertical = 4.dp),
@@ -173,7 +179,7 @@ fun PantallaTiempo(ir: Ir, habito: Long, tramo: Int, modo: Int) {
 
         if (modoActual == MANUAL) Manual(d, h, tramo, hoy, Modifier.weight(1f)) { ir.atras() }
         else EnVivo(d, h, tramo, modoActual == REGRESIVA, ahora, hoy, Modifier.weight(1f), { sesiones = true }) { ir.a("recordatorios") }
-    }
+    } }
 
     if (elegir) Hoja({ elegir = false }, "¿A qué le dedicas tiempo?") {
         Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
@@ -235,7 +241,7 @@ private fun EnVivo(d: Datos, h: Habito, tramo: Int, regresiva: Boolean, ahora: L
                 listOf(10, 15, 25, 45, 60).forEach { n ->
                     val si = n == minutos
                     Column(
-                        Modifier.weight(1f).heightIn(min = 70.dp).clip(Orbita.formas.r(20)).background(if (si) c.tono(h.color) else c.superficie)
+                        Modifier.weight(1f).heightIn(min = 70.dp).placa(Orbita.formas.r(20), if (si) c.tono(h.color) else c.superficie)
                             .selectable(selected = si, role = Role.RadioButton) { minutos = n },
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
@@ -265,7 +271,7 @@ private fun EnVivo(d: Datos, h: Habito, tramo: Int, regresiva: Boolean, ahora: L
             )
             ultimaSesion(d, h.id)?.let { r ->
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 10.dp).clip(Orbita.formas.r(22)).background(c.superficie).clickable(onClickLabel = "Ver las últimas sesiones", onClick = alVerSesiones)
+                    Modifier.fillMaxWidth().padding(top = 10.dp).placa(Orbita.formas.r(22), c.superficie).clickable(onClickLabel = "Ver las últimas sesiones", onClick = alVerSesiones)
                         .heightIn(min = 60.dp).padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -311,7 +317,8 @@ private fun EnVivo(d: Datos, h: Habito, tramo: Int, regresiva: Boolean, ahora: L
 @Composable
 private fun Esfera(fraccion: Float, color: Color, texto: String, nota: String, modifier: Modifier, alTocar: (() -> Unit)?) {
     val c = Orbita.colores
-    val pista = if (c.oscuro) Color(0xFF1D2427) else c.alta
+    val pista = c.pista
+    val luz = c.luz
     Box(
         modifier.aspectRatio(1f).clip(CircleShape).then(if (alTocar != null) Modifier.clickable(onClickLabel = "Cambiar el tiempo", onClick = alTocar) else Modifier)
             .clearAndSetSemantics { contentDescription = "$texto. $nota" },
@@ -321,12 +328,17 @@ private fun Esfera(fraccion: Float, color: Color, texto: String, nota: String, m
             val u = size.minDimension / 330f
             val centro = Offset(size.width / 2, size.height / 2)
             fun punto(f: Float, r: Float) = Offset(centro.x + r * u * sin(f * 2 * PI).toFloat(), centro.y - r * u * cos(f * 2 * PI).toFloat())
+            if (luz != null) {
+                disco(centro, 164 * u, c.superficie, luz, c.oscuro)
+                disco(centro, 113 * u, Color(Vidrio.nucleo(c.oscuro)), luz, c.oscuro)
+            }
             drawCircle(pista, 146 * u, centro, style = Stroke(20 * u))
-            repeat(12) { i -> drawLine(c.borde, punto(i / 12f, 118f), punto(i / 12f, 126f), 2.5f * u, StrokeCap.Round) }
+            repeat(12) { i -> drawLine(c.borde, punto(i / 12f, if (luz != null) 121f else 118f), punto(i / 12f, 126f), 2.5f * u, StrokeCap.Round) }
             val f = fraccion.coerceIn(0f, 1f)
+            if (luz != null) resplandor(centro, 146 * u, 20 * u, 360f * f, color.copy(alpha = if (c.oscuro) luz.fuerza * 0.8f else 0.25f))
             if (f > 0) drawArc(color, -90f, 360f * f, false, Offset(centro.x - 146 * u, centro.y - 146 * u), Size(292 * u, 292 * u), style = Stroke(20 * u, cap = StrokeCap.Round))
             drawCircle(c.tinta, 15 * u, punto(f, 146f))
-            drawCircle(c.fondo, 6.5f * u, punto(f, 146f))
+            drawCircle(if (luz != null) color else c.fondo, 6.5f * u, punto(f, 146f))
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(texto, style = Orbita.letras.titulo(if (texto.length > 5) 50 else 64).copy(fontFeatureSettings = "tnum"), maxLines = 1)
@@ -403,7 +415,7 @@ private fun Manual(d: Datos, h: Habito, tramo: Int, hoy: Long, modifier: Modifie
     Column(modifier) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
             Column(
-                Modifier.fillMaxWidth().padding(top = 18.dp).clip(Orbita.formas.r(30)).background(c.tono(h.color)).padding(horizontal = 20.dp, vertical = 22.dp),
+                Modifier.fillMaxWidth().padding(top = 18.dp).placa(Orbita.formas.r(30), c.tono(h.color)).padding(horizontal = 20.dp, vertical = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Titulo(Fechas.duracion(minutos), 56, color = c.sobreTono, lineas = 1)
@@ -417,7 +429,7 @@ private fun Manual(d: Datos, h: Habito, tramo: Int, hoy: Long, modifier: Modifie
                     val si = i == forma
                     val f = RoundedCornerShape(24.dp)
                     Box(
-                        Modifier.weight(1f).heightIn(min = 48.dp).clip(f).background(if (si) c.parcial(h.color).copy(alpha = 0.45f) else Color.Transparent)
+                        Modifier.weight(1f).heightIn(min = 48.dp).placa(f, if (si) c.parcial(h.color).copy(alpha = 0.45f) else Color.Transparent)
                             .border(1.5.dp, if (si) c.tono(h.color) else c.borde, f).selectable(selected = si, role = Role.RadioButton) { forma = i },
                         contentAlignment = Alignment.Center,
                     ) { Texto(texto, tam = 15, peso = FontWeight.SemiBold, color = if (si) c.tinta else c.media) }
@@ -432,7 +444,7 @@ private fun Manual(d: Datos, h: Habito, tramo: Int, hoy: Long, modifier: Modifie
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         fila.forEach { n ->
                             Box(
-                                Modifier.weight(1f).heightIn(min = 70.dp).clip(Orbita.formas.r(22)).background(c.superficie).clickable { directa = (directa + n).coerceIn(5, 960) },
+                                Modifier.weight(1f).heightIn(min = 70.dp).placa(Orbita.formas.r(22), c.superficie).clickable { directa = (directa + n).coerceIn(5, 960) },
                                 contentAlignment = Alignment.Center,
                             ) { Titulo(if (n < 0) "−${-n} min" else "+${Fechas.duracion(n)}", 20, lineas = 1) }
                         }
@@ -440,7 +452,7 @@ private fun Manual(d: Datos, h: Habito, tramo: Int, hoy: Long, modifier: Modifie
                 }
             }
             Row(
-                Modifier.fillMaxWidth().padding(top = 14.dp).clip(Orbita.formas.r(24)).background(c.superficie).clickable { pregunta = "dia" }.heightIn(min = 60.dp).padding(horizontal = 18.dp),
+                Modifier.fillMaxWidth().padding(top = 14.dp).placa(Orbita.formas.r(24), c.superficie).clickable { pregunta = "dia" }.heightIn(min = 60.dp).padding(horizontal = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Texto("Fecha", Modifier.weight(1f), peso = FontWeight.SemiBold)
@@ -463,7 +475,7 @@ private fun Manual(d: Datos, h: Habito, tramo: Int, hoy: Long, modifier: Modifie
 private fun Extremo(nombre: String, minuto: Int, alMover: (Int) -> Unit, alTocar: () -> Unit) {
     val c = Orbita.colores
     Row(
-        Modifier.fillMaxWidth().clip(Orbita.formas.r(24)).background(c.superficie).padding(start = 8.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+        Modifier.fillMaxWidth().placa(Orbita.formas.r(24), c.superficie).padding(start = 8.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Column(Modifier.weight(1f).clip(Orbita.formas.r(16)).clickable(onClickLabel = "Elegir la hora", onClick = alTocar).padding(horizontal = 10.dp, vertical = 2.dp)) {
@@ -472,7 +484,7 @@ private fun Extremo(nombre: String, minuto: Int, alMover: (Int) -> Unit, alTocar
         }
         listOf(-5 to "−5", 5 to "+5").forEach { (n, texto) ->
             Box(
-                Modifier.widthIn(min = 56.dp).heightIn(min = 52.dp).clip(Orbita.formas.r(18)).background(c.alta)
+                Modifier.widthIn(min = 56.dp).heightIn(min = 52.dp).placa(Orbita.formas.r(18), c.alta)
                     .clickable(onClickLabel = if (n < 0) "Cinco minutos antes" else "Cinco minutos después") { alMover(n) },
                 contentAlignment = Alignment.Center,
             ) { Texto(texto, peso = FontWeight.SemiBold) }

@@ -28,9 +28,14 @@ import androidx.compose.ui.unit.sp
 import com.edwardgmx.orbita.R
 import com.edwardgmx.orbita.datos.Ajustes
 import com.edwardgmx.orbita.datos.Contorno
+import com.edwardgmx.orbita.datos.Estilo
 import com.edwardgmx.orbita.datos.Letra
+import com.edwardgmx.orbita.datos.LuzAmbiental
 import com.edwardgmx.orbita.datos.Tema
+import com.edwardgmx.orbita.dominio.Luces
+import com.edwardgmx.orbita.dominio.Luz
 import com.edwardgmx.orbita.dominio.Paleta
+import com.edwardgmx.orbita.dominio.Vidrio
 
 @Immutable
 data class Colores(
@@ -49,7 +54,22 @@ data class Colores(
     val acentoSuave: Color,
     val encendido: Color,
     val peligro: Color,
+    /** Fondo de ventanas y menús, que nunca dejan ver lo de atrás. */
+    val panel: Color,
+    /** La opción elegida dentro de una barra de opciones. */
+    val elegido: Color,
+    /** La luz del momento. Solo existe con el estilo de vidrio. */
+    val luz: Luz? = null,
+    private val grosor: Int = 1,
+    private val indiceAcento: Int = 0,
 ) {
+    val vidrio: Boolean get() = luz != null
+
+    /** Pista de una barra o un anillo, debajo de lo que ya se llenó. */
+    val pista: Color get() = if (vidrio) alta else if (oscuro) Color(0xFF1D2427) else alta
+
+    fun conLuz(otra: Luz): Colores = deVidrio(oscuro, indiceAcento, otra, grosor)
+
     /** Color de un hábito, ya adaptado al tema. */
     fun tono(indice: Int): Color = Color(Paleta.visible(indice, oscuro))
 
@@ -60,6 +80,24 @@ data class Colores(
     val sobreTono: Color get() = if (oscuro) Color(0xFF101415) else Color.White
 
     companion object {
+        /** Las mismas piezas, pero translúcidas para que se note la luz de atrás. */
+        fun deVidrio(oscuro: Boolean, acento: Int, luz: Luz, grosor: Int): Colores {
+            val a = Color(Paleta.visible(acento, oscuro))
+            val panel = if (oscuro) Paleta.mezclar(Vidrio.ahumar(luz.medio, 0.45f), 0xFFFFFFFF.toInt(), 0.06f) else 0xFFF7FAFA.toInt()
+            return Colores(
+                oscuro = oscuro, fondo = Color(if (oscuro) Vidrio.ahumar(luz.medio, 0.35f) else 0xFFEDF3F4.toInt()),
+                superficie = Color(Vidrio.superficie(oscuro, grosor)), alta = Color(Vidrio.velo(oscuro, 0.14f, 0.09f)),
+                linea = Color(Vidrio.velo(oscuro, 0.13f, 0.12f)), borde = Color(Vidrio.velo(oscuro, 0.28f, 0.28f)),
+                tinta = if (oscuro) Color(0xFFF7FAFB) else Color(0xFF101D1B), media = if (oscuro) Color(0xFFEAF0F2) else Color(0xFF2A3936),
+                gris = if (oscuro) Color(0xFFDCE4E8) else Color(0xFF34433F),
+                barra = if (oscuro) Color(Vidrio.ahumar(luz.medio, 0.55f)).copy(alpha = 0.8f) else Color.White.copy(alpha = 0.84f),
+                acento = a, sobreAcento = if (oscuro) Color(0xFF0C1F18) else Color.White, acentoSuave = a.copy(alpha = if (oscuro) 0.17f else 0.13f),
+                encendido = if (oscuro) Color(Paleta.mezclar(Paleta.visible(acento, true), 0xFF000000.toInt(), 0.32f)) else a,
+                peligro = if (oscuro) Color(0xFFFFA08C) else Color(0xFFAD3018), panel = Color(panel),
+                elegido = if (oscuro) Color.White.copy(alpha = 0.16f) else Color.White, luz = luz, grosor = grosor, indiceAcento = acento,
+            )
+        }
+
         fun de(oscuro: Boolean, acento: Int): Colores {
             val a = Paleta.visible(acento, oscuro)
             val fondo = if (oscuro) 0xFF101415.toInt() else 0xFFF3F6F4.toInt()
@@ -68,13 +106,13 @@ data class Colores(
                 linea = Color(0xFF263033), borde = Color(0xFF39454A), tinta = Color(0xFFF1F5F3), media = Color(0xFFD5DDDA),
                 gris = Color(0xFFA3AFAD), barra = Color(0xFF151A1C), acento = Color(a), sobreAcento = Color(0xFF0C1F18),
                 acentoSuave = Color(Paleta.mezclar(a, fondo, 0.84f)), encendido = Color(Paleta.mezclar(a, 0xFF000000.toInt(), 0.32f)),
-                peligro = Color(0xFFFF8F78),
+                peligro = Color(0xFFFF8F78), panel = Color(0xFF1A2022), elegido = Color(0xFF2A3336),
             ) else Colores(
                 oscuro = false, fondo = Color(fondo), superficie = Color.White, alta = Color(0xFFE6ECE9),
                 linea = Color(0xFFDDE4E1), borde = Color(0xFFC3CDC9), tinta = Color(0xFF14201C), media = Color(0xFF33413C),
                 gris = Color(0xFF55625E), barra = Color.White, acento = Color(a), sobreAcento = Color.White,
                 acentoSuave = Color(Paleta.mezclar(a, 0xFFFFFFFF.toInt(), 0.86f)), encendido = Color(a),
-                peligro = Color(0xFFB5371F),
+                peligro = Color(0xFFB5371F), panel = Color.White, elegido = Color(0xFFE6ECE9),
             )
         }
     }
@@ -134,6 +172,12 @@ private val LocalLetras = staticCompositionLocalOf { Letras.de(Letra.REDONDA) }
 private val LocalFormas = staticCompositionLocalOf { Formas(1f) }
 private val LocalAjustes = staticCompositionLocalOf { Ajustes() }
 
+/** Un color como lo pide el dibujo de Android. */
+fun Color.aEntero(): Int = toArgb()
+
+@Composable
+fun ConColores(colores: Colores, contenido: @Composable () -> Unit) = CompositionLocalProvider(LocalColores provides colores, content = contenido)
+
 object Orbita {
     val colores: Colores
         @Composable @ReadOnlyComposable get() = LocalColores.current
@@ -153,9 +197,20 @@ fun esOscuro(tema: Tema): Boolean = when (tema) {
 }
 
 @Composable
-fun TemaOrbita(ajustes: Ajustes, contenido: @Composable () -> Unit) {
+fun TemaOrbita(ajustes: Ajustes, minuto: Int, contenido: @Composable () -> Unit) {
     val oscuro = esOscuro(ajustes.tema)
-    val colores = remember(oscuro, ajustes.acento) { Colores.de(oscuro, ajustes.acento) }
+    // La luz cambia por pasos, para no volver a armar la pantalla cada minuto.
+    val colores = remember(oscuro, ajustes.acento, ajustes.estilo, ajustes.grosor, ajustes.luz, minuto / Luces.PASO) {
+        if (ajustes.estilo == Estilo.SOLIDO) Colores.de(oscuro, ajustes.acento) else Colores.deVidrio(
+            oscuro, ajustes.acento,
+            when (ajustes.luz) {
+                LuzAmbiental.HORA -> Luces.deHora(minuto, oscuro)
+                LuzAmbiental.COLOR -> Luces.deColor(Paleta.visible(ajustes.acento, oscuro), minuto, oscuro)
+                LuzAmbiental.APAGADA -> Luces.apagada(minuto, oscuro)
+            },
+            ajustes.grosor.ordinal,
+        )
+    }
     val letras = remember(ajustes.letra) { Letras.de(ajustes.letra) }
     val formas = remember(ajustes.contorno) { Formas(Formas.factor(ajustes.contorno)) }
 
@@ -167,6 +222,8 @@ fun TemaOrbita(ajustes: Ajustes, contenido: @Composable () -> Unit) {
         onDispose { }
     }
 
+    // Los selectores de fecha y hora de Android necesitan colores sin transparencia.
+    val alto = Color(Vidrio.encima(colores.panel.toArgb(), colores.alta.toArgb()))
     val base = if (oscuro) darkColorScheme() else lightColorScheme()
     val esquema = base.copy(
         primary = colores.acento, onPrimary = colores.sobreAcento,
@@ -176,9 +233,9 @@ fun TemaOrbita(ajustes: Ajustes, contenido: @Composable () -> Unit) {
         tertiaryContainer = colores.acentoSuave, onTertiaryContainer = colores.tinta,
         background = colores.fondo, onBackground = colores.tinta,
         surface = colores.fondo, onSurface = colores.tinta,
-        surfaceVariant = colores.alta, onSurfaceVariant = colores.gris,
-        surfaceContainerLowest = colores.fondo, surfaceContainerLow = colores.superficie,
-        surfaceContainer = colores.superficie, surfaceContainerHigh = colores.superficie, surfaceContainerHighest = colores.alta,
+        surfaceVariant = alto, onSurfaceVariant = colores.gris,
+        surfaceContainerLowest = colores.fondo, surfaceContainerLow = colores.panel,
+        surfaceContainer = colores.panel, surfaceContainerHigh = colores.panel, surfaceContainerHighest = alto,
         outline = colores.borde, outlineVariant = colores.linea, error = colores.peligro,
     )
     val b = Typography()

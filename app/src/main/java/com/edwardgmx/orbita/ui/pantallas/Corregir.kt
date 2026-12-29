@@ -58,6 +58,7 @@ import com.edwardgmx.orbita.ui.componentes.Texto
 import com.edwardgmx.orbita.ui.componentes.Titulo
 import com.edwardgmx.orbita.ui.recordarAccion
 import com.edwardgmx.orbita.ui.tema.Orbita
+import com.edwardgmx.orbita.ui.tema.placa
 
 /** Todo lo registrado de un hábito en un día: a qué hora empezó cada rato, cuándo terminó y cuánto fue. */
 @Composable
@@ -183,7 +184,7 @@ private fun FilaRato(h: Habito, dia: Long, r: Rato, abierto: Boolean, alAbrir: (
     val dura = Fechas.sesion(r.segundos)
     // Una marca de sí o no sin tiempo no tiene nada que ajustar, solo se puede quitar.
     val ajustable = r.deTiempo || h.tipo == TipoHabito.MEDIBLE
-    Column(Modifier.fillMaxWidth().clip(forma).background(c.superficie).then(if (abierto && ajustable) Modifier.border(1.5.dp, c.tono(h.color), forma) else Modifier)) {
+    Column(Modifier.fillMaxWidth().placa(forma, c.superficie).then(if (abierto && ajustable) Modifier.border(1.5.dp, c.tono(h.color), forma) else Modifier)) {
         Row(Modifier.fillMaxWidth().clickable(enabled = ajustable, onClick = alAbrir).heightIn(min = 62.dp).padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Texto(

@@ -13,28 +13,35 @@ import com.edwardgmx.orbita.reloj.ColoresReloj
 import com.edwardgmx.orbita.reloj.IconosPintor
 import com.edwardgmx.orbita.reloj.LetrasPintor
 import kotlin.math.min
+import com.edwardgmx.orbita.dominio.Luz
+import com.edwardgmx.orbita.dominio.Vidrio
 
 /** Colores de un widget según su tema. Las tarjetas de color usan siempre el pastel con tinta oscura. */
-class ColoresWidget(val oscuro: Boolean, indiceAcento: Int, private val opacidad: Int) {
+class ColoresWidget(val oscuro: Boolean, indiceAcento: Int, private val opacidad: Int, luz: Luz? = null) {
     private fun c(rgb: Long): Int = (0xFF000000 or rgb).toInt()
 
     /** Mientras más tenue es el fondo, más se cargan las letras hacia la tinta, para que se lean sobre cualquier foto. */
-    private val refuerzo = ((100 - opacidad) / 32f).coerceIn(0f, 1f)
+    private val refuerzo = ((100 - opacidad) / 32f + if (luz != null) 0.6f else 0f).coerceIn(0f, 1f)
 
-    val fondoPleno = if (oscuro) c(0x101415) else c(0xF3F6F4)
-    val fondo = velo(fondoPleno)
-    val alta = if (oscuro) c(0x2A3336) else c(0xDFE7E3)
-    val vacia = if (oscuro) c(0x232B2E) else c(0xE0E7E4)
-    val linea = if (oscuro) c(0x2F3A3E) else c(0xD3DCD8)
-    val tinta = if (oscuro) c(0xF1F5F3) else c(0x14201C)
+    /** Con el estilo de vidrio el fondo siempre deja ver algo. Android no permite desenfocar lo que hay detrás de un widget. */
+    val vidrio = luz != null
+
+    val fondoPleno = if (vidrio) (if (oscuro) c(0x0E1720) else c(0xF7FAFA)) else if (oscuro) c(0x101415) else c(0xF3F6F4)
+    val fondo = if (vidrio) Paleta.conAlfa(fondoPleno, opacidad / 100f * 0.74f) else velo(fondoPleno)
+    val orilla = Vidrio.velo(true, if (oscuro) 0.28f else 0.8f, 0f)
+    val alta = if (vidrio) Vidrio.velo(oscuro, 0.18f, 0.12f) else if (oscuro) c(0x2A3336) else c(0xDFE7E3)
+    val vacia = if (vidrio) Vidrio.velo(oscuro, 0.1f, 0.09f) else if (oscuro) c(0x232B2E) else c(0xE0E7E4)
+    val linea = if (vidrio) Vidrio.velo(oscuro, 0.16f, 0.14f) else if (oscuro) c(0x2F3A3E) else c(0xD3DCD8)
+    val tinta = if (vidrio && oscuro) c(0xFFFFFF) else if (oscuro) c(0xF1F5F3) else c(0x14201C)
     val gris = Paleta.mezclar(if (oscuro) c(0xA3AFAD) else c(0x55625E), tinta, refuerzo * 0.7f)
     val urgente = if (oscuro) c(0xFF8F78) else c(0xB5371F)
     val acento = Paleta.visible(indiceAcento, oscuro)
     val acentoPastel = Paleta.de(indiceAcento).pastel
     val sobreTono = Paleta.sobre(oscuro)
-    val reloj: ColoresReloj = ColoresReloj.de(oscuro).copy(fondo = fondoPleno, gris = gris, refuerzo = refuerzo * 0.55f)
+    val reloj: ColoresReloj = (luz?.let { ColoresReloj.deVidrio(oscuro, it, fondoPleno, gris, Vidrio.velo(oscuro, 0.05f, 0.04f)) } ?: ColoresReloj.de(oscuro))
+        .copy(fondo = fondoPleno, gris = gris, refuerzo = refuerzo * if (vidrio) 0.2f else 0.55f)
 
-    fun tono(i: Int): Int = Paleta.mezclar(Paleta.visible(i, oscuro), tinta, refuerzo * 0.55f)
+    fun tono(i: Int): Int = Paleta.mezclar(Paleta.visible(i, oscuro), tinta, refuerzo * if (vidrio) 0.2f else 0.55f)
     fun parcial(i: Int): Int = Paleta.parcial(i, oscuro)
     fun velo(color: Int): Int = Paleta.conAlfa(color, opacidad / 100f)
 }
@@ -132,7 +139,7 @@ class Lapiz(val c: Canvas, val letras: LetrasPintor) {
     /** Anillo de avance con el icono del hábito. Con varios horarios se parte en tramos. */
     fun anillo(e: DiaHabito, cx: Float, cy: Float, radio: Float, t: ColoresWidget) {
         val color = t.tono(e.habito.color)
-        val pista = if (t.oscuro) 0xFF323C3F.toInt() else 0xFFC9D3CF.toInt()
+        val pista = if (t.vidrio) t.alta else if (t.oscuro) 0xFF323C3F.toInt() else 0xFFC9D3CF.toInt()
         val g = radio * 0.15f
         if (e.porTramos) {
             val partes = e.tramos.sortedBy { it.indice }.map { it.duracion.coerceAtLeast(1).toFloat() to it.hecho }

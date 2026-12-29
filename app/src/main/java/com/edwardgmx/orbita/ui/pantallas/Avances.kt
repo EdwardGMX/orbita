@@ -68,6 +68,9 @@ import com.edwardgmx.orbita.ui.componentes.Vacio
 import com.edwardgmx.orbita.ui.tema.Orbita
 import java.time.LocalDate
 import kotlin.math.abs
+import com.edwardgmx.orbita.ui.tema.Seccion
+import com.edwardgmx.orbita.ui.tema.resplandor
+import com.edwardgmx.orbita.ui.tema.tenue
 
 private const val ANILLOS = 6
 private const val SEMANAS = 26
@@ -107,7 +110,8 @@ fun PantallaAvances(ir: Ir) {
 
         if (r.habitos.isNotEmpty()) {
             val arriba = r.habitos.take(ANILLOS)
-            Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Seccion(14.dp) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Anillos(arriba, Modifier.widthIn(max = 198.dp).weight(1.25f, fill = false).fillMaxWidth())
                 Column(Modifier.weight(1f)) {
                     arriba.forEach { a -> Renglon(a) { ir.detalle(a.habito.id) } }
@@ -119,9 +123,10 @@ fun PantallaAvances(ir: Ir) {
                     if (fila.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
+            }
         }
 
-        Row(Modifier.fillMaxWidth().padding(top = 18.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = if (c.vidrio) 12.dp else 18.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Cifra("${r.logros}", if (r.logros == 1) "meta lograda" else "metas logradas", "circulo_marca", c.acento, Modifier.weight(1f))
             Cifra(mejor?.second?.let { "${it.actual}" } ?: "0", mejor?.let { (_, x) -> "${x.unidad()} de racha" } ?: "días de racha", "fuego", c.tono(mejor?.first?.color ?: 3), Modifier.weight(1f)) {
                 mejor?.let { ir.detalle(it.first.id) }
@@ -130,11 +135,14 @@ fun PantallaAvances(ir: Ir) {
             Cifra(Estadisticas.horas(total).substringBefore(' '), if (total < 3600) "minutos medidos" else "horas medidas", "cronometro", c.tono(2), Modifier.weight(1f)) { ir.tiempo() }
         }
 
-        Titulo("En qué se fue tu tiempo", 18, Modifier.padding(top = 24.dp))
-        EnQueSeFue(pilas, r.titulo)
+        Seccion(24.dp) {
+            Titulo("En qué se fue tu tiempo", 18)
+            EnQueSeFue(pilas, r.titulo)
+        }
         BotonSuave("Ver todas tus mediciones", { ir.mediciones() }, Modifier.fillMaxWidth().padding(top = 14.dp))
 
-        Titulo("Qué subió y qué bajó", 18, Modifier.padding(top = 26.dp))
+        Seccion(26.dp) {
+        Titulo("Qué subió y qué bajó", 18)
         val contra = Estadisticas.contraQue(Periodo.entries[periodo], hoy, atras)
         if (cambios.isEmpty()) Gris("Cuando tengas registros de antes, aquí verás qué hábitos mejoran. Todavía no hay con qué comparar.", Modifier.padding(top = 2.dp))
         else {
@@ -143,8 +151,10 @@ fun PantallaAvances(ir: Ir) {
             // Con muchos hábitos bastan los extremos: lo que más subió y lo que más bajó.
             (if (cambios.size <= 6) cambios else cambios.take(3) + cambios.takeLast(3)).forEach { FilaCambio(it, tope) { ir.detalle(it.habito.id) } }
         }
+        }
 
-        Titulo(r.tituloBarras, 18, Modifier.padding(top = 24.dp, bottom = 8.dp))
+        Seccion(24.dp) {
+        Titulo(r.tituloBarras, 18, Modifier.padding(bottom = 8.dp))
         val tope = r.barras.mapNotNull { it.porcentaje }.maxOrNull()
         Barras(
             r.barras.map { b ->
@@ -153,10 +163,13 @@ fun PantallaAvances(ir: Ir) {
             },
             156.dp, tope = 100f,
         )
+        }
 
-        Titulo("Tu constancia", 18, Modifier.padding(top = 24.dp))
+        Seccion(24.dp) {
+        Titulo("Tu constancia", 18)
         Gris(if (c.oscuro) "Cada cuadro es un día. Más claro, más metas cumplidas." else "Cada cuadro es un día. Más oscuro, más metas cumplidas.", Modifier.padding(top = 2.dp))
         Constancia(constancia, Modifier.padding(top = 10.dp))
+        }
     }
 }
 
@@ -254,7 +267,7 @@ private fun Constancia(semanas: List<List<Pair<Long, Int?>>>, modifier: Modifier
             semanas.forEachIndexed { s, dias ->
                 dias.forEachIndexed { k, (_, p) ->
                     val color = when {
-                        p == null || p == 0 -> c.superficie
+                        p == null || p == 0 -> if (c.vidrio) c.alta.tenue(0.6f) else c.superficie
                         p < 34 -> c.acento.copy(alpha = 0.3f)
                         p < 67 -> c.acento.copy(alpha = 0.5f)
                         p < 100 -> c.acento.copy(alpha = 0.72f)
@@ -289,13 +302,14 @@ private fun Renglon(a: AvanceHabito, alTocar: () -> Unit) {
 @Composable
 private fun Anillos(l: List<AvanceHabito>, modifier: Modifier) {
     val c = Orbita.colores
-    val pista = if (c.oscuro) Color(0xFF1F282B) else c.alta
+    val pista = if (c.vidrio) c.alta else if (c.oscuro) Color(0xFF1F282B) else c.alta
     Canvas(modifier.aspectRatio(1f).semantics { contentDescription = "Cumplimiento por hábito" }) {
         val u = size.minDimension / 198f
         l.forEachIndexed { i, a ->
             val r = (93f - i * 13.5f) * u
             val esquina = Offset(size.width / 2 - r, size.height / 2 - r)
             drawCircle(pista, r, style = Stroke(9 * u))
+            if (c.vidrio) resplandor(Offset(size.width / 2, size.height / 2), r, 9 * u, 3.6f * a.porcentaje, c.tono(a.habito.color).copy(alpha = if (c.oscuro) 0.4f else 0.2f))
             if (a.porcentaje > 0) drawArc(c.tono(a.habito.color), -90f, 3.6f * a.porcentaje, false, esquina, Size(r * 2, r * 2), style = Stroke(9 * u, cap = StrokeCap.Round))
         }
     }

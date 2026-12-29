@@ -68,6 +68,7 @@ import com.edwardgmx.orbita.ui.recordarAccion
 import com.edwardgmx.orbita.ui.recordarEventos
 import com.edwardgmx.orbita.ui.tema.Orbita
 import java.time.LocalDate
+import com.edwardgmx.orbita.ui.tema.placa
 
 /** Título de Plan y Tareas con el cambio entre una vista y otra. */
 @Composable
@@ -118,7 +119,7 @@ fun PantallaPlan(ir: Ir) {
             Row(Modifier.fillMaxWidth()) {
                 Hora("Todo el día", false)
                 Row(
-                    Modifier.weight(1f).clip(Orbita.formas.r(16)).background(c.superficie).heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+                    Modifier.weight(1f).placa(Orbita.formas.r(16), c.superficie).heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Box(Modifier.size(12.dp).clip(Orbita.formas.r(6)).background(Color(Paleta.pastel(e.color))))
@@ -181,7 +182,7 @@ private fun Semana(dia: Long, hoy: Long, inicio: Int, alElegir: (Long) -> Unit) 
                     val x = base + (p - 500) * 7L + i
                     val si = x == dia
                     Column(
-                        Modifier.weight(1f).heightIn(min = 66.dp).clip(Orbita.formas.r(18)).background(if (si) c.acento else c.superficie)
+                        Modifier.weight(1f).heightIn(min = 66.dp).placa(Orbita.formas.r(18), if (si) c.acento else c.superficie)
                             .selectable(selected = si, role = Role.Tab) { alElegir(x) }.semantics { contentDescription = Fechas.larga(x) },
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
@@ -205,7 +206,7 @@ private fun Hora(texto: String, fuerte: Boolean) = Texto(
 private fun TarjetaPlan(e: Elemento, color: Color, modifier: Modifier, alAbrir: () -> Unit, alMarcar: (() -> Unit)?) {
     val c = Orbita.colores
     Row(
-        modifier.clip(Orbita.formas.r(18)).background(c.superficie).clickable(onClick = alAbrir).heightIn(min = 60.dp).padding(8.dp),
+        modifier.placa(Orbita.formas.r(18), c.superficie).clickable(onClick = alAbrir).heightIn(min = 60.dp).padding(8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(Modifier.size(44.dp).clip(Orbita.formas.r(14)).background(color), contentAlignment = Alignment.Center) {
@@ -246,7 +247,7 @@ private fun FilaAhora(minuto: Int, elementos: List<Elemento>, ir: Ir, dia: Long)
         if (!ocupado && (libre == null || libre >= 15)) {
             Spacer(Modifier.width(10.dp))
             Box(
-                Modifier.clip(Orbita.formas.r(15)).background(c.acentoSuave).clickable { ir.tarea(dia = dia, hora = (minuto + 4) / 5 * 5) }.heightIn(min = 44.dp).padding(horizontal = 14.dp),
+                Modifier.placa(Orbita.formas.r(15), c.acentoSuave).clickable { ir.tarea(dia = dia, hora = (minuto + 4) / 5 * 5) }.heightIn(min = 44.dp).padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center,
             ) { Texto(if (libre == null) "Agregar algo más" else "Usar ${Fechas.duracion(libre)} libres", tam = 14, peso = FontWeight.SemiBold, color = c.acento, lineas = 1) }
         }

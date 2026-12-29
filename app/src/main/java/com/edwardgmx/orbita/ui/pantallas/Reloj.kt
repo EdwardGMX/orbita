@@ -63,6 +63,8 @@ import com.edwardgmx.orbita.ui.componentes.Vacio
 import com.edwardgmx.orbita.ui.componentes.relojDeHoy
 import com.edwardgmx.orbita.ui.recordarEventos
 import com.edwardgmx.orbita.ui.tema.Orbita
+import androidx.compose.foundation.layout.PaddingValues
+import com.edwardgmx.orbita.ui.tema.Seccion
 
 @Composable
 fun PantallaReloj(ir: Ir) {
@@ -112,10 +114,13 @@ fun PantallaReloj(ir: Ir) {
                 )
             }
             if (elementos.isEmpty()) Vacio("reloj", "Nada con hora", "Pon hora a un hábito o a una tarea, o conecta tu calendario, y lo verás aquí.", accion = "Conectar calendario", alTocar = { ir.a("calendarios") })
-            Seguidos(pendientes.filter { it.clave != principal?.clave }, principal, if (esHoy) ahora.minuto else null, sueno.hoy(if (esHoy) ahora.minuto else MINUTOS_DIA / 2)?.inicio) { e ->
+            val resto = pendientes.filter { it.clave != principal?.clave }
+            val dormir = sueno.hoy(if (esHoy) ahora.minuto else MINUTOS_DIA / 2)?.inicio
+            val lista: @Composable () -> Unit = { Seguidos(resto, principal, if (esHoy) ahora.minuto else null, dormir) { e ->
                 if (e.origen == Origen.EVENTO) elegida = e.clave
                 else abrirElemento(e, d.habito(e.refId)?.let { Reglas.evaluar(d, it, dia).varios } == true, d, ir)
-            }
+            } }
+            if (resto.isEmpty() && (dormir == null || principal == null)) lista() else Seccion(0.dp, relleno = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) { lista() }
         }
     }
 }

@@ -14,6 +14,12 @@ import kotlinx.serialization.json.Json
 enum class Tema { OSCURO, CLARO, SISTEMA }
 enum class Letra { REDONDA, CLARA, CLASICA }
 enum class Contorno { SUAVE, RECTO, PILDORA }
+
+/** Superficies lisas, o vidrio en capas con la luz del momento. */
+enum class Estilo { SOLIDO, VIDRIO }
+enum class Grosor { LIGERO, MEDIO, DENSO }
+/** De dónde sale el color de la luz: de la hora, del color principal o de ninguno. */
+enum class LuzAmbiental { HORA, COLOR, APAGADA }
 enum class Seccion { RELOJ, HABITOS, SIGUIENTE, TAREAS }
 
 @Serializable
@@ -23,6 +29,9 @@ data class Ajustes(
     val acento: Int = 0,
     val letra: Letra = Letra.REDONDA,
     val contorno: Contorno = Contorno.SUAVE,
+    val estilo: Estilo = Estilo.VIDRIO,
+    val grosor: Grosor = Grosor.MEDIO,
+    val luz: LuzAmbiental = LuzAmbiental.HORA,
     val secciones: List<Seccion> = listOf(Seccion.RELOJ, Seccion.HABITOS, Seccion.SIGUIENTE, Seccion.TAREAS),
     val ocultas: Set<Seccion> = setOf(Seccion.SIGUIENTE, Seccion.TAREAS),
     val reloj12: Boolean = false,

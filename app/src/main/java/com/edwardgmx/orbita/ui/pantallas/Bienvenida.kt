@@ -63,6 +63,7 @@ import com.edwardgmx.orbita.ui.componentes.Titulo
 import com.edwardgmx.orbita.ui.componentes.relojDeHoy
 import com.edwardgmx.orbita.ui.recordarAccion
 import com.edwardgmx.orbita.ui.tema.Orbita
+import com.edwardgmx.orbita.ui.tema.placa
 
 /** Tres pasos la primera vez: qué es, permisos opcionales y los primeros hábitos. */
 @Composable
@@ -151,9 +152,9 @@ private fun ColumnScope.Permisos() {
 @Composable
 private fun Permiso(icono: String, color: Int, titulo: String, nota: String, listo: Boolean, alPedir: () -> Unit) {
     val c = Orbita.colores
-    Column(Modifier.fillMaxWidth().clip(Orbita.formas.r(26)).background(c.superficie).padding(18.dp)) {
+    Column(Modifier.fillMaxWidth().placa(Orbita.formas.r(26), c.superficie).padding(18.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.size(46.dp).clip(Orbita.formas.r(15)).background(c.tono(color)), contentAlignment = Alignment.Center) { Icono(icono, color = c.sobreTono) }
+            Box(Modifier.size(46.dp).placa(Orbita.formas.r(15), c.tono(color)), contentAlignment = Alignment.Center) { Icono(icono, color = c.sobreTono) }
             Column(Modifier.weight(1f)) {
                 Titulo(titulo, 19)
                 Texto(nota, Modifier.padding(top = 2.dp), tam = 15, color = c.media)
@@ -172,14 +173,14 @@ private fun Sugerido(h: Habito, elegido: Boolean, modifier: Modifier, alTocar: (
     val c = Orbita.colores
     val forma = Orbita.formas.r(22)
     Column(
-        modifier.clip(forma).background(if (elegido) c.parcial(h.color).copy(alpha = 0.42f) else c.superficie)
+        modifier.placa(forma, if (elegido) c.parcial(h.color).copy(alpha = 0.42f) else c.superficie)
             .border(2.dp, if (elegido) c.tono(h.color) else Color.Transparent, forma)
             .toggleable(value = elegido, role = Role.Checkbox) { alTocar() }.heightIn(min = 112.dp).padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             CuadroIcono(h, 38)
             Spacer(Modifier.weight(1f))
-            if (elegido) Box(Modifier.size(26.dp).clip(CircleShape).background(c.tono(h.color)), contentAlignment = Alignment.Center) { Icono("marca", tam = 15.dp, color = c.sobreTono, grosor = 3.2f) }
+            if (elegido) Box(Modifier.size(26.dp).placa(CircleShape, c.tono(h.color)), contentAlignment = Alignment.Center) { Icono("marca", tam = 15.dp, color = c.sobreTono, grosor = 3.2f) }
         }
         Texto(h.nombre, Modifier.padding(top = 10.dp), peso = FontWeight.SemiBold, lineas = 1)
         Gris(Frases.resumen(h), tam = 13, lineas = 1)

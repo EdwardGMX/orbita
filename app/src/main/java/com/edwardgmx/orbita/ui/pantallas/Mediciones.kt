@@ -76,6 +76,7 @@ import com.edwardgmx.orbita.ui.componentes.Texto
 import com.edwardgmx.orbita.ui.componentes.Titulo
 import com.edwardgmx.orbita.ui.componentes.Vacio
 import com.edwardgmx.orbita.ui.tema.Orbita
+import com.edwardgmx.orbita.ui.tema.Seccion
 
 /** Cuánto se midió de un hábito a lo largo del tiempo. */
 @Composable
@@ -116,22 +117,26 @@ fun PantallaMediciones(ir: Ir, habito: Long) {
                 }
                 if (m.comparacion.isNotEmpty()) Texto(m.comparacion, Modifier.padding(top = 2.dp), tam = 14, peso = FontWeight.SemiBold)
 
-                Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Seccion(16.dp) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Texto(m.barras.getOrNull(elegida)?.lectura.orEmpty(), Modifier.weight(1f), tam = 14, peso = FontWeight.SemiBold, lineas = 1)
                     Gris(if (m.meta > 0) "Meta: ${Mediciones.texto(h, m.meta)}" else if (p == Periodo.ANIO) "Toca un mes" else "Toca un día", lineas = 1)
                 }
                 GraficaMedida(m.barras, m.meta, elegida, tono, c.parcial(h.color), Modifier.padding(top = 8.dp), "${h.nombre} ${m.titulo}: ${Mediciones.texto(h, m.total)}") { tocada = it }
+                }
 
-                Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().padding(top = if (c.vidrio) 12.dp else 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val anio = p == Periodo.ANIO
                     Cuadro(Mediciones.texto(h, m.promedio), if (anio) "por mes" else "por día activo", Modifier.weight(1f))
                     Cuadro(Mediciones.texto(h, m.mejor), if (anio) "mejor mes" else "mejor día", Modifier.weight(1f))
                     Cuadro("${m.activos} de ${m.posibles}", if (anio) "meses medidos" else "días medidos", Modifier.weight(1f))
                 }
 
-                Titulo("A qué hora lo haces", 18, Modifier.padding(top = 22.dp))
+                Seccion(22.dp) {
+                Titulo("A qué hora lo haces", 18)
                 Gris(m.frase, Modifier.padding(top = 2.dp))
                 Horas(m.horas, tono, c.parcial(h.color), Modifier.padding(top = 8.dp), m.frase)
+                }
                 Spacer(Modifier.height(20.dp))
             }
         }

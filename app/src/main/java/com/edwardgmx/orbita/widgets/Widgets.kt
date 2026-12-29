@@ -31,6 +31,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.min
 import kotlin.math.sqrt
+import com.edwardgmx.orbita.datos.Estilo
+import com.edwardgmx.orbita.dominio.Luces
 
 /** Dibuja los widgets instalados y decide cuándo toca volver a dibujarlos. */
 object Widgets {
@@ -56,7 +58,9 @@ object Widgets {
         Tema.SISTEMA -> ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
     }
 
-    fun colores(ctx: Context, op: OpcionesWidget, aj: Ajustes) = ColoresWidget(oscuro(ctx, op, aj), aj.acento, op.opacidad)
+    fun colores(ctx: Context, op: OpcionesWidget, aj: Ajustes) = oscuro(ctx, op, aj).let { oscuro ->
+        ColoresWidget(oscuro, aj.acento, op.opacidad, if (aj.estilo == Estilo.VIDRIO) Luces.deHora(minutoActual(), oscuro) else null)
+    }
 
     suspend fun actualizar(app: OrbitaApp, soloReloj: Boolean = false) = turno.withLock {
         val am = AppWidgetManager.getInstance(app) ?: return@withLock

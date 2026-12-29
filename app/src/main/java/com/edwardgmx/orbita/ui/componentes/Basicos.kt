@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.edwardgmx.orbita.dominio.Trazos
 import com.edwardgmx.orbita.ui.tema.Orbita
+import com.edwardgmx.orbita.ui.tema.placa
 
 private val caminos = mutableMapOf<String, Path>()
 private fun camino(clave: String): Path = caminos.getOrPut(clave) { PathParser().parsePathString(Trazos.de(clave)).toPath() }
@@ -134,7 +135,7 @@ fun Tarjeta(
     contenido: @Composable ColumnScope.() -> Unit,
 ) {
     val forma = Orbita.formas.r(radio)
-    var m = modifier.clip(forma).background(color)
+    var m = modifier.placa(forma, color, sombra = true)
     if (alTocar != null) m = m.combinedClickable(onLongClick = alMantener, onClick = alTocar)
     CompositionLocalProvider(LocalContentColor provides tinta) {
         Column(m.padding(relleno), content = contenido)
@@ -157,7 +158,7 @@ fun BotonIcono(
     activo: Boolean = true,
 ) {
     Box(
-        modifier.size(tam).clip(forma).background(fondo)
+        modifier.size(tam).placa(forma, fondo, brillo = activo && fondo.alpha > 0.95f)
             .clickable(enabled = activo, role = Role.Button, onClick = alTocar)
             .semantics { contentDescription = descripcion },
         contentAlignment = Alignment.Center,
@@ -177,7 +178,7 @@ fun BotonGrande(
     tam: Int = 17,
 ) {
     Row(
-        modifier.heightIn(min = alto).clip(Orbita.formas.r(20)).background(if (activo) fondo else Orbita.colores.alta)
+        modifier.heightIn(min = alto).placa(Orbita.formas.r(20), if (activo) fondo else Orbita.colores.alta, brillo = activo && fondo.alpha > 0.95f)
             .clickable(enabled = activo, role = Role.Button, onClick = alTocar).padding(horizontal = if (tam < 17) 8.dp else 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
@@ -209,21 +210,21 @@ fun Segmentos(
 ) {
     val c = Orbita.colores
     Row(
-        modifier.clip(Orbita.formas.r(18)).background(pista).padding(horizontal = 4.dp).selectableGroup(),
+        modifier.placa(Orbita.formas.r(18), pista).padding(horizontal = 4.dp).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         opciones.forEachIndexed { i, texto ->
             val si = i == elegida
-            val fondo by animateColorAsState(if (!si) Color.Transparent else if (fuerte) c.acento else c.alta, label = "segmento")
+            val fondo by animateColorAsState(if (!si) Color.Transparent else if (fuerte && !c.vidrio) c.acento else c.elegido, label = "segmento")
             Box(
                 (if (llenar) Modifier.weight(1f) else Modifier).selectable(selected = si, role = Role.RadioButton) { alElegir(i) }.padding(vertical = 4.dp),
             ) {
                 Box(
-                    Modifier.then(if (llenar) Modifier.fillMaxWidth() else Modifier).heightIn(min = 40.dp).clip(Orbita.formas.r(14)).background(fondo)
+                    Modifier.then(if (llenar) Modifier.fillMaxWidth() else Modifier).heightIn(min = 40.dp).placa(Orbita.formas.r(14), fondo)
                         .padding(horizontal = if (llenar) 4.dp else 13.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Texto(texto, tam = 14, peso = FontWeight.SemiBold, lineas = 1, color = if (!si) c.media else if (fuerte) c.sobreAcento else c.tinta)
+                    Texto(texto, tam = 14, peso = FontWeight.SemiBold, lineas = 1, color = if (!si) c.media else if (fuerte && !c.vidrio) c.sobreAcento else c.tinta)
                 }
             }
         }
@@ -245,9 +246,8 @@ fun Ficha(
     val c = Orbita.colores
     val forma = RoundedCornerShape(22.dp)
     Box(
-        modifier.heightIn(min = 44.dp).clip(forma)
-            .background(if (elegida) color else if (rellena) c.superficie else Color.Transparent)
-            .then(if (!elegida && !rellena) Modifier.border(BorderStroke(1.5.dp, c.borde), forma) else Modifier)
+        modifier.heightIn(min = 44.dp).placa(forma, if (elegida) color else if (rellena || c.vidrio) c.superficie else Color.Transparent)
+            .then(if (!elegida && !rellena && !c.vidrio) Modifier.border(BorderStroke(1.5.dp, c.borde), forma) else Modifier)
             .selectable(selected = elegida, role = Role.RadioButton, onClick = alTocar)
             .padding(horizontal = 15.dp),
         contentAlignment = Alignment.Center,
@@ -345,7 +345,7 @@ fun Encabezado(titulo: String, alVolver: () -> Unit, modifier: Modifier = Modifi
 @Composable
 fun Vacio(icono: String, titulo: String, nota: String, modifier: Modifier = Modifier, accion: String? = null, alTocar: () -> Unit = {}) {
     Column(modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(72.dp).clip(CircleShape).background(Orbita.colores.acentoSuave), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(72.dp).placa(CircleShape, Orbita.colores.acentoSuave), contentAlignment = Alignment.Center) {
             Icono(icono, tam = 34.dp, color = Orbita.colores.acento)
         }
         Spacer(Modifier.height(16.dp))

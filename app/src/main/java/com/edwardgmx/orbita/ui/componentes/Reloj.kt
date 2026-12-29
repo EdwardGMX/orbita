@@ -39,7 +39,9 @@ fun RelojVista(
     val letra = Orbita.ajustes.letra
     val pintor = remember(letra) { PintorReloj(LetrasPintor.de(ctx, letra)) }
     val c = Orbita.colores
-    val colores = ColoresReloj.de(c.oscuro).copy(fondo = c.fondo.toArgb())
+    val colores = remember(c) {
+        c.luz?.let { ColoresReloj.deVidrio(c.oscuro, it, c.fondo.toArgb(), c.gris.toArgb()) } ?: ColoresReloj.de(c.oscuro).copy(fondo = c.fondo.toArgb())
+    }
     val actual by rememberUpdatedState(estado)
     val tocar by rememberUpdatedState(alTocar)
     val m = if (alTocar == null) modifier else modifier.pointerInput(nivel) {

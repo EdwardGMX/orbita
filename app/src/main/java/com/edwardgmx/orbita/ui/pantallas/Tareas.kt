@@ -83,6 +83,7 @@ import com.edwardgmx.orbita.ui.componentes.coloresCampo
 import com.edwardgmx.orbita.ui.recordarAccion
 import com.edwardgmx.orbita.ui.recordarEventos
 import com.edwardgmx.orbita.ui.tema.Orbita
+import com.edwardgmx.orbita.ui.tema.placa
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -116,7 +117,7 @@ fun PantallaTareas(ir: Ir) {
                     val si = l.id == lista?.id
                     val forma = RoundedCornerShape(22.dp)
                     Box(
-                        Modifier.heightIn(min = 44.dp).clip(forma).background(if (si) c.acento else Color.Transparent)
+                        Modifier.heightIn(min = 44.dp).placa(forma, if (si) c.acento else Color.Transparent)
                             .then(if (si) Modifier else Modifier.border(1.5.dp, c.borde, forma))
                             .combinedClickable(onLongClick = { menu = l }, onLongClickLabel = "Opciones de ${l.nombre}") { elegida = l.id }.padding(horizontal = 16.dp),
                         contentAlignment = Alignment.Center,
@@ -127,7 +128,7 @@ fun PantallaTareas(ir: Ir) {
         }
         item {
             Row(
-                Modifier.fillMaxWidth().padding(top = 16.dp).clip(Orbita.formas.r(18)).background(c.superficie).heightIn(min = 56.dp).padding(start = 16.dp, end = 6.dp),
+                Modifier.fillMaxWidth().padding(top = 16.dp).placa(Orbita.formas.r(18), c.superficie).heightIn(min = 56.dp).padding(start = 16.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BasicTextField(
@@ -305,7 +306,7 @@ fun SelectorHora(nombre: String, minuto: Int, alCambiar: (Int) -> Unit, alTocarH
 
 @Composable
 fun PasoHora(texto: String, descripcion: String, modifier: Modifier = Modifier, alTocar: () -> Unit) = Box(
-    modifier.size(58.dp, 48.dp).clip(Orbita.formas.r(16)).background(Orbita.colores.alta).clickable(onClickLabel = descripcion, onClick = alTocar),
+    modifier.size(58.dp, 48.dp).placa(Orbita.formas.r(16), Orbita.colores.alta).clickable(onClickLabel = descripcion, onClick = alTocar),
     contentAlignment = Alignment.Center,
 ) { Texto(texto, peso = FontWeight.SemiBold) }
 

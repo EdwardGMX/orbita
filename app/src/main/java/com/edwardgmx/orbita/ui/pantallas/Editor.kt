@@ -75,6 +75,7 @@ import com.edwardgmx.orbita.ui.componentes.Texto
 import com.edwardgmx.orbita.ui.componentes.Titulo
 import com.edwardgmx.orbita.ui.recordarAccion
 import com.edwardgmx.orbita.ui.tema.Orbita
+import com.edwardgmx.orbita.ui.tema.placa
 
 data class Borrador(val h: Habito, val horarios: List<Horario>)
 
@@ -170,7 +171,7 @@ fun PantallaEditor(ir: Ir, vm: EditorVM) {
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Box(
-                    Modifier.size(56.dp).clip(CircleShape).background(sobre).clickable(onClickLabel = "Elegir icono") { dialogo = "iconos" },
+                    Modifier.size(56.dp).placa(CircleShape, sobre).clickable(onClickLabel = "Elegir icono") { dialogo = "iconos" },
                     contentAlignment = Alignment.Center,
                 ) { Icono(h.icono, tam = 28.dp, color = tono) }
                 Column(Modifier.weight(1f)) {
@@ -239,7 +240,7 @@ fun PantallaEditor(ir: Ir, vm: EditorVM) {
             }
 
             Row(
-                Modifier.fillMaxWidth().padding(top = 16.dp).clip(Orbita.formas.r(22)).background(c.superficie).clickable { ir.a("cuando") }.heightIn(min = 70.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+                Modifier.fillMaxWidth().padding(top = 16.dp).placa(Orbita.formas.r(22), c.superficie).clickable { ir.a("cuando") }.heightIn(min = 70.dp).padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Icono("reloj", tam = 26.dp, color = tono)
@@ -257,13 +258,13 @@ fun PantallaEditor(ir: Ir, vm: EditorVM) {
                 sugeridos.forEach { i ->
                     val si = i == h.icono
                     Box(
-                        Modifier.weight(1f).height(46.dp).clip(Orbita.formas.r(15)).background(if (si) tono else c.superficie)
+                        Modifier.weight(1f).height(46.dp).placa(Orbita.formas.r(15), if (si) tono else c.superficie)
                             .selectable(selected = si, role = Role.RadioButton) { vm.ponerIcono(i) }.semantics { contentDescription = "Icono $i" },
                         contentAlignment = Alignment.Center,
                     ) { Icono(i, tam = 22.dp, color = if (si) sobre else c.media) }
                 }
                 Box(
-                    Modifier.weight(1f).height(46.dp).clip(Orbita.formas.r(15)).background(c.superficie).clickable { dialogo = "iconos" }.semantics { contentDescription = "Ver todos los iconos" },
+                    Modifier.weight(1f).height(46.dp).placa(Orbita.formas.r(15), c.superficie).clickable { dialogo = "iconos" }.semantics { contentDescription = "Ver todos los iconos" },
                     contentAlignment = Alignment.Center,
                 ) { Icono("puntos", tam = 22.dp, color = c.acento) }
             }
@@ -372,7 +373,7 @@ private fun HojaIconos(elegido: String, tono: Color, sobre: Color, alElegir: (St
                             fila.forEach { i ->
                                 val si = i == elegido
                                 Box(
-                                    Modifier.weight(1f).height(48.dp).clip(Orbita.formas.r(14)).background(if (si) tono else c.alta)
+                                    Modifier.weight(1f).height(48.dp).placa(Orbita.formas.r(14), if (si) tono else c.alta)
                                         .clickable { alElegir(i); alCerrar() }.semantics { contentDescription = "Icono $i" },
                                     contentAlignment = Alignment.Center,
                                 ) { Icono(i, tam = 24.dp, color = if (si) sobre else c.tinta) }

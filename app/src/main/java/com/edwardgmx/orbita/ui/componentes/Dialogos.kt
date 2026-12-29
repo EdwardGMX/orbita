@@ -55,6 +55,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.edwardgmx.orbita.dominio.Fechas
 import com.edwardgmx.orbita.dominio.Unidades
 import com.edwardgmx.orbita.ui.tema.Orbita
+import com.edwardgmx.orbita.ui.tema.placa
 
 /** Ventana pequeña para una sola pregunta. */
 @Composable
@@ -62,7 +63,7 @@ fun Ventana(alCerrar: () -> Unit, contenido: @Composable ColumnScope.() -> Unit)
     Dialog(onDismissRequest = alCerrar, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         CompositionLocalProvider(LocalContentColor provides Orbita.colores.tinta) {
             Column(
-                Modifier.padding(16.dp).widthIn(max = 420.dp).fillMaxWidth().clip(Orbita.formas.r(28)).background(Orbita.colores.superficie)
+                Modifier.padding(16.dp).widthIn(max = 420.dp).fillMaxWidth().placa(Orbita.formas.r(28), Orbita.colores.panel)
                     .verticalScroll(rememberScrollState()).padding(20.dp),
                 content = contenido,
             )
@@ -220,7 +221,7 @@ fun Hoja(alCerrar: () -> Unit, titulo: String? = null, contenido: @Composable Co
     ModalBottomSheet(
         onDismissRequest = alCerrar,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Orbita.colores.superficie,
+        containerColor = Orbita.colores.panel,
         contentColor = Orbita.colores.tinta,
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 20.dp)) {

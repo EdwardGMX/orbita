@@ -106,7 +106,10 @@ class Escena(
 
     // --- Piezas ---
 
-    private fun tarjeta(color: Int = t.fondo) = l.caja(0f, 0f, w, h, 28 * factor, color)
+    private fun tarjeta(color: Int = t.fondo) {
+        l.caja(0f, 0f, w, h, 28 * factor, color)
+        if (t.vidrio) l.borde(0f, 0f, w, h, 28 * factor, 1.2f, t.orilla)
+    }
 
     private fun toque(x0: Float, y0: Float, an: Float, al: Float, descripcion: String, intento: (Context) -> PendingIntent) {
         capas += Capa.Toque(x0.coerceAtLeast(0f), y0.coerceAtLeast(0f), min(an, w - x0), min(al, h - y0), descripcion, intento)
@@ -516,7 +519,7 @@ class Escena(
         val lado = min(h - 32, w * 0.46f)
         val u = lado / 198
         val cx = 17 + lado / 2
-        val pista = if (t.oscuro) 0xFF1F282B.toInt() else t.vacia
+        val pista = if (t.vidrio) t.alta else if (t.oscuro) 0xFF1F282B.toInt() else t.vacia
         r.habitos.take(6).forEachIndexed { i, a ->
             val radio = (93 - i * 13.5f) * u
             l.arco(cx, h / 2, radio, 9 * u, pista)

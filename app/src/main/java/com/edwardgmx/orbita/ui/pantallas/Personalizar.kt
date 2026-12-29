@@ -57,6 +57,22 @@ import com.edwardgmx.orbita.ui.recordarEventos
 import com.edwardgmx.orbita.ui.tema.Formas
 import com.edwardgmx.orbita.ui.tema.Letras
 import com.edwardgmx.orbita.ui.tema.Orbita
+import com.edwardgmx.orbita.ui.tema.placa
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.edwardgmx.orbita.datos.Estilo
+import com.edwardgmx.orbita.datos.Grosor
+import com.edwardgmx.orbita.datos.LuzAmbiental
+import com.edwardgmx.orbita.dominio.Fechas
+import com.edwardgmx.orbita.ui.componentes.tinte
+import com.edwardgmx.orbita.ui.tema.ConLuz
+import kotlin.math.roundToInt
 
 private val NOMBRES_SECCION = mapOf(
     Seccion.RELOJ to "Reloj del día", Seccion.HABITOS to "Tus hábitos", Seccion.SIGUIENTE to "Lo que sigue", Seccion.TAREAS to "Tareas de hoy",
@@ -64,6 +80,16 @@ private val NOMBRES_SECCION = mapOf(
 
 @Composable
 fun PantallaPersonalizar(ir: Ir) {
+    val aj = Orbita.ajustes
+    val ahora = LocalAhora.current.minuto
+    // Mover la hora solo cambia la luz de esta pantalla, para verla antes.
+    var otra by rememberSaveable { mutableIntStateOf(-1) }
+    val porHora = aj.estilo == Estilo.VIDRIO && aj.luz == LuzAmbiental.HORA
+    ConLuz(minuto = otra.takeIf { it >= 0 && porHora }) { Opciones(ir, if (porHora && otra >= 0) otra else ahora, porHora) { otra = it } }
+}
+
+@Composable
+private fun Opciones(ir: Ir, minuto: Int, porHora: Boolean, alMover: (Int) -> Unit) {
     val ctx = LocalContext.current
     val app = ctx.orbita
     val aj = Orbita.ajustes
@@ -72,7 +98,35 @@ fun PantallaPersonalizar(ir: Ir) {
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
         Encabezado("Personalizar", ir::atras)
         Column(Modifier.padding(horizontal = 20.dp).padding(top = 6.dp, bottom = 28.dp)) {
-            Muestra()
+            Muestra(minuto)
+
+            Etiqueta("Estilo", Modifier.padding(top = 18.dp, bottom = 8.dp))
+            Segmentos(listOf("Sólido", "Vidrio"), aj.estilo.ordinal, { i -> app.ajustes.cambiar { it.copy(estilo = Estilo.entries[i]) } }, Modifier.fillMaxWidth())
+            if (aj.estilo == Estilo.VIDRIO) {
+                Etiqueta("Grosor del vidrio", Modifier.padding(top = 14.dp, bottom = 8.dp))
+                Segmentos(listOf("Ligero", "Medio", "Denso"), aj.grosor.ordinal, { i -> app.ajustes.cambiar { it.copy(grosor = Grosor.entries[i]) } }, Modifier.fillMaxWidth())
+                Etiqueta("Luz ambiental", Modifier.padding(top = 14.dp, bottom = 8.dp))
+                Segmentos(listOf("Según la hora", "Mi color", "Apagada"), aj.luz.ordinal, { i -> app.ajustes.cambiar { it.copy(luz = LuzAmbiental.entries[i]) } }, Modifier.fillMaxWidth())
+                Gris(
+                    when (aj.luz) {
+                        LuzAmbiental.HORA -> if (c.oscuro) "Sale del sol de tu reloj: cálida al amanecer, blanca de día y fría en la noche." else "Sale del sol de tu reloj. En el tema claro solo cambia de lado."
+                        LuzAmbiental.COLOR -> "Siempre usa tu color principal."
+                        LuzAmbiental.APAGADA -> "Fondo neutro, sin color."
+                    },
+                    Modifier.padding(top = 8.dp),
+                )
+                if (porHora) {
+                    Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Texto("Ver la luz de otra hora", Modifier.weight(1f), tam = 15, peso = FontWeight.SemiBold)
+                        Texto(Fechas.hora(minuto), tam = 15, peso = FontWeight.SemiBold)
+                    }
+                    Slider(
+                        value = minuto.toFloat(), onValueChange = { alMover((it / 15).roundToInt() * 15) }, valueRange = 0f..1425f,
+                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Hora de la muestra" },
+                        colors = SliderDefaults.colors(thumbColor = c.acento, activeTrackColor = c.acento, inactiveTrackColor = c.alta),
+                    )
+                }
+            }
 
             Etiqueta("Tema", Modifier.padding(top = 18.dp, bottom = 8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -147,7 +201,7 @@ fun PantallaPersonalizar(ir: Ir) {
 
 /** El reloj y dos tarjetas de muestra, que cambian con cada opción. */
 @Composable
-private fun Muestra() {
+private fun Muestra(minuto: Int) {
     val d = LocalDatos.current
     val ahora = LocalAhora.current
     val aj = Orbita.ajustes
@@ -156,19 +210,19 @@ private fun Muestra() {
     val elementos = remember(d, eventos, ahora.dia) { Dia.conManana(d, eventos, ahora.dia) }
     val borde = Orbita.formas.r(28)
     Row(
-        Modifier.fillMaxWidth().clip(borde).background(if (c.oscuro) c.barra else c.fondo).border(1.dp, c.borde, borde).padding(14.dp),
+        Modifier.fillMaxWidth().then(if (c.vidrio) Modifier.placa(borde, c.superficie, sombra = true) else Modifier.clip(borde).background(if (c.oscuro) c.barra else c.fondo).border(1.dp, c.borde, borde)).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        RelojVista(relojDeHoy(elementos, ahora.minuto, aj.reloj12, aj.sueno(ahora.dia, eventos), c.oscuro), NivelReloj.MINI, Modifier.size(136.dp))
+        RelojVista(relojDeHoy(elementos, minuto, aj.reloj12, aj.sueno(ahora.dia, eventos), c.oscuro), NivelReloj.MINI, Modifier.size(136.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(Triple("Ejercicio", "Hecho", true), Triple("Agua", "1.25 de 2.5 L", false)).forEach { (nombre, nota, listo) ->
-                Tarjeta(Modifier.fillMaxWidth(), color = c.superficie, radio = 20, relleno = PaddingValues(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)) {
+                Tarjeta(Modifier.fillMaxWidth(), color = if (listo) tinte(3) else c.superficie, radio = 20, relleno = PaddingValues(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Column(Modifier.weight(1f)) {
                             Text(nombre, style = Orbita.letras.titulo(16), maxLines = 1)
                             Gris(nota, tam = 13, lineas = 1)
                         }
-                        Box(Modifier.size(38.dp).clip(Orbita.formas.r(14)).background(if (listo) c.acento else c.alta), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(38.dp).placa(Orbita.formas.r(14), if (listo) c.acento else c.alta), contentAlignment = Alignment.Center) {
                             Icono(if (listo) "marca" else "mas", tam = 18.dp, color = if (listo) c.sobreAcento else c.tinta, grosor = 2.6f)
                         }
                     }
@@ -183,7 +237,7 @@ private fun Cuadro(elegido: Boolean, alTocar: () -> Unit, modifier: Modifier, fo
     val c = Orbita.colores
     val forma = RoundedCornerShape(radio.dp)
     Box(
-        modifier.heightIn(min = 50.dp).clip(forma).background(fondo).border(2.dp, if (elegido) c.acento else if (fondo == c.fondo) c.borde else Color.Transparent, forma)
+        modifier.heightIn(min = 50.dp).placa(forma, fondo).border(2.dp, if (elegido) c.acento else if (fondo == c.fondo) c.borde else Color.Transparent, forma)
             .selectable(selected = elegido, role = Role.RadioButton, onClick = alTocar).padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center,
     ) { contenido() }
