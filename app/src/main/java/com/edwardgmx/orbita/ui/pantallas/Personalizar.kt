@@ -57,6 +57,7 @@ import com.edwardgmx.orbita.ui.recordarEventos
 import com.edwardgmx.orbita.ui.tema.Formas
 import com.edwardgmx.orbita.ui.tema.Letras
 import com.edwardgmx.orbita.ui.tema.Orbita
+import com.edwardgmx.orbita.widgets.TipoWidget
 import com.edwardgmx.orbita.ui.tema.placa
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -189,7 +190,7 @@ private fun Opciones(ir: Ir, minuto: Int, porHora: Boolean, alMover: (Int) -> Un
 
             Etiqueta("Más", Modifier.padding(top = 20.dp, bottom = 2.dp))
             Enlace("plan", "Tu agenda", "Dónde va lo que ya pasó y lo que no tiene hora") { ir.a("agenda") }
-            Enlace("orbita", "Widgets", "20 para tu pantalla de inicio") { ir.a("widgets") }
+            Enlace("orbita", "Widgets", "${TipoWidget.entries.size} para tu pantalla de inicio") { ir.a("widgets") }
             Enlace("calendario", "Reloj y calendario", "Calendarios, sueño y qué significa cada marca") { ir.a("calendarios") }
             Enlace("campana", "Recordatorios", "Avisos, sonido y tiempo para posponer") { ir.a("recordatorios") }
             Enlace("archivar", "Hábitos archivados", "Recupera los que guardaste") { ir.a("archivados") }

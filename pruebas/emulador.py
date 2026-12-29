@@ -702,7 +702,7 @@ def _():
 def _():
     abrir("widgets")
     revisar("Reloj y agenda")
-    for i in range(7):
+    for i in range(11):
         foto(f"63_widgets_{i + 1}")
         d.swipe_ext("up", scale=0.8)
         time.sleep(0.4)
@@ -724,38 +724,43 @@ def poner_hora(hhmm, segundos="45", dia=0):
     time.sleep(1.5)
 
 
+def poner_widget(nombre, con_fotos=False):
+    """Lo agrega desde la app, como lo haría cualquiera."""
+    sh(f"am force-stop {APP}")
+    abrir("widgets")
+    revisar("Reloj y agenda", 10)
+    for _ in range(70):
+        n = en_volcado(nombre, exacto=True)
+        if n and 620 < n.y < d.window_size()[1] * 0.95:
+            break
+        d.swipe_ext("up", scale=0.24)
+        time.sleep(0.15)
+    if not n:
+        raise AssertionError(f"no está {nombre} en el catálogo")
+    x, y = n.center()
+    d.click(x, y - 130)
+    if not hay("Agregar a la pantalla de inicio", 5):
+        raise AssertionError(f"no se abrió {nombre}")
+    if con_fotos:
+        foto("64_opciones_widget")
+    d(text="Agregar a la pantalla de inicio").click()
+    time.sleep(1.8)
+    if con_fotos:
+        foto("65_pregunta_del_telefono")
+        print("       lanzador:", re.findall(r'text="([^"]+)"[^>]*class="([^"]*Button[^"]*)"', d.dump_hierarchy()), flush=True)
+    botones = d(className="android.widget.Button")
+    if not botones.wait(timeout=5):
+        raise AssertionError("el teléfono no preguntó dónde ponerlo")
+    botones[botones.count - 1].click()
+    time.sleep(1.4)
+
+
 @paso("widgets en la pantalla de inicio")
 def _():
-    # Se agregan desde la app, como lo haría cualquiera, y luego se revisa la pantalla de inicio.
-    puestos = 0
-    for nombre in ["Reloj del día", "Lo que sigue", "Lista de hábitos", "Registro rápido", "Cronómetro"]:
-        sh(f"am force-stop {APP}")
-        abrir("widgets")
-        revisar("Reloj y agenda", 10)
-        for _ in range(50):
-            n = en_volcado(nombre, exacto=True)
-            if n and 620 < n.y < d.window_size()[1] * 0.95:
-                break
-            d.swipe_ext("up", scale=0.24)
-            time.sleep(0.15)
-        x, y = n.center()
-        d.click(x, y - 130)
-        if not hay("Agregar a la pantalla de inicio", 5):
-            raise AssertionError(f"no se abrió {nombre}")
-        if puestos == 0:
-            foto("64_opciones_widget")
-        d(text="Agregar a la pantalla de inicio").click()
-        time.sleep(1.8)
-        if puestos == 0:
-            foto("65_pregunta_del_telefono")
-            print("       lanzador:", re.findall(r'text="([^"]+)"[^>]*class="([^"]*Button[^"]*)"', d.dump_hierarchy()), flush=True)
-        botones = d(className="android.widget.Button")
-        if not botones.wait(timeout=5):
-            raise AssertionError("el teléfono no preguntó dónde ponerlo")
-        botones[botones.count - 1].click()
-        time.sleep(1.4)
-        puestos += 1
-    print("       puestos:", puestos, "| instalados:", sh(f"dumpsys appwidget | grep -c 'provider=.*{APP}'"), flush=True)
+    lista = ["Reloj del día", "Lo que sigue", "Lista de hábitos", "Registro rápido", "Cronómetro"]
+    for i, nombre in enumerate(lista):
+        poner_widget(nombre, con_fotos=i == 0)
+    print("       puestos:", len(lista), "| instalados:", sh(f"dumpsys appwidget | grep -c 'provider=.*{APP}'"), flush=True)
     d.press("home")
     time.sleep(1)
     d.press("home")
@@ -972,6 +977,37 @@ def _():
     abrir("recordatorios")
     bajar_hasta("Horarios que te avisan")
     foto("79_recordatorios")
+
+
+@paso("widgets de la agenda")
+def _():
+    abrir("widgets")
+    for _ in range(40):
+        n = en_volcado("En qué se fue tu tiempo", exacto=True)
+        if n and 620 < n.y < d.window_size()[1] * 0.95:
+            break
+        d.swipe_ext("up", scale=0.24)
+        time.sleep(0.15)
+    x, y = n.center()
+    d.click(x, y - 130)
+    revisar("Periodo")
+    tocar("Mes")
+    foto("83_opciones_periodo")
+    for nombre in ["Agenda con la hora", "Hoy, sin hora", "Horario de la semana"]:
+        poner_widget(nombre)
+    en_inicio("Agenda de hoy")
+    foto("83_inicio_agenda")
+    en_inicio("Horario de la semana")
+    foto("83_inicio_horario")
+    en_inicio("Marcar Comprar material").click()
+    if not d(description="Desmarcar Comprar material").wait(timeout=8):
+        raise AssertionError("el widget no marcó la tarea")
+    foto("83_inicio_sin_hora")
+    antes = en_inicio("Sumar a Agua")
+    antes.click()
+    time.sleep(2)
+    abrir("tareas")
+    revisar("Reabrir Comprar material", 10)
 
 
 @paso("recordatorio de una tarea")

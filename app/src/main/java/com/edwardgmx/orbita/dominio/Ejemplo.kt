@@ -1,14 +1,18 @@
 package com.edwardgmx.orbita.dominio
 
 import com.edwardgmx.orbita.datos.Datos
+import com.edwardgmx.orbita.datos.EnReloj
+import com.edwardgmx.orbita.datos.Fijo
 import com.edwardgmx.orbita.datos.Frecuencia
 import com.edwardgmx.orbita.datos.Habito
+import com.edwardgmx.orbita.datos.HoraFija
 import com.edwardgmx.orbita.datos.Horario
 import com.edwardgmx.orbita.datos.ListaTareas
 import com.edwardgmx.orbita.datos.ModoHorario
 import com.edwardgmx.orbita.datos.Registro
 import com.edwardgmx.orbita.datos.ReglaDia
 import com.edwardgmx.orbita.datos.Tarea
+import com.edwardgmx.orbita.datos.TipoFijo
 import com.edwardgmx.orbita.datos.TipoHabito
 import java.time.LocalDate
 import java.time.ZoneId
@@ -38,6 +42,20 @@ object Ejemplo {
         Elemento("5", Origen.HABITO, Forma.PUNTO, "Inglés", 20 * 60, 20 * 60, 1, true, "idiomas"),
         Elemento("6", Origen.HABITO, Forma.FRANJA, "Leer", 20 * 60, 23 * 60, 4, true, "libro"),
     )
+
+    /** Los mismos datos con una semana de clases y trabajo, para enseñar lo que usa horarios fijos. */
+    fun conHorarios(d: Datos): Datos {
+        val fijos = listOf(
+            Fijo(1, "Cálculo", "Salón 12", color = 1, icono = "calculadora"), Fijo(2, "Física", "Salón 8", color = 4, icono = "cohete"),
+            Fijo(3, "Programación", "Laboratorio 3", color = 0, icono = "codigo"), Fijo(4, "Trabajo", tipo = TipoFijo.TRABAJO, color = 3, icono = "maletin", enReloj = EnReloj.FONDO),
+        )
+        val horas = listOf(
+            Triple(1L, listOf(0, 2, 4), 480 to 90), Triple(2L, listOf(1, 3), 480 to 120), Triple(3L, listOf(0, 2), 900 to 60),
+            Triple(3L, listOf(4), 600 to 90), Triple(4L, listOf(1, 3), 780 to 300), Triple(4L, listOf(5), 540 to 300),
+        ).flatMap { (fijo, dias, rato) -> dias.map { Triple(fijo, it, rato) } }
+            .mapIndexed { i, (fijo, dia, rato) -> HoraFija(i + 1L, fijo, dia, rato.first, rato.second) }
+        return d.copy(fijos = fijos, horasFijas = horas.groupBy { it.fijoId })
+    }
 
     /** Dos meses de datos inventados, siempre iguales para el mismo día. */
     fun datos(hoy: Long): Datos {

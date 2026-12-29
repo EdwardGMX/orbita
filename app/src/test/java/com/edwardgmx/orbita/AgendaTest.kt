@@ -170,6 +170,22 @@ class AgendaTest {
     }
 
     @Test
+    fun `sabe cual es la clase que sigue`() {
+        fun van(ahora: Int, d: Datos = escuela) = Fijos.proximo(d, hoy, ahora)
+        assertEquals("Física", van(8 * 60 + 40)?.fijo?.nombre)
+        assertTrue(van(8 * 60 + 40)!!.enCurso(8 * 60 + 40))
+        assertEquals("Programación" to 900, van(12 * 60)?.let { it.fijo.nombre to it.inicio })
+        // Ya no hay más hoy: sigue Cálculo, dos días después.
+        assertEquals("Cálculo" to 2, van(20 * 60)?.let { it.fijo.nombre to it.enDias })
+        assertNull(van(12 * 60, escuela.copy(fijos = escuela.fijos.map { it.copy(pausado = true) })))
+        // Un turno que empezó ayer en la noche sigue en curso.
+        val noche = datos(fijos = listOf(trabajo), horas = listOf(clase(1, 4, 22 * 60, 8 * 60, dia = 0)))
+        assertEquals(-120 to 360, van(60, noche)?.let { it.inicio to it.fin })
+        assertEquals(5, Fijos.diasDeSemana(Fijos.semana(escuela, hoy), hoy).size)
+        assertEquals(6, Fijos.diasDeSemana(Fijos.semana(datos(fijos = listOf(calculo), horas = listOf(clase(1, 1, 420, dia = 5))), hoy), hoy).size)
+    }
+
+    @Test
     fun `los horarios fijos avisan antes`() {
         val a = Avisos.proximos(escuela, LocalDateTime.of(2026, 12, 29, 14, 0), dias = 0).single()
         assertEquals(LocalDateTime.of(2026, 12, 29, 14, 50), a.cuando)

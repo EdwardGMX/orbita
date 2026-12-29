@@ -164,7 +164,7 @@ private fun FilaCosa(r: Renglon.Cosa, m: ManosAgenda) {
     }
 }
 
-private fun notaDe(r: Renglon.Cosa): String {
+fun notaDe(r: Renglon.Cosa): String {
     val e = r.e
     fun juntar(vararg l: String) = l.filter { it.isNotEmpty() }.joinToString(", ")
     val dura = if (e.duracion > 0 && e.forma == Forma.BLOQUE) Fechas.duracion(e.duracion) else ""

@@ -42,7 +42,6 @@ import com.edwardgmx.orbita.dominio.Forma
 import com.edwardgmx.orbita.dominio.Mediciones
 import com.edwardgmx.orbita.dominio.Origen
 import com.edwardgmx.orbita.dominio.RatoSemana
-import com.edwardgmx.orbita.dominio.Reglas
 import com.edwardgmx.orbita.dominio.carriles
 import com.edwardgmx.orbita.ui.Ir
 import com.edwardgmx.orbita.ui.LocalAhora
@@ -105,9 +104,7 @@ private fun Cuadricula(ratos: List<RatoSemana>, hoy: Long, elegido: Long, alEleg
     val c = Orbita.colores
     val ahora = LocalAhora.current.minuto
     val inicio = Orbita.ajustes.inicioSemana
-    val lunes = Reglas.inicioDeSemana(hoy, inicio)
-    // El fin de semana solo ocupa lugar si tiene algo, o si es hoy.
-    val dias = (lunes..lunes + 6).filter { x -> Fechas.diaSemana(x).let { i -> i < 5 || ratos.any { it.dia == i } || x == hoy } }
+    val dias = Fijos.diasDeSemana(ratos, hoy, inicio)
     val desde = minOf(ratos.minOf { it.inicio } / 60, 14)
     val hasta = maxOf((ratos.maxOf { it.fin } + 59) / 60, desde + 9)
     val alto = 38.dp

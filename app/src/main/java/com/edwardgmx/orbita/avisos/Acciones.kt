@@ -23,6 +23,9 @@ object Acciones {
     fun marcar(ctx: Context, habito: Long, dia: Long, tramo: Int) = hacer(ctx, "marcar/$habito/$dia/$tramo")
     fun sumar(ctx: Context, habito: Long, valor: Double) = hacer(ctx, "sumar/$habito/$valor")
     fun tareaHecha(ctx: Context, id: Long) = hacer(ctx, "tarea/$id")
+    /** Los botones de los widgets de la agenda, que también desmarcan. */
+    fun enAgenda(ctx: Context, habito: Long, dia: Long, tramo: Int) = hacer(ctx, "agenda/$habito/$dia/$tramo")
+    fun alternarTarea(ctx: Context, id: Long) = hacer(ctx, "alternar/$id")
     fun iniciar(ctx: Context, habito: Long, tramo: Int = -1) = hacer(ctx, "iniciar/$habito/$tramo")
     fun tiempo(ctx: Context, orden: String) = hacer(ctx, "tiempo/$orden")
     fun posponer(ctx: Context, esTarea: Boolean, ref: Long, tramo: Int, dia: Long) =
@@ -65,6 +68,8 @@ class AccionReceiver : BroadcastReceiver() {
                 }
                 Notificaciones.quitarAviso(ctx, false, h.id, tramo)
             }
+            "agenda" -> repo.foto().habito(p[1].toLong())?.let { repo.marcarEnAgenda(it, p[2].toLong(), p[3].toInt()) }
+            "alternar" -> repo.foto().tareas.firstOrNull { it.id == p[1].toLong() }?.let { repo.alternar(it) }
             "sumar" -> repo.foto().habito(p[1].toLong())?.let { repo.sumar(it, hoy(), p[2].toDouble()) }
             "tarea" -> {
                 val id = p[1].toLong()

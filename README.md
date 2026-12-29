@@ -30,7 +30,7 @@ Para actualizar, descarga el APK nuevo e instálalo encima. Tus datos se conserv
 - **Tiempo** con cronómetro, cuenta regresiva o registro manual. Cualquier día se puede corregir después: cuándo empezó, cuándo terminó o solo el total.
 - **Mediciones** de cada hábito a lo largo del tiempo: total, promedio, mejor día, a qué hora lo haces y la lista de todo lo registrado.
 - **Avances** por semana, mes y año: rachas, en qué se fue tu tiempo, qué subió y qué bajó, y tu constancia.
-- **20 widgets**. Los de hábitos, tareas y tiempo se usan sin abrir la app.
+- **28 widgets**. Los de hábitos, agenda, tareas y tiempo se usan sin abrir la app.
 - **Recordatorios** de hábitos, tareas y horarios, y respaldo en un archivo.
 - **Dos estilos**: Sólido, o Vidrio, con capas translúcidas y una luz que sale del sol de tu reloj y cambia con la hora. También hay tema claro y oscuro, colores, letras y formas. El desenfoque de la barra necesita Android 12 o posterior; antes solo es translúcida.
 
@@ -70,7 +70,7 @@ Kotlin y Jetpack Compose, con Room para los datos. Todo el código está en `app
 | `dominio` | Reglas de hábitos, rachas, estadísticas y el día. Sin nada de Android, para poder probarlas |
 | `reloj` | El dibujo del reloj, compartido por la app y los widgets |
 | `ui` | Tema, vidrio y luz, componentes y pantallas |
-| `widgets` | Los 20 widgets y su configuración |
+| `widgets` | Los 28 widgets y su configuración |
 | `avisos`, `tiempo`, `calendario` | Recordatorios, cronómetro y lectura del calendario |
 
 Las pruebas de la lógica están en `app/src/test`. En la rama `desarrollo`, cada cambio también recorre la app en Android 9, 14 y 16 simulados con `pruebas/emulador.py`, y guarda las capturas en la página de esa ejecución en Actions.

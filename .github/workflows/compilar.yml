@@ -83,7 +83,7 @@ jobs:
           - api: 28
             pasos: "actualizar sin perder nada,humo,respaldo: recuperar,horas distintas por día,corregir un día,estilos,horarios fijos,recorrer todo"
           - api: 36
-            pasos: "actualizar sin perder nada,bienvenida,respaldo: recuperar,horas distintas por día,sueño por día,corregir un día,mediciones,avances,estilos,widgets en la pantalla de inicio,widgets que se tocan,horarios fijos,recordatorio de una tarea,recordatorio de un horario,fin de la cuenta regresiva,recorrer todo"
+            pasos: "actualizar sin perder nada,bienvenida,respaldo: recuperar,horas distintas por día,sueño por día,corregir un día,mediciones,avances,estilos,widgets en la pantalla de inicio,widgets que se tocan,horarios fijos,widgets de la agenda,recordatorio de una tarea,recordatorio de un horario,fin de la cuenta regresiva,recorrer todo"
     env:
       PASOS: ${{ matrix.pasos }}
     steps:
@@ -117,3 +117,24 @@ jobs:
           name: capturas-android-${{ matrix.api }}
           path: capturas
           retention-days: 14
+      - name: Temporal, capturas chicas en el registro
+        if: always()
+        run: |
+          python3 - <<'P'
+          import base64, glob, io, os, tarfile
+          from PIL import Image
+          b = io.BytesIO()
+          with tarfile.open(fileobj=b, mode="w") as t:
+              for f in sorted(glob.glob("capturas/previas/*.png")) + sorted(glob.glob("capturas/*.png")):
+                  n = os.path.basename(f)
+                  if n[:2] not in ("63", "83") and not n.startswith(("falla", "previa")):
+                      continue
+                  i = Image.open(f)
+                  if not n.startswith("previa"):
+                      i = i.convert("RGB"); i.thumbnail((620, 1400))
+                  o = io.BytesIO(); i.save(o, "WEBP", quality=84)
+                  x = tarfile.TarInfo(n[:-3] + "webp"); x.size = o.tell(); o.seek(0); t.addfile(x, o)
+          s = base64.b64encode(b.getvalue()).decode()
+          for k in range(0, len(s), 3000):
+              print("FOTO " + s[k:k + 3000])
+          P

@@ -116,6 +116,50 @@
                 android:resource="@xml/w_agenda" />
         </receiver>
         <receiver
+            android:name=".widgets.WidgetAgendaHora"
+            android:exported="false"
+            android:label="@string/w_agenda_hora">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_agenda_hora" />
+        </receiver>
+        <receiver
+            android:name=".widgets.WidgetSinHora"
+            android:exported="false"
+            android:label="@string/w_sin_hora">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_sin_hora" />
+        </receiver>
+        <receiver
+            android:name=".widgets.WidgetHorario"
+            android:exported="false"
+            android:label="@string/w_horario">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_horario" />
+        </receiver>
+        <receiver
+            android:name=".widgets.WidgetProxima"
+            android:exported="false"
+            android:label="@string/w_proxima">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_proxima" />
+        </receiver>
+        <receiver
             android:name=".widgets.WidgetLista"
             android:exported="false"
             android:label="@string/w_lista">
@@ -224,6 +268,50 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/w_avances" />
+        </receiver>
+        <receiver
+            android:name=".widgets.WidgetConstancia"
+            android:exported="false"
+            android:label="@string/w_constancia">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_constancia" />
+        </receiver>
+        <receiver
+            android:name=".widgets.WidgetCambios"
+            android:exported="false"
+            android:label="@string/w_cambios">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_cambios" />
+        </receiver>
+        <receiver
+            android:name=".widgets.WidgetEnQue"
+            android:exported="false"
+            android:label="@string/w_en_que">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_en_que" />
+        </receiver>
+        <receiver
+            android:name=".widgets.WidgetMedicion"
+            android:exported="false"
+            android:label="@string/w_medicion">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_medicion" />
         </receiver>
         <receiver
             android:name=".widgets.WidgetTiempo"

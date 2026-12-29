@@ -126,12 +126,7 @@ fun PantallaPlan(ir: Ir) {
             accion(true) {
                 val foto = repo.foto()
                 if (e.origen == Origen.TAREA) foto.tareas.firstOrNull { it.id == e.refId }?.let { repo.alternar(it) }
-                else foto.habito(e.refId)?.let { h ->
-                    when {
-                        Reglas.evaluar(foto, h, dia).varios -> repo.marcarTramo(h, dia, e.tramo)
-                        !(if (h.modo == ModoHorario.LIBRE) repo.tocar(h, dia) else repo.completar(h, dia)) -> quitarTiempo = h
-                    }
-                }
+                else foto.habito(e.refId)?.let { h -> if (!repo.marcarEnAgenda(h, dia, e.tramo)) quitarTiempo = h }
             }
         },
         agregar = { minuto -> ir.tarea(dia = dia, hora = (minuto + 4) / 5 * 5) },

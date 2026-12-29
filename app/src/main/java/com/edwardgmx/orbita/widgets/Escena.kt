@@ -57,38 +57,42 @@ class DatosWidget(val datos: Datos, val eventos: List<Evento>, val dia: Long, va
 
 /** Dibuja un widget en un espacio de [w] por [h] dp. Con [vista] la hora también se dibuja, para las muestras dentro de la app. */
 class Escena(
-    private val tipo: TipoWidget,
-    private val l: Lapiz,
-    private val w: Float,
-    private val h: Float,
-    private val x: DatosWidget,
-    private val op: OpcionesWidget,
-    private val t: ColoresWidget,
-    private val vista: Boolean = false,
+    internal val tipo: TipoWidget,
+    internal val l: Lapiz,
+    internal val w: Float,
+    internal val h: Float,
+    internal val x: DatosWidget,
+    internal val op: OpcionesWidget,
+    internal val t: ColoresWidget,
+    internal val vista: Boolean = false,
 ) {
     val capas = mutableListOf<Capa>()
 
     /** Pantalla que se abre al tocar fuera de los botones. [CONFIGURAR] abre las opciones del widget. */
     var abrir = "hoy"
-        private set
+        internal set
     var descripcion = tipo.nombre
-        private set
+        internal set
 
-    private val factor = when (x.aj.contorno) {
+    internal val factor = when (x.aj.contorno) {
         Contorno.SUAVE -> 1f
         Contorno.RECTO -> 0.4f
         Contorno.PILDORA -> 1.35f
     }
-    private val titulo get() = l.letras.titulo
-    private val cuerpo get() = l.letras.cuerpo
-    private val fuerte get() = l.letras.fuerte
-    private val inicioSemana get() = x.aj.inicioSemana
+    internal val titulo get() = l.letras.titulo
+    internal val cuerpo get() = l.letras.cuerpo
+    internal val fuerte get() = l.letras.fuerte
+    internal val inicioSemana get() = x.aj.inicioSemana
 
     fun pintar() = when (tipo) {
         TipoWidget.RELOJ, TipoWidget.RELOJ_CHICO -> soloReloj()
         TipoWidget.RELOJ_SIGUIENTE -> relojYSiguiente()
         TipoWidget.SIGUIENTE -> siguiente()
         TipoWidget.AGENDA -> agenda()
+        TipoWidget.AGENDA_HORA -> agendaConHora()
+        TipoWidget.SIN_HORA -> sinHora()
+        TipoWidget.HORARIO -> horarioDeLaSemana()
+        TipoWidget.PROXIMA -> proximaClase()
         TipoWidget.LISTA -> lista()
         TipoWidget.AVANCE -> avance()
         TipoWidget.SEMANA -> semana()
@@ -99,6 +103,10 @@ class Escena(
         TipoWidget.RACHA -> conHabito(this::racha)
         TipoWidget.MES -> conHabito(this::mes)
         TipoWidget.AVANCES -> avances()
+        TipoWidget.CONSTANCIA -> constancia()
+        TipoWidget.CAMBIOS -> cambios()
+        TipoWidget.EN_QUE -> enQueSeFue()
+        TipoWidget.MEDICION -> conHabito { hb, _ -> medicion(hb) }
         TipoWidget.TIEMPO -> tiempoDeLaSemana()
         TipoWidget.CRONOMETRO -> cronometro()
         TipoWidget.INICIAR -> iniciar()
@@ -108,29 +116,29 @@ class Escena(
 
     // --- Piezas ---
 
-    private fun tarjeta(color: Int = t.fondo) {
+    internal fun tarjeta(color: Int = t.fondo) {
         l.caja(0f, 0f, w, h, 28 * factor, color)
         if (t.vidrio) l.borde(0f, 0f, w, h, 28 * factor, 1.2f, t.orilla)
     }
 
-    private fun toque(x0: Float, y0: Float, an: Float, al: Float, descripcion: String, intento: (Context) -> PendingIntent) {
+    internal fun toque(x0: Float, y0: Float, an: Float, al: Float, descripcion: String, intento: (Context) -> PendingIntent) {
         capas += Capa.Toque(x0.coerceAtLeast(0f), y0.coerceAtLeast(0f), min(an, w - x0), min(al, h - y0), descripcion, intento)
     }
 
-    private fun boton(icono: String, x0: Float, y0: Float, lado: Float, fondo: Int, tinta: Int, descripcion: String, grosor: Float = 2.5f, redondo: Boolean = false, intento: (Context) -> PendingIntent) {
+    internal fun boton(icono: String, x0: Float, y0: Float, lado: Float, fondo: Int, tinta: Int, descripcion: String, grosor: Float = 2.5f, redondo: Boolean = false, intento: (Context) -> PendingIntent) {
         l.caja(x0, y0, lado, lado, if (redondo) lado / 2 else lado * 0.34f * factor, fondo)
         l.icono(icono, x0 + lado / 2, y0 + lado / 2, lado * 0.43f, tinta, grosor)
         toque(x0 - 5, y0 - 5, lado + 10, lado + 10, descripcion, intento)
     }
 
     /** Título a la izquierda y un dato a la derecha. Regresa dónde empieza el contenido. */
-    private fun encabezado(izquierda: String, derecha: String, color: Int = t.gris, y: Float = 15f): Float {
+    internal fun encabezado(izquierda: String, derecha: String, color: Int = t.gris, y: Float = 15f): Float {
         val d = l.texto(derecha, w - 18, y, 26f, 14f, color, if (color == t.gris) cuerpo else fuerte, Lado.DERECHA, w * 0.55f, 11f)
         l.texto(izquierda, 18f, y, 26f, 20f, t.tinta, titulo, maximo = w - 46 - d, minimo = 14f)
         return y + 26
     }
 
-    private fun aviso(icono: String, a: String, b: String) {
+    internal fun aviso(icono: String, a: String, b: String) {
         tarjeta()
         descripcion = "$a. $b"
         if (h < 115) {
@@ -150,7 +158,7 @@ class Escena(
         if (hb == null) {
             val hay = x.datos.activos.any(tipo::sirve)
             abrir = if (hay) CONFIGURAR else "nuevo"
-            aviso("circulo_marca", if (hay) "Elige un hábito" else "Crea un hábito", if (tipo == TipoWidget.MEDIBLE || tipo == TipoWidget.RAPIDO) "Que se mida" else "Toca aquí")
+            aviso("circulo_marca", if (hay) "Elige un hábito" else "Crea un hábito", if (tipo == TipoWidget.MEDIBLE || tipo == TipoWidget.RAPIDO || tipo == TipoWidget.MEDICION) "Que se mida" else "Toca aquí")
             return
         }
         val e = Reglas.evaluar(x.datos, hb, x.dia)

@@ -5,13 +5,14 @@ import com.edwardgmx.orbita.datos.Habito
 import com.edwardgmx.orbita.datos.JSON
 import com.edwardgmx.orbita.datos.Tema
 import com.edwardgmx.orbita.datos.TipoHabito
+import com.edwardgmx.orbita.dominio.Periodo
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 
 /** Qué hay que elegir para que el widget tenga sentido. */
 enum class Pide { NADA, HABITO, HABITO_OPCIONAL, LISTA }
 
-/** Los 20 widgets. El tamaño está en celdas de la pantalla de inicio. */
+/** Los 28 widgets. El tamaño está en celdas de la pantalla de inicio. */
 enum class TipoWidget(
     val clase: Class<out BaseWidget>,
     val nombre: String,
@@ -23,12 +24,18 @@ enum class TipoWidget(
     val reloj: Boolean = false,
     /** Lleva el reloj del día y se puede ver en 12 o 24 horas. */
     val esfera: Boolean = false,
+    /** El periodo con el que empieza, si se puede elegir entre semana, mes y año. */
+    val periodo: Periodo? = null,
 ) {
     RELOJ(WidgetReloj::class.java, "Reloj del día", "Todo tu día, cuánto falta y tu tiempo libre", 4, 4, reloj = true, esfera = true),
     RELOJ_CHICO(WidgetRelojChico::class.java, "Reloj pequeño", "La hora y tu día alrededor", 2, 2, reloj = true, esfera = true),
     RELOJ_SIGUIENTE(WidgetRelojSiguiente::class.java, "Reloj con lo siguiente", "El reloj y las dos cosas que vienen", 4, 2, reloj = true, esfera = true),
     SIGUIENTE(WidgetSiguiente::class.java, "Lo que sigue", "Cuánto falta y cuánto dura", 4, 2, reloj = true),
     AGENDA(WidgetAgenda::class.java, "Agenda", "Eventos, hábitos y tareas en orden", 4, 4, reloj = true),
+    AGENDA_HORA(WidgetAgendaHora::class.java, "Agenda con la hora", "Lo que pasó, la hora y lo que falta, para marcarlo aquí", 4, 4, reloj = true),
+    SIN_HORA(WidgetSinHora::class.java, "Hoy, sin hora", "Hábitos y tareas para cuando puedas", 4, 3),
+    HORARIO(WidgetHorario::class.java, "Horario de la semana", "Tus clases y tu trabajo de un vistazo", 4, 4, reloj = true),
+    PROXIMA(WidgetProxima::class.java, "Próxima clase", "O tu trabajo: cuánto falta y dónde es", 2, 2, reloj = true),
     LISTA(WidgetLista::class.java, "Lista de hábitos", "Márcalos sin abrir la app", 4, 4),
     AVANCE(WidgetAvance::class.java, "Avance del día", "Cuántos hábitos llevas hoy", 2, 2),
     SEMANA(WidgetSemana::class.java, "Hábitos en 7 días", "Todos tus hábitos de la semana", 4, 4),
@@ -39,6 +46,10 @@ enum class TipoWidget(
     RACHA(WidgetRacha::class.java, "Racha", "Los días que llevas seguidos", 2, 2, Pide.HABITO),
     MES(WidgetMes::class.java, "Mes de un hábito", "El calendario del mes", 4, 3, Pide.HABITO),
     AVANCES(WidgetAvances::class.java, "Avances del mes", "Qué tanto cumples cada hábito", 4, 2),
+    CONSTANCIA(WidgetConstancia::class.java, "Tu constancia", "Meses de cuadritos con todos tus hábitos", 4, 2),
+    CAMBIOS(WidgetCambios::class.java, "Qué subió y qué bajó", "Cada hábito contra el periodo anterior", 4, 3, periodo = Periodo.MES),
+    EN_QUE(WidgetEnQue::class.java, "En qué se fue tu tiempo", "Tus horas repartidas por hábito", 4, 3, periodo = Periodo.SEMANA),
+    MEDICION(WidgetMedicion::class.java, "Mediciones de un hábito", "Total, promedio y tu mejor día", 4, 2, Pide.HABITO, periodo = Periodo.SEMANA),
     TIEMPO(WidgetTiempo::class.java, "Tiempo de la semana", "Horas por día, de uno o de todos", 4, 2, Pide.HABITO_OPCIONAL),
     CRONOMETRO(WidgetCronometro::class.java, "Cronómetro", "Pausa y termina desde aquí", 4, 1),
     INICIAR(WidgetIniciar::class.java, "Iniciar cronómetro", "Tres hábitos a un toque", 4, 1),
@@ -48,7 +59,7 @@ enum class TipoWidget(
     /** Si este hábito se puede usar en el widget. */
     fun sirve(h: Habito): Boolean = !h.archivado && when (this) {
         SI_NO -> h.tipo != TipoHabito.MEDIBLE
-        MEDIBLE, RAPIDO -> h.tipo == TipoHabito.MEDIBLE
+        MEDIBLE, RAPIDO, MEDICION -> h.tipo == TipoHabito.MEDIBLE
         TIEMPO -> h.tipo != TipoHabito.DEJAR
         else -> true
     }
@@ -66,6 +77,7 @@ data class OpcionesWidget(
     val tema: Tema? = null,
     val reloj12: Boolean? = null,
     val opacidad: Int = 100,
+    val periodo: Periodo? = null,
 ) {
     companion object {
         private fun prefs(ctx: Context) = ctx.getSharedPreferences("widgets", Context.MODE_PRIVATE)

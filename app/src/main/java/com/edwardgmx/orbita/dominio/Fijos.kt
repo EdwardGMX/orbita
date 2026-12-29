@@ -7,6 +7,16 @@ import com.edwardgmx.orbita.datos.HoraFija
 /** Un rato en la semana, para dibujarla completa. [dia] es 0 el lunes. */
 data class RatoSemana(val fijo: Fijo, val dia: Int, val inicio: Int, val fin: Int)
 
+/** La clase o el trabajo que está pasando, o el que sigue. Los minutos se cuentan desde las 0:00 de hoy. */
+data class ProximoFijo(val fijo: Fijo, val inicio: Int, val fin: Int) {
+    val duracion: Int get() = fin - inicio
+
+    /** Cuántos días faltan. */
+    val enDias: Int get() = Math.floorDiv(inicio, MINUTOS_DIA)
+
+    fun enCurso(ahora: Int): Boolean = inicio <= ahora && ahora < fin
+}
+
 /** Reglas de los horarios que se repiten cada semana: clases, trabajo y lo que se parezca. */
 object Fijos {
     fun saltados(f: Fijo): List<Long> = if (f.saltados.isBlank()) emptyList() else f.saltados.split(',').mapNotNull { it.toLongOrNull() }
@@ -26,6 +36,20 @@ object Fijos {
             if (x.fin <= MINUTOS_DIA) listOf(primero) else listOf(primero, RatoSemana(f, (x.dia + 1) % 7, 0, x.fin - MINUTOS_DIA))
         }
     }.sortedWith(compareBy({ it.dia }, { it.inicio }))
+
+    /** Qué días se dibujan: el fin de semana solo si tiene algo, o si es hoy. */
+    fun diasDeSemana(ratos: List<RatoSemana>, hoy: Long, inicioSemana: Int = 0): List<Long> {
+        val primero = Reglas.inicioDeSemana(hoy, inicioSemana)
+        return (primero..primero + 6).filter { x -> Fechas.diaSemana(x).let { i -> i < 5 || x == hoy || ratos.any { it.dia == i } } }
+    }
+
+    /** Lo que está pasando ahora, y si no hay nada, lo primero de los días que siguen. */
+    fun proximo(datos: Datos, hoy: Long, ahora: Int, dias: Int = 14): ProximoFijo? {
+        val todos = (-1..dias).flatMap { n ->
+            datos.fijos.filterNot { saltado(it, hoy + n) }.flatMap { f -> delDia(datos, f, hoy + n).map { ProximoFijo(f, it.inicio + n * MINUTOS_DIA, it.fin + n * MINUTOS_DIA) } }
+        }
+        return todos.filter { it.enCurso(ahora) }.maxByOrNull { it.inicio } ?: todos.filter { it.inicio > ahora }.minWithOrNull(compareBy({ it.inicio }, { it.fin }))
+    }
 
     /** Si todos los días que toca tienen las mismas horas. */
     fun iguales(horas: List<HoraFija>): Boolean =

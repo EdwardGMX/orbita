@@ -40,8 +40,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.edwardgmx.orbita.datos.Datos
 import com.edwardgmx.orbita.datos.Tema
 import com.edwardgmx.orbita.dominio.Ejemplo
+import com.edwardgmx.orbita.dominio.Estadisticas
+import com.edwardgmx.orbita.dominio.Fijos
+import com.edwardgmx.orbita.dominio.Periodo
 import com.edwardgmx.orbita.orbita
 import com.edwardgmx.orbita.reloj.LetrasPintor
 import com.edwardgmx.orbita.ui.Ir
@@ -69,6 +73,15 @@ import com.edwardgmx.orbita.widgets.ejemplo
 import com.edwardgmx.orbita.widgets.fijarWidget
 import com.edwardgmx.orbita.datos.Estilo
 
+/** Lo guardado, o datos de muestra si todavía no hay con qué llenar el widget. */
+private fun conMuestra(tipo: TipoWidget, op: OpcionesWidget, d: Datos, hoy: Long): Datos = when {
+    tipo == TipoWidget.HORARIO || tipo == TipoWidget.PROXIMA -> if (Fijos.proximo(d, hoy, 0) == null) Ejemplo.conHorarios(d) else d
+    d.activos.none(tipo::sirve) -> Ejemplo.datos(hoy)
+    tipo == TipoWidget.EN_QUE -> if (Estadisticas.limites(op.periodo ?: Periodo.SEMANA, hoy).let { (a, b) -> Estadisticas.tiempos(d, a, b) }.isEmpty()) Ejemplo.datos(hoy) else d
+    tipo == TipoWidget.CAMBIOS -> if (Estadisticas.cambios(d, op.periodo ?: Periodo.MES, hoy).isEmpty()) Ejemplo.datos(hoy) else d
+    else -> d
+}
+
 /** El widget dibujado igual que en la pantalla de inicio. Si faltan hábitos, usa datos de muestra. */
 @Composable
 fun MuestraWidget(tipo: TipoWidget, op: OpcionesWidget, modifier: Modifier = Modifier) {
@@ -78,7 +91,7 @@ fun MuestraWidget(tipo: TipoWidget, op: OpcionesWidget, modifier: Modifier = Mod
     val aj = Orbita.ajustes
     val eventos = recordarEventos(ahora.dia, ahora.dia + 1)
     val tiempo by ctx.orbita.cronometro.estado.collectAsStateWithLifecycle()
-    val datos = remember(d, tipo, ahora.dia) { if (d.activos.none(tipo::sirve)) Ejemplo.datos(ahora.dia) else d }
+    val datos = remember(d, tipo, ahora.dia, op.periodo) { conMuestra(tipo, op, d, ahora.dia) }
     val x = remember(datos, eventos, ahora, aj, tiempo) { DatosWidget(datos, eventos, ahora.dia, ahora.minuto, aj, tiempo) }
     val letras = remember(aj.letra) { LetrasPintor.de(ctx, aj.letra) }
     val colores = Widgets.colores(ctx, op, aj)
@@ -95,10 +108,11 @@ fun MuestraWidget(tipo: TipoWidget, op: OpcionesWidget, modifier: Modifier = Mod
 }
 
 private val GRUPOS = listOf(
-    "Reloj y agenda" to listOf(TipoWidget.RELOJ, TipoWidget.RELOJ_CHICO, TipoWidget.AVANCE, TipoWidget.RELOJ_SIGUIENTE, TipoWidget.SIGUIENTE, TipoWidget.AGENDA),
-    "Todos tus hábitos" to listOf(TipoWidget.LISTA, TipoWidget.SEMANA, TipoWidget.AVANCES),
-    "Un hábito" to listOf(TipoWidget.SI_NO, TipoWidget.MEDIBLE, TipoWidget.RAPIDO, TipoWidget.TARJETA, TipoWidget.MES, TipoWidget.RACHA),
-    "Tiempo, tareas y atajos" to listOf(TipoWidget.CRONOMETRO, TipoWidget.INICIAR, TipoWidget.TIEMPO, TipoWidget.TAREAS, TipoWidget.AGREGAR),
+    "Reloj y agenda" to listOf(TipoWidget.RELOJ, TipoWidget.RELOJ_CHICO, TipoWidget.AVANCE, TipoWidget.RELOJ_SIGUIENTE, TipoWidget.SIGUIENTE, TipoWidget.AGENDA_HORA, TipoWidget.AGENDA, TipoWidget.SIN_HORA),
+    "Clases y trabajo" to listOf(TipoWidget.HORARIO, TipoWidget.PROXIMA),
+    "Todos tus hábitos" to listOf(TipoWidget.LISTA, TipoWidget.SEMANA, TipoWidget.CONSTANCIA, TipoWidget.AVANCES, TipoWidget.CAMBIOS),
+    "Un hábito" to listOf(TipoWidget.SI_NO, TipoWidget.MEDIBLE, TipoWidget.RAPIDO, TipoWidget.TARJETA, TipoWidget.MES, TipoWidget.MEDICION, TipoWidget.RACHA),
+    "Tiempo, tareas y atajos" to listOf(TipoWidget.CRONOMETRO, TipoWidget.INICIAR, TipoWidget.EN_QUE, TipoWidget.TIEMPO, TipoWidget.TAREAS, TipoWidget.AGREGAR),
 )
 
 /** Junta los de dos columnas para que no quede medio renglón vacío. */
@@ -196,6 +210,10 @@ fun OpcionesDelWidget(tipo: TipoWidget, op: OpcionesWidget, pista: Color = Orbit
             Ficha("Todas", op.lista == 0L, { alCambiar(op.copy(lista = 0)) })
             d.listas.forEach { l -> Ficha(l.nombre, op.lista == l.id, { alCambiar(op.copy(lista = l.id)) }) }
         }
+    }
+    if (tipo.periodo != null) {
+        Etiqueta("Periodo", Modifier.padding(top = 18.dp, bottom = 8.dp))
+        Segmentos(listOf("Semana", "Mes", "Año"), (op.periodo ?: tipo.periodo).ordinal, { alCambiar(op.copy(periodo = Periodo.entries[it])) }, Modifier.fillMaxWidth(), pista = pista)
     }
     if (tipo.esfera) {
         Etiqueta("Vista del reloj", Modifier.padding(top = 18.dp, bottom = 8.dp))

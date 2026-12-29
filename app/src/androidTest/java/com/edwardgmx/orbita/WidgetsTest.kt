@@ -53,7 +53,7 @@ class WidgetsTest {
         val lleno = Ejemplo.datos(hoy)
         val corriendo = EstadoTiempo(activo = true, habitoId = 3, empezo = 1, acumulado = 754_000, desde = System.currentTimeMillis())
         val casos = listOf(
-            datos(Datos()), datos(lleno), datos(lleno, 0), datos(lleno, 1439, Ajustes(contorno = Contorno.PILDORA, letra = Letra.CLASICA, reloj12 = true)), datos(lleno, tiempo = corriendo),
+            datos(Datos()), datos(lleno), datos(Ejemplo.conHorarios(lleno)), datos(Ejemplo.conHorarios(Datos()), 1439), datos(Ejemplo.conHorarios(lleno), 480 + 20), datos(lleno, 0), datos(lleno, 1439, Ajustes(contorno = Contorno.PILDORA, letra = Letra.CLASICA, reloj12 = true)), datos(lleno, tiempo = corriendo),
             datos(lleno.copy(habitos = (1..30).map { Ejemplo.INICIALES[it % 10].copy(id = it.toLong(), nombre = "Un nombre de hábito bastante largo $it", creado = hoy - 3) })),
         )
         for (t in TipoWidget.entries) for (x in casos) for ((w, h) in listOf(60 to 40, 110 to 110, 168 to 180, 250 to 60, 352 to 84, 352 to 180, 352 to 372, 700 to 300, 180 to 600)) {
@@ -77,13 +77,14 @@ class WidgetsTest {
         val lleno = Ejemplo.datos(hoy)
         val corriendo = EstadoTiempo(activo = true, habitoId = 3, empezo = 1, acumulado = 1_458_000, desde = System.currentTimeMillis())
         for (t in TipoWidget.entries) {
-            val x = datos(lleno, aj = Ajustes(), tiempo = if (t == TipoWidget.CRONOMETRO) corriendo else EstadoTiempo())
+            val fijos = t == TipoWidget.HORARIO || t == TipoWidget.PROXIMA || t == TipoWidget.AGENDA_HORA
+            val x = datos(if (fijos) Ejemplo.conHorarios(lleno) else lleno, aj = Ajustes(), tiempo = if (t == TipoWidget.CRONOMETRO) corriendo else EstadoTiempo())
             val (w, h) = t.ejemplo()
-            val claro = t == TipoWidget.TAREAS || t == TipoWidget.MES
+            val claro = t == TipoWidget.TAREAS || t == TipoWidget.MES || t == TipoWidget.EN_QUE || t == TipoWidget.SIN_HORA
             val habito = when (t) {
                 TipoWidget.TARJETA, TipoWidget.RACHA, TipoWidget.MES -> 3L
                 TipoWidget.SI_NO -> 1L
-                TipoWidget.MEDIBLE, TipoWidget.RAPIDO -> 2L
+                TipoWidget.MEDIBLE, TipoWidget.RAPIDO, TipoWidget.MEDICION -> 2L
                 else -> 0L
             }
             val (b, _) = dibujar(t, w, h, x, OpcionesWidget(habito = habito), !claro, min(2f, 700 / w), vista = true)
