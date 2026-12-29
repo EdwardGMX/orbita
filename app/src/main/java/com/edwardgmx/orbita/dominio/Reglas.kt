@@ -45,8 +45,8 @@ data class DiaHabito(
     val siguiente: Tramo? get() = tramos.firstOrNull { it.pendiente }
     val medible: Boolean get() = habito.tipo == TipoHabito.MEDIBLE
 
-    /** Ya no queda nada por marcar: el botón sirve para quitar lo último. */
-    val lleno: Boolean get() = cumplido && siguiente == null
+    /** Ya no queda nada por marcar: el botón sirve para quitar lo último. Sin meta siempre se puede sumar más. */
+    val lleno: Boolean get() = cumplido && siguiente == null && !(medible && meta <= 0)
 
     /** El botón suma una cantidad en vez de marcar un horario. */
     val suma: Boolean get() = medible && !lleno && (!varios || siguiente == null)

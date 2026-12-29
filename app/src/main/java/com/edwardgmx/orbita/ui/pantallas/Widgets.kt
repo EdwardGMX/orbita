@@ -205,7 +205,7 @@ fun OpcionesDelWidget(tipo: TipoWidget, op: OpcionesWidget, pista: Color = Orbit
     val temas = listOf(null, Tema.OSCURO, Tema.CLARO)
     Segmentos(listOf("Como la app", "Oscuro", "Claro"), temas.indexOf(op.tema).coerceAtLeast(0), { alCambiar(op.copy(tema = temas[it])) }, Modifier.fillMaxWidth(), pista = pista)
     Etiqueta("Fondo", Modifier.padding(top = 18.dp, bottom = 8.dp))
-    val fondos = listOf(100, 80, 55)
+    val fondos = listOf(100, 84, 68)
     Segmentos(listOf("Sólido", "Medio", "Tenue"), fondos.indexOf(op.opacidad).coerceAtLeast(0), { alCambiar(op.copy(opacidad = fondos[it])) }, Modifier.fillMaxWidth(), pista = pista)
 }
 

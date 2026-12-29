@@ -85,7 +85,7 @@ class Repositorio(private val dao: OrbitaDao, ambito: CoroutineScope) {
         val pendiente = if (e.varios) Reglas.queMarcar(e, if (dia == hoy()) minutoActual() else null) else null
         when {
             pendiente != null -> marcar(h, dia, pendiente.indice)
-            e.cumplido || e.varios && !e.medible -> {
+            e.lleno || e.varios && !e.medible -> {
                 val ultimo = d.registrosDe(h.id, dia).maxByOrNull { it.id } ?: return@withLock true
                 if (ultimo.segundos > 0 && !borrarTiempo) return@withLock false
                 dao.borrarRegistro(ultimo.id)

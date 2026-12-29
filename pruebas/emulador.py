@@ -654,6 +654,9 @@ def _():
 
 @paso("recorrer todo")
 def _():
+    # Con los tres botones de Android, que ocupan más lugar que la barra de gestos.
+    sh("cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton")
+    time.sleep(4)
     rutas = ["hoy", "reloj", "plan", "tareas", "habitos", "avances", "detalle/3", "sesiones/3", "cantidad/2", "tiempo?habito=3", "tarea?id=1",
              "personalizar", "calendarios", "recordatorios", "respaldo", "archivados", "widgets", "nuevo"]
     for i, ruta in enumerate(rutas):
