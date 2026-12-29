@@ -1,0 +1,8 @@
+
+com.edwardgmx.orbita.WidgetsTest:...
+
+Time: 3.882
+
+OK (3 tests)
+
+

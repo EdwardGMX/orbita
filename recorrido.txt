@@ -1,0 +1,23 @@
+BIEN   bienvenida (22 s)
+BIEN   marcar y deshacer (5 s)
+apkutils is not installed, install it with 'pip install adbutils[apk]'
+push apk to device: /data/local/tmp/unknown.apk
+install to android system ...
+successfully installed, time used 0.5 seconds
+BIEN   crear hábito con varios horarios (29 s)
+BIEN   respaldo: guardar (7 s)
+BIEN   respaldo: recuperar (11 s)
+BIEN   hoy (9 s)
+BIEN   reloj del día (12 s)
+BIEN   plan (6 s)
+BIEN   tareas (11 s)
+BIEN   hábitos (17 s)
+BIEN   cantidad (8 s)
+BIEN   cronómetro (17 s)
+BIEN   cuenta regresiva y manual (9 s)
+BIEN   avances (11 s)
+BIEN   personalizar (30 s)
+BIEN   catálogo de widgets (29 s)
+       lanzador: [('Cancelar', 'android.widget.Button'), ('Agregar a pantalla principal', 'android.widget.Button')]
+       puestos: 5 | instalados: 5
+BIEN   widgets en la pantalla de inicio (333 s)
