@@ -73,7 +73,7 @@ jobs:
     needs: compilar
     if: github.ref == 'refs/heads/desarrollo'
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 14
     strategy:
       fail-fast: false
       matrix:
@@ -81,21 +81,23 @@ jobs:
           - api: 34
             pasos: "diagnostico"
             sin: ""
+            gpu: swangle_indirect
           - api: 34
             pasos: "diagnostico"
-            sin: "h"
+            sin: ""
+            gpu: swiftshader_indirect
           - api: 34
             pasos: "diagnostico"
-            sin: "s"
+            sin: "f"
+            gpu: swiftshader_indirect
           - api: 34
             pasos: "diagnostico"
-            sin: "d"
+            sin: "p"
+            gpu: swiftshader_indirect
           - api: 34
             pasos: "diagnostico"
-            sin: "e"
-          - api: 34
-            pasos: "diagnostico"
-            sin: "hs"
+            sin: "dfpsh"
+            gpu: swiftshader_indirect
     env:
       PASOS: ${{ matrix.pasos }}
       SIN: ${{ matrix.sin }}
@@ -121,17 +123,17 @@ jobs:
           profile: pixel_6
           cores: 4
           ram-size: 4096M
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -timezone America/Mexico_City
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -camera-back none -timezone America/Mexico_City
           script: bash pruebas/preparar.sh
       - name: Guardar las capturas
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: capturas-android-${{ matrix.api }}-${{ matrix.sin }}x
+          name: capturas-android-${{ matrix.api }}-${{ matrix.sin }}x${{ matrix.gpu }}
           path: capturas
           retention-days: 14
       - name: Registro del teléfono
         if: always()
         run: |
           grep -aE "FATAL|signal [0-9]|backtrace|  #0[0-9] pc|SurfaceFlinger|lowmemory|lmkd|Watchdog|died|killing|HWUI|OpenGLRenderer|goldfish|ranchu|EGL_emulation|GraphicBuffer|OutOfMemory" capturas/logcat.txt | grep -v "Davey" | tail -120 | cut -c1-260
-          echo FIN; tail -40 capturas/logcat.txt | cut -c1-260
+          sudo dmesg | tail -15; free -m; tail -12 capturas/host.txt; echo FIN; tail -40 capturas/logcat.txt | cut -c1-260

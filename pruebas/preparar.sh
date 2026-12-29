@@ -47,8 +47,9 @@ mkdir -p app/build && cp salida/orbita-ejemplo.json app/build/
 adb install "$(ls salida/*release.apk | head -1)"
 adb logcat -c; adb logcat -b crash -c
 adb logcat -v time > capturas/logcat.txt 2>&1 &
+(while sleep 4; do echo "HOST $(date +%T) $(free -m | sed -n 2p) $(ps -eo rss,pcpu,comm --sort=-rss | sed -n 2p)"; done > capturas/host.txt) &
 python3 pruebas/emulador.py capturas "$PASOS" 2>&1 | tee capturas/recorrido.txt
 R=${PIPESTATUS[0]}
 adb logcat -d -b crash > capturas/caidas.txt
 grep -q "^OK (" capturas/pruebas_widgets.txt || R=1
-exit $R
+kill $(jobs -p) 2>/dev/null; exit $R

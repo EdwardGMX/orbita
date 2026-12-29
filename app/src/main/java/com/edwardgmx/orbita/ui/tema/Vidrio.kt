@@ -101,7 +101,7 @@ class Ambiente(private val luz: Luz, private val fuerza: Float, private val pant
 @Composable
 fun Modifier.fondoAmbiental(): Modifier {
     val c = Orbita.colores
-    val luz = c.luz ?: return background(c.fondo)
+    val luz = c.luz?.takeIf { 'f' !in Diagnostico.sin } ?: return background(c.fondo)
     val pantalla = LocalPantalla.current
     val fuerza by animateFloatAsState(luz.fuerza, tween(600), label = "luz")
     return drawWithCache {
@@ -171,7 +171,7 @@ fun Modifier.desenfoque(atras: GraphicsLayer?, forma: Shape): Modifier {
 fun Modifier.placa(forma: Shape, color: Color, sombra: Boolean = false, brillo: Boolean = false): Modifier {
     val c = Orbita.colores
     val luz = c.luz
-    if (luz == null || color.alpha == 0f) return clip(forma).background(color)
+    if (luz == null || color.alpha == 0f || 'p' in Diagnostico.sin) return clip(forma).background(color)
     return drawWithCache { vidrio(forma, color, luz, c.oscuro, sombra, brillo) }.clip(forma)
 }
 
