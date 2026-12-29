@@ -506,6 +506,9 @@ def _():
     foto("73_detalle_por_dia")
     abrir("plan")
     d(text=str(int(time.strftime("%d", time.localtime(time.time() + 86400))))).click()
+    if time.localtime().tm_wday == 1:
+        # Si hoy es martes, la agenda empieza en la hora actual.
+        d.swipe_ext("down", scale=0.8)
     revisar("8:00 am")
     foto("73_plan_martes")
 
@@ -893,6 +896,8 @@ def _():
     for i, ruta in enumerate(["hoy", "reloj", "plan", "habitos", "detalle/3", "sesiones/3", "cantidad/2", "tiempo?habito=3", "avances", "personalizar", "tarea?id=3", "widgets",
                               "sueno", "corregir/3", "mediciones?habito=3", "registros"]):
         abrir(ruta)
+        if ruta == "hoy":
+            revisar("Tus hábitos", 15)
         foto(f"80_chica_{i + 1:02d}")
         viva()
     abrir("nuevo")

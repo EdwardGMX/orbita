@@ -188,7 +188,7 @@ fun TarjetaSiguiente(e: Elemento, todos: List<Elemento>, sueno: Sueno, ahora: In
     val c = Orbita.colores
     val vivo = Color(ColoresReloj.OSCURO.bloque(e))
     // Con vidrio la tarjeta solo se tiñe del color de lo que sigue.
-    val fondo = if (c.vidrio) Color(Vidrio.tinte((if (c.oscuro) vivo else Color(ColoresReloj.CLARO.marca(e))).toArgb(), c.oscuro)) else vivo
+    val fondo = if (c.vidrio) if (c.oscuro) Color(Vidrio.tinte(vivo.toArgb(), true)) else vivo.copy(alpha = 0.5f) else vivo
     val tinta = if (c.vidrio) c.tinta else Color(0xFF0B1720)
     val libre = Dia.libreDespues(todos, e, sueno)
     Column(modifier.fillMaxWidth().placa(Orbita.formas.r(26), fondo, sombra = true).padding(horizontal = 16.dp, vertical = 14.dp)) {

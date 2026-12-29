@@ -27,7 +27,7 @@ class ColoresWidget(val oscuro: Boolean, indiceAcento: Int, private val opacidad
     val vidrio = luz != null
 
     val fondoPleno = if (vidrio) (if (oscuro) c(0x0E1720) else c(0xF7FAFA)) else if (oscuro) c(0x101415) else c(0xF3F6F4)
-    val fondo = if (vidrio) Paleta.conAlfa(fondoPleno, opacidad / 100f * 0.74f) else velo(fondoPleno)
+    val fondo = if (vidrio) Paleta.conAlfa(fondoPleno, opacidad / 100f * if (oscuro) 0.74f else 0.9f) else velo(fondoPleno)
     val orilla = Vidrio.velo(true, if (oscuro) 0.28f else 0.8f, 0f)
     val alta = if (vidrio) Vidrio.velo(oscuro, 0.18f, 0.12f) else if (oscuro) c(0x2A3336) else c(0xDFE7E3)
     val vacia = if (vidrio) Vidrio.velo(oscuro, 0.1f, 0.09f) else if (oscuro) c(0x232B2E) else c(0xE0E7E4)

@@ -127,12 +127,12 @@ jobs:
           from PIL import Image
           b = io.BytesIO()
           with tarfile.open(fileobj=b, mode="w") as t:
-              for f in sorted(glob.glob("capturas/*.png")):
+              for f in sorted(glob.glob("capturas/*.png") + glob.glob("capturas/previas/*.png")):
                   n = os.path.basename(f)
-                  if n[:2] not in ("00", "46", "47", "48", "49", "50", "59", "68", "69", "80", "09", "22", "33", "34", "35", "73", "74", "75", "76", "85", "86", "87", "88", "89", "40", "41", "45", "53", "54", "55", "56", "57", "58", "63", "64", "66", "67", "90") and not n.startswith("falla"):
+                  if not n.startswith(("88_vidrio_0", "22", "46", "66_inicio_2", "69_widget", "80_chica_01", "54", "53", "64", "falla", "previa")):
                       continue
-                  i = Image.open(f).convert("RGB"); i.thumbnail((480, 1100))
-                  o = io.BytesIO(); i.save(o, "WEBP", quality=72)
+                  i = Image.open(f).convert("RGB"); i.thumbnail((700, 1200))
+                  o = io.BytesIO(); i.save(o, "WEBP", quality=86)
                   x = tarfile.TarInfo(n[:-3] + "webp"); x.size = o.tell(); o.seek(0); t.addfile(x, o)
           s = base64.b64encode(b.getvalue()).decode()
           for k in range(0, len(s), 3000):

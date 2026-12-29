@@ -25,6 +25,7 @@ import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.min
+import com.edwardgmx.orbita.dominio.Luces
 
 @RunWith(AndroidJUnit4::class)
 class WidgetsTest {
@@ -41,7 +42,7 @@ class WidgetsTest {
 
     private fun dibujar(t: TipoWidget, w: Float, h: Float, x: DatosWidget, op: OpcionesWidget, oscuro: Boolean, escala: Float, vista: Boolean): Pair<Bitmap, Escena> {
         val b = Bitmap.createBitmap((w * escala).toInt(), (h * escala).toInt(), Bitmap.Config.ARGB_8888)
-        val e = Escena(t, Lapiz(Canvas(b).apply { scale(escala, escala) }, LetrasPintor.de(ctx, x.aj.letra)), w, h, x, op, ColoresWidget(oscuro, x.aj.acento, op.opacidad), vista)
+        val e = Escena(t, Lapiz(Canvas(b).apply { scale(escala, escala) }, LetrasPintor.de(ctx, x.aj.letra)), w, h, x, op, ColoresWidget(oscuro, x.aj.acento, op.opacidad, if (vista) Luces.deHora(x.minuto, oscuro) else null), vista)
         e.pintar()
         return b to e
     }
