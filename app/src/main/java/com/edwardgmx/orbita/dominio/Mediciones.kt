@@ -132,7 +132,7 @@ object Mediciones {
             val tramos = if (l.any { it.tramo >= 0 }) Reglas.evaluar(datos, h, dia).tramos else emptyList()
             for (r in Correcciones.ratos(h, dia, l, tramos, zona)) {
                 if (!esMedida(h, r.registro)) continue
-                val inicio = r.inicio ?: tramos.firstOrNull { it.indice == r.registro.tramo }?.inicio
+                val inicio = r.inicio ?: if (r.deTiempo) null else Correcciones.horaDelTramo(r.registro, dia, tramos, zona)
                 if (inicio != null) repartir(Math.floorMod(inicio, MINUTOS_DIA), if (r.deTiempo) r.minutos else 1)
                 else Correcciones.horaDeMarca(r.registro, dia, zona)?.let { repartir(it, 1) }
             }

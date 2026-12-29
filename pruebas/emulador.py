@@ -669,13 +669,13 @@ def _():
 
 
 def en_inicio(descripcion):
-    """Pasa las páginas de la pantalla de inicio hasta ver algo."""
+    """Pasa las páginas de la pantalla de inicio hasta ver algo que empiece así."""
     d.press("home")
     time.sleep(1)
     d.press("home")
     time.sleep(1)
     for _ in range(8):
-        n = d(description=descripcion)
+        n = d(descriptionStartsWith=descripcion)
         if n.exists:
             return n
         d.swipe(0.9, 0.45, 0.1, 0.45, 0.15)
@@ -700,14 +700,18 @@ def _():
 
 @paso("cronómetro desde un widget")
 def _():
-    en_inicio("Iniciar Estudiar").click()
+    # Muestra el último hábito que se midió.
+    n = en_inicio("Iniciar ")
+    cual = n.info["contentDescription"]
+    print("       ", cual, flush=True)
+    n.click()
     time.sleep(5)
     foto("68_widget_cronometro")
     if not d(description="Pausar").exists:
         raise AssertionError("el widget no muestra el tiempo en marcha")
     d(description="Terminar y guardar").click()
     time.sleep(3)
-    if not d(description="Iniciar Estudiar").exists:
+    if not d(description=cual).exists:
         raise AssertionError("el widget no volvió a quedar listo")
 
 

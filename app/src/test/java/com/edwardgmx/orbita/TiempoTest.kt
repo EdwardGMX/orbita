@@ -176,6 +176,20 @@ class TiempoTest {
         assertEquals(640, Correcciones.nuevoRato(estudiar, lunes, r, 670).inicio)
     }
 
+    @Test
+    fun `no se inventa una hora que no ha llegado`() {
+        val d = datos(estudiar, porDia)
+        val tramos = Reglas.evaluar(d, estudiar, lunes).tramos
+        // Se anotó solo la duración, y quedó en el horario de las 10.
+        val duracion = Registro(7, 1, lunes, 0.75, 0, segundos = 45 * 60, momento = ms(lunes, 540))
+        assertNull(Correcciones.ratos(estudiar, lunes, listOf(duracion), tramos, zona).single().inicio)
+        // Se marcó el horario de las 10 a las 9.
+        val antes = Registro(8, 1, lunes, 2.0, 0, momento = ms(lunes, 540))
+        assertNull(Correcciones.ratos(estudiar, lunes, listOf(antes), tramos, zona).single().inicio)
+        val x = datos(estudiar, porDia, listOf(duracion))
+        assertEquals("Anotado a las 9:00 am", Mediciones.registros(x, zona = zona).single().filas.single().nota)
+    }
+
     // --- Mediciones ---
 
     @Test

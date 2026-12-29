@@ -34,7 +34,7 @@ object Correcciones {
             val deTiempo = medido || r.segundos > 0
             val inicio = when {
                 r.inicio > 0 -> minuto(r.inicio, dia, zona)
-                medido && r.tramo >= 0 -> tramos.firstOrNull { it.indice == r.tramo }?.inicio
+                medido && r.segundos == 0L -> horaDelTramo(r, dia, tramos, zona)
                 else -> null
             }
             Rato(r, inicio, if (medido) Math.round(r.valor * Unidades.de(h.unidad).segundos) else r.segundos, r.valor, deTiempo)
@@ -45,6 +45,13 @@ object Correcciones {
     /** A qué hora se anotó algo, si fue el mismo día. */
     fun horaDeMarca(r: Registro, dia: Long, zona: ZoneId = ZoneId.systemDefault()): Int? =
         if (r.momento <= 0) null else minuto(r.momento, dia, zona).takeIf { it in 0 until MINUTOS_DIA }
+
+    /** La hora del horario que se marcó como hecho. Si se marcó antes de que llegara esa hora, no se sabe cuándo fue. */
+    fun horaDelTramo(r: Registro, dia: Long, tramos: List<Tramo>, zona: ZoneId = ZoneId.systemDefault()): Int? {
+        val inicio = tramos.firstOrNull { r.tramo >= 0 && it.indice == r.tramo }?.inicio ?: return null
+        val marca = horaDeMarca(r, dia, zona)
+        return inicio.takeIf { marca == null || it <= marca }
+    }
 
     private fun minuto(ms: Long, dia: Long, zona: ZoneId): Int =
         ChronoUnit.MINUTES.between(LocalDate.ofEpochDay(dia).atStartOfDay(), LocalDateTime.ofInstant(Instant.ofEpochMilli(ms), zona)).toInt()
