@@ -702,8 +702,8 @@ def _():
 def _():
     abrir("widgets")
     revisar("Reloj y agenda")
-    for i in range(11):
-        foto(f"63_widgets_{i + 1}")
+    for i in range(16):
+        foto(f"63_widgets_{i + 1:02d}")
         d.swipe_ext("up", scale=0.8)
         time.sleep(0.4)
 
@@ -724,23 +724,29 @@ def poner_hora(hhmm, segundos="45", dia=0):
     time.sleep(1.5)
 
 
-def poner_widget(nombre, con_fotos=False):
-    """Lo agrega desde la app, como lo haría cualquiera."""
-    sh(f"am force-stop {APP}")
-    abrir("widgets")
-    revisar("Reloj y agenda", 10)
-    for _ in range(70):
+def elegir_widget(nombre):
+    """Lo busca en el catálogo, que es largo, y abre sus opciones."""
+    for _ in range(45):
         n = en_volcado(nombre, exacto=True)
         if n and 620 < n.y < d.window_size()[1] * 0.95:
             break
-        d.swipe_ext("up", scale=0.24)
-        time.sleep(0.15)
+        # Con pasos largos hasta que se asoma, y luego cortos para que quede completo.
+        d.swipe_ext("up", scale=0.24 if n else 0.5)
+        time.sleep(0.3)
     if not n:
         raise AssertionError(f"no está {nombre} en el catálogo")
     x, y = n.center()
     d.click(x, y - 130)
     if not hay("Agregar a la pantalla de inicio", 5):
         raise AssertionError(f"no se abrió {nombre}")
+
+
+def poner_widget(nombre, con_fotos=False):
+    """Lo agrega desde la app, como lo haría cualquiera."""
+    sh(f"am force-stop {APP}")
+    abrir("widgets")
+    revisar("Reloj y agenda", 10)
+    elegir_widget(nombre)
     if con_fotos:
         foto("64_opciones_widget")
     d(text="Agregar a la pantalla de inicio").click()
@@ -982,15 +988,8 @@ def _():
 @paso("widgets de la agenda")
 def _():
     abrir("widgets")
-    for _ in range(40):
-        n = en_volcado("En qué se fue tu tiempo", exacto=True)
-        if n and 620 < n.y < d.window_size()[1] * 0.95:
-            break
-        d.swipe_ext("up", scale=0.24)
-        time.sleep(0.15)
-    x, y = n.center()
-    d.click(x, y - 130)
-    revisar("Periodo")
+    elegir_widget("En qué se fue tu tiempo")
+    bajar_hasta("Periodo")
     tocar("Mes")
     foto("83_opciones_periodo")
     for nombre in ["Agenda con la hora", "Hoy, sin hora", "Horario de la semana"]:

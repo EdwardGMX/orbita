@@ -40,9 +40,9 @@ private class Linea(val r: Renglon, val zona: Elemento?)
 private fun aplanar(l: List<Renglon>, zona: Elemento? = null): List<Linea> =
     l.flatMap { r -> if (r is Renglon.Zona) listOf(Linea(r, r.e)) + aplanar(r.dentro, r.e) else listOf(Linea(r, zona)) }
 
-private fun alto(r: Renglon): Float = when (r) {
+private fun alto(r: Renglon, fila: Float): Float = when (r) {
     is Renglon.Encabezado -> 28f
-    is Renglon.Cosa -> 46f
+    is Renglon.Cosa -> fila
     is Renglon.Juntos -> 26f
     is Renglon.Zona -> 42f
     is Renglon.Ahora -> 28f
@@ -80,13 +80,18 @@ internal fun Escena.agendaConHora() {
     val lineas = recortar(aplanar(Agenda.armar(conHora, sueltos, x.minuto, OpcionesAgenda(x.aj.agendaPasado, x.aj.agendaJuntar, x.aj.agendaSinHora))), if (h >= 330) 3 else if (h >= 200) 2 else 1)
 
     // Cuántos caben, sin dejar un título solo al final y con lugar para decir cuántos faltan.
-    val piso = h - 10
-    var caben = 0
-    var y = y0
-    while (caben < lineas.size && y + alto(lineas[caben].r) <= piso) y += alto(lineas[caben++].r)
     fun faltan(n: Int) = lineas.drop(n).count { it.r is Renglon.Cosa } + sueltos.mas
-    if (faltan(caben) > 0) while (caben > 1 && y + 18 > h - 6) y -= alto(lineas[--caben].r)
-    while (caben > 1 && lineas[caben - 1].r is Renglon.Encabezado) y -= alto(lineas[--caben].r)
+    fun cuantos(fila: Float): Int {
+        var n = 0
+        var y = y0
+        while (n < lineas.size && y + alto(lineas[n].r, fila) <= h - 10) y += alto(lineas[n++].r, fila)
+        if (faltan(n) > 0) while (n > 1 && y + 18 > h - 6) y -= alto(lineas[--n].r, fila)
+        while (n > 1 && lineas[n - 1].r is Renglon.Encabezado) n--
+        return n
+    }
+    // Un poco más juntos solo si así cabe algo más.
+    val fila = if (cuantos(42f) > cuantos(46f)) 42f else 46f
+    val caben = cuantos(fila)
     val visibles = lineas.take(caben)
 
     // El trabajo lleva un fondo que abarca todo lo que pasa adentro.
@@ -96,15 +101,15 @@ internal fun Escena.agendaConHora() {
         val zona = visibles[i].zona
         var fin = arriba
         var j = i
-        while (j < visibles.size && visibles[j].zona?.clave == zona?.clave) fin += alto(visibles[j++].r)
+        while (j < visibles.size && visibles[j].zona?.clave == zona?.clave) fin += alto(visibles[j++].r, fila)
         if (zona != null) l.caja(8f, arriba + 1, w - 16, fin - arriba - 2, 18 * factor, Paleta.conAlfa(colorDe(zona), if (t.oscuro) 0.17f else 0.13f))
         arriba = fin
         i = j
     }
-    y = y0
+    var y = y0
     for (r in visibles.map { it.r }) {
-        renglon(r, y)
-        y += alto(r)
+        renglon(r, y, fila)
+        y += alto(r, fila)
     }
     val resto = faltan(caben)
     if (resto > 0 && caben > 0) l.texto(if (resto == 1) "y 1 cosa más" else "y $resto cosas más", w / 2, y, 18f, 12.5f, t.gris, lado = Lado.CENTRO, maximo = w - 30)
@@ -118,7 +123,7 @@ private fun Escena.colorDe(e: Elemento): Int = when {
     else -> ColoresReloj.OSCURO.bloque(e)
 }
 
-private fun Escena.renglon(r: Renglon, y: Float) {
+private fun Escena.renglon(r: Renglon, y: Float, fila: Float) {
     val margen = 16f
     when (r) {
         is Renglon.Encabezado -> {
@@ -147,7 +152,7 @@ private fun Escena.renglon(r: Renglon, y: Float) {
             l.texto(r.e.titulo, x0, y + 3, 20f, 16f, t.tinta, titulo, maximo = w - x0 - an - 30, minimo = 12f)
             l.texto(Fechas.rango(r.e.inicio, r.e.fin), x0, y + 22, 16f, 12.5f, t.gris, maximo = w - x0 - an - 30, minimo = 10.5f)
         }
-        is Renglon.Cosa -> cosa(r, y, 46f)
+        is Renglon.Cosa -> cosa(r, y, fila)
         is Renglon.MasTareas -> Unit
     }
 }
@@ -206,7 +211,9 @@ internal fun Escena.sinHora() {
     val caben = ((h - y0 - 6) / al).toInt().coerceAtLeast(1)
     // Si no caben todos, lo que falta de hoy va primero.
     val lista = if (s.lista.size <= caben) s.lista else s.lista.sortedBy { if (it.pendiente) 0 else if (!it.elemento.hecho) 1 else 2 }
-    lista.take(caben).forEachIndexed { i, it -> cosa(Renglon.Cosa(it.elemento, conHora = false), y0 + i * al, al) }
+    val visibles = lista.take(caben)
+    val paso = min((h - y0 - 8) / visibles.size, 56f).coerceAtLeast(al)
+    visibles.forEachIndexed { i, s -> cosa(Renglon.Cosa(s.elemento, conHora = false), y0 + i * paso, paso) }
 }
 
 // --- Clases y trabajo ---
@@ -291,7 +298,9 @@ internal fun Escena.proximaClase() {
         y -= 18
         l.texto(p.fijo.lugar, m, y, 18f, 13.5f, tinta, maximo = w - 2 * m, minimo = 10.5f)
     }
-    val lineas = if (y - m - 24 >= 54) 2 else 1
+    // En dos renglones solo si ninguna palabra se parte.
+    val palabras = p.fijo.nombre.split(' ')
+    val lineas = if (y - m - 24 >= 54 && palabras.size > 1 && palabras.all { l.ancho(it, 23f, titulo) <= w - 2 * m }) 2 else 1
     val alto = l.parrafo(p.fijo.nombre, m, 0f, w - 2 * m, 23f, tinta, titulo, lineas, medir = true)
     if (lineas == 1 || alto < 34) l.texto(p.fijo.nombre, m, y - 32, 30f, 24f, tinta, titulo, maximo = w - 2 * m, minimo = 14f)
     else l.parrafo(p.fijo.nombre, m, y - alto - 2, w - 2 * m, 23f, tinta, titulo, lineas)
@@ -425,7 +434,7 @@ internal fun Escena.cambios() {
     val al = ((h - y0 - 10) / lista.size).coerceIn(24f, 42f)
     val tope = lista.maxOf { abs(it.puntos) }.coerceAtLeast(1)
     val nombre = min(w * 0.3f, 120f)
-    val numero = 48f
+    val numero = 58f
     val x0 = 18 + nombre + 8
     val medio = (x0 + w - 18 - numero) / 2
     val brazo = medio - x0
@@ -438,7 +447,7 @@ internal fun Escena.cambios() {
             val an = max(brazo * n / tope, 4f)
             l.caja(if (c.puntos > 0) medio + 1 else medio - 1 - an, y + al / 2 - 7, an, 14f, 4 * factor, t.tono(if (c.puntos > 0) 1 else 8))
         }
-        l.texto(if (n == 0) "Igual" else "${if (c.puntos > 0) "+" else "−"}$n%", w - 18, y, al, 14.5f, if (n == 0) t.gris else t.tinta, fuerte, Lado.DERECHA, numero, 11f)
+        l.texto(if (n == 0) "Igual" else "${if (c.puntos > 0) "+" else "−"}$n pts", w - 18, y, al, 14.5f, if (n == 0) t.gris else t.tinta, fuerte, Lado.DERECHA, numero, 11f)
     }
     descripcion = "Contra $contra: " + lista.joinToString { "${it.habito.nombre} ${if (it.puntos == 0) "igual" else if (it.puntos > 0) "subió ${it.puntos}" else "bajó ${-it.puntos}"}" }
 }
