@@ -239,7 +239,7 @@ fun cuandoTarea(t: Tarea, hoy: Long): String {
 
 /** Menú al mantener presionado un hábito. */
 @Composable
-fun MenuHabito(h: Habito, dia: Long, ir: Ir, alCerrar: () -> Unit) {
+fun MenuHabito(h: Habito, dia: Long, ir: Ir, conHistorial: Boolean = true, alCerrar: () -> Unit) {
     val d = LocalDatos.current
     val accion = recordarAccion()
     val e: DiaHabito = Reglas.evaluar(d, h, dia)
@@ -253,7 +253,7 @@ fun MenuHabito(h: Habito, dia: Long, ir: Ir, alCerrar: () -> Unit) {
     }
     Hoja(alCerrar, h.nombre) {
         fun y(f: () -> Unit): () -> Unit = { alCerrar(); f() }
-        Opcion("barras", "Ver historial", y { ir.detalle(h.id) })
+        if (conHistorial) Opcion("barras", "Ver historial", y { ir.detalle(h.id) })
         if (h.tipo == TipoHabito.MEDIBLE) Opcion("mas", "Registrar otra cantidad", y { ir.a("cantidad/${h.id}") })
         if (h.tipo != TipoHabito.DEJAR) Opcion("cronometro", "Registrar tiempo", y { ir.tiempo(h.id) })
         if (e.valor > 0) Opcion("deshacer", "Deshacer lo último", y { accion(true) { repo.deshacer(h, dia) } })

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,8 +20,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -336,7 +333,6 @@ fun SelectorColor(elegido: Int, modifier: Modifier = Modifier, alElegir: (Int) -
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HojaIconos(elegido: String, tono: Color, sobre: Color, alElegir: (String) -> Unit, alCerrar: () -> Unit) {
     val c = Orbita.colores
@@ -344,17 +340,21 @@ private fun HojaIconos(elegido: String, tono: Color, sobre: Color, alElegir: (St
         Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
             Trazos.PARA_HABITOS.forEach { (tema, iconos) ->
                 Etiqueta(tema, Modifier.padding(top = 10.dp, bottom = 6.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), maxItemsInEachRow = 6) {
-                    iconos.forEach { i ->
-                        val si = i == elegido
-                        Box(
-                            Modifier.widthIn(min = 44.dp).weight(1f).aspectRatio(1.1f).clip(Orbita.formas.r(14)).background(if (si) tono else c.alta)
-                                .clickable { alElegir(i); alCerrar() }.semantics { contentDescription = "Icono $i" },
-                            contentAlignment = Alignment.Center,
-                        ) { Icono(i, tam = 24.dp, color = if (si) sobre else c.tinta) }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    iconos.chunked(6).forEach { fila ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            fila.forEach { i ->
+                                val si = i == elegido
+                                Box(
+                                    Modifier.weight(1f).height(48.dp).clip(Orbita.formas.r(14)).background(if (si) tono else c.alta)
+                                        .clickable { alElegir(i); alCerrar() }.semantics { contentDescription = "Icono $i" },
+                                    contentAlignment = Alignment.Center,
+                                ) { Icono(i, tam = 24.dp, color = if (si) sobre else c.tinta) }
+                            }
+                            // Rellena la última fila para que todos los cuadros midan lo mismo.
+                            repeat(6 - fila.size) { Spacer(Modifier.weight(1f)) }
+                        }
                     }
-                    // Rellena la última fila para que todos los cuadros midan lo mismo.
-                    repeat((6 - iconos.size % 6) % 6) { Spacer(Modifier.widthIn(min = 44.dp).weight(1f).width(44.dp)) }
                 }
             }
         }

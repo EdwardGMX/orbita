@@ -40,7 +40,6 @@ import com.edwardgmx.orbita.datos.Datos
 import com.edwardgmx.orbita.datos.Frecuencia
 import com.edwardgmx.orbita.datos.Habito
 import com.edwardgmx.orbita.datos.TipoHabito
-import com.edwardgmx.orbita.dominio.Estadisticas
 import com.edwardgmx.orbita.dominio.Fechas
 import com.edwardgmx.orbita.dominio.Reglas
 import com.edwardgmx.orbita.dominio.Unidades
@@ -103,7 +102,7 @@ fun PantallaDetalle(ir: Ir, id: Long) {
                     val (cumplidos, tocaban) = cumplidosDelMes(d, h, mes, hoy)
                     Dato("${racha.actual}", "${racha.unidad()} de racha", "Mejor: ${racha.mejor}", sobre, Modifier.weight(1f))
                     Dato(total, "$nombreTotal en ${Fechas.mes(mes)}", null, sobre, Modifier.weight(1f))
-                    Dato("$cumplidos", if (tocaban > 0) "de $tocaban días cumplidos" else "días cumplidos", null, sobre, Modifier.weight(1f))
+                    Dato("$cumplidos", if (tocaban > 0) "de $tocaban ${if (tocaban == 1) "día cumplido" else "días cumplidos"}" else if (cumplidos == 1) "día cumplido" else "días cumplidos", null, sobre, Modifier.weight(1f))
                 }
             }
 
@@ -137,7 +136,7 @@ fun PantallaDetalle(ir: Ir, id: Long) {
             }
         }
     }
-    if (menu) MenuHabito(h, hoy, ir) { menu = false }
+    if (menu) MenuHabito(h, hoy, ir, conHistorial = false) { menu = false }
     editar?.let { dia -> EditarDia(h, dia, ir) { editar = null } }
 }
 
@@ -157,12 +156,19 @@ private fun totalDelMes(d: Datos, h: Habito, mes: LocalDate): Pair<String, Strin
     return when {
         h.tipo == TipoHabito.MEDIBLE && Unidades.esTiempo(h.unidad) -> {
             val s = registros.sumOf { it.valor } * Unidades.de(h.unidad).segundos
-            if (s < 3600) Unidades.numero(Math.round(s / 60).toDouble()) to "minutos" else Unidades.numero(Math.round(s / 360.0) / 10.0) to "horas"
+            tiempoDelMes(Math.round(s))
         }
         h.tipo == TipoHabito.MEDIBLE -> Unidades.numero(registros.sumOf { it.valor }) to h.unidad
-        segundos > 0 -> Estadisticas.horas(segundos).substringBefore(' ') to if (segundos < 3600) "minutos" else "horas"
+        segundos > 0 -> tiempoDelMes(segundos)
         else -> "${registros.size}" to if (registros.size == 1) "vez" else "veces"
     }
+}
+
+/** 1 hora, 1.5 horas o 45 minutos. */
+private fun tiempoDelMes(segundos: Long): Pair<String, String> {
+    val porHoras = segundos >= 3600
+    val n = if (porHoras) Math.round(segundos / 360.0) / 10.0 else Math.round(segundos / 60.0).toDouble()
+    return Unidades.numero(n) to (if (porHoras) "hora" else "minuto") + if (n == 1.0) "" else "s"
 }
 
 private fun cumplidosDelMes(d: Datos, h: Habito, mes: LocalDate, hoy: Long): Pair<Int, Int> {
