@@ -220,4 +220,29 @@ class ReglasTest {
         assertEquals(horas[1], Reglas.proximo(vacio, 700)?.inicio)
         assertNull(Reglas.proximo(vacio, 1439))
     }
+
+    @Test
+    fun `partir un habito en varios horarios no rompe la racha`() {
+        val entero = Habito(id = 1, nombre = "Ejercicio", creado = hoy - 9, modo = ModoHorario.EXACTA, regla = ReglaDia.TODOS)
+        val pasados = (hoy - 9..hoy - 1).map { reg(it, meta = 1.0).copy(necesarios = Registro.POR_CANTIDAD) }
+        val d = datos(entero, pasados, tresHorarios)
+        assertEquals(9, Reglas.racha(d, entero, hoy).actual)
+        assertFalse(Reglas.evaluar(d, entero, hoy).cumplido)
+        // Un día que ya pedía tres horarios y solo tuvo dos sigue sin cumplirse aunque hoy pida menos.
+        val dos = listOf(reg(hoy - 1, tramo = 0), reg(hoy - 1, tramo = 1)).map { it.copy(necesarios = 3) }
+        assertFalse(Reglas.evaluar(datos(entero, dos, tresHorarios.take(2)), entero, hoy - 1).cumplido)
+        assertEquals(2f / 3, Reglas.evaluar(datos(entero, dos, tresHorarios), entero, hoy - 1).progreso)
+    }
+
+    @Test
+    fun `sin meta cualquier cantidad cuenta y ponerle una no cambia el pasado`() {
+        val libre = Habito(id = 1, nombre = "Correr", tipo = TipoHabito.MEDIBLE, unidad = "km", meta = 0.0, creado = hoy - 3)
+        val ayer = reg(hoy - 1, 0.5, meta = Reglas.metaDe(libre))
+        val e = Reglas.evaluar(datos(libre, listOf(ayer)), libre, hoy - 1)
+        assertTrue(e.cumplido)
+        assertEquals(0.0, e.meta)
+        val conMeta = libre.copy(meta = 5.0)
+        assertTrue(Reglas.evaluar(datos(conMeta, listOf(ayer)), conMeta, hoy - 1).cumplido)
+        assertFalse(Reglas.evaluar(datos(conMeta, listOf(reg(hoy, 0.5))), conMeta, hoy).cumplido)
+    }
 }

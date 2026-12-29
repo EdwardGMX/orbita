@@ -99,14 +99,17 @@ data class Registro(
     val valor: Double,
     /** A qué horario del día corresponde. -1 cuando no es de ninguno en particular. */
     val tramo: Int = SIN_TRAMO,
-    /** Meta que tenía el hábito ese día, para que cambiarla no altere el historial. */
+    /** Lo que pedía el hábito ese día, para que editarlo después no cambie el historial ni rompa la racha. */
     val meta: Double = 0.0,
+    /** Horarios que hacían falta ese día, [POR_CANTIDAD] si se decidía por la meta, o 0 si no se sabe. */
+    val necesarios: Int = 0,
     val momento: Long = 0,
     val segundos: Long = 0,
     val inicio: Long = 0,
 ) {
     companion object {
         const val SIN_TRAMO = -1
+        const val POR_CANTIDAD = -1
     }
 }
 

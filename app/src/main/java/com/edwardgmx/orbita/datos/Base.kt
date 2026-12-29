@@ -75,8 +75,8 @@ interface OrbitaDao {
     @Query("DELETE FROM registros WHERE habitoId = :habito AND dia = :dia AND tramo = :tramo")
     suspend fun borrarTramo(habito: Long, dia: Long, tramo: Int)
 
-    @Query("UPDATE registros SET meta = :meta WHERE habitoId = :habito AND dia >= :desde")
-    suspend fun cambiarMeta(habito: Long, desde: Long, meta: Double)
+    @Query("UPDATE registros SET meta = :meta, necesarios = :necesarios WHERE habitoId = :habito AND dia = :dia")
+    suspend fun anotarPedido(habito: Long, dia: Long, meta: Double, necesarios: Int)
 
     @Query("DELETE FROM cambios WHERE habitoId = :habito AND dia = :dia AND tramo = :tramo")
     suspend fun borrarCambio(habito: Long, dia: Long, tramo: Int)
