@@ -117,3 +117,22 @@ jobs:
           name: capturas-android-${{ matrix.api }}
           path: capturas
           retention-days: 14
+      - name: Temporal, capturas chicas en el registro
+        if: always()
+        run: |
+          python3 - <<'P'
+          import base64, glob, io, os, tarfile
+          from PIL import Image
+          b = io.BytesIO()
+          with tarfile.open(fileobj=b, mode="w") as t:
+              for f in sorted(glob.glob("capturas/*.png")):
+                  n = os.path.basename(f)
+                  if n[:2] not in ("20", "22", "26", "27", "77", "78", "79", "80", "07", "50", "51") and not n.startswith("falla"):
+                      continue
+                  i = Image.open(f).convert("RGB"); i.thumbnail((620, 1400))
+                  o = io.BytesIO(); i.save(o, "WEBP", quality=72)
+                  x = tarfile.TarInfo(n[:-3] + "webp"); x.size = o.tell(); o.seek(0); t.addfile(x, o)
+          s = base64.b64encode(b.getvalue()).decode()
+          for k in range(0, len(s), 3000):
+              print("FOTO " + s[k:k + 3000])
+          P

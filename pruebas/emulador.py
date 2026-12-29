@@ -841,9 +841,11 @@ DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "doming
 def nombrar(texto):
     d(description="Nombre").click()
     d.send_keys(texto)
-    time.sleep(0.4)
-    d.press("back")
-    time.sleep(0.4)
+    time.sleep(0.5)
+    # Atrás cierra el teclado, pero si no está abierto sale de la pantalla.
+    if "mInputShown=true" in sh("dumpsys input_method"):
+        d.press("back")
+        time.sleep(0.4)
 
 
 @paso("horarios fijos")
