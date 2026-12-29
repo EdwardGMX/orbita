@@ -131,7 +131,7 @@ jobs:
                   n = os.path.basename(f)
                   if not n.startswith(("88_vidrio_0", "22", "46", "66_inicio_2", "69_widget", "80_chica_01", "54", "53", "64", "falla", "previa")):
                       continue
-                  i = Image.open(f).convert("RGB"); i.thumbnail((700, 1200))
+                  i = Image.open(f).convert("RGBA" if n.startswith("previa") else "RGB"); i.thumbnail((700, 1200))
                   o = io.BytesIO(); i.save(o, "WEBP", quality=86)
                   x = tarfile.TarInfo(n[:-3] + "webp"); x.size = o.tell(); o.seek(0); t.addfile(x, o)
           s = base64.b64encode(b.getvalue()).decode()

@@ -505,7 +505,10 @@ def _():
     revisar("Lun 7:00 am, mar 8:00 am y 5 días más", 8)
     foto("73_detalle_por_dia")
     abrir("plan")
-    d(text=str(int(time.strftime("%d", time.localtime(time.time() + 86400))))).click()
+    # El martes de esta semana, que es el día que se cambió.
+    martes = time.localtime(time.time() + (1 - time.localtime().tm_wday) * 86400)
+    d(text=str(martes.tm_mday)).click()
+    time.sleep(1)
     if time.localtime().tm_wday == 1:
         # Si hoy es martes, la agenda empieza en la hora actual.
         d.swipe_ext("down", scale=0.8)
