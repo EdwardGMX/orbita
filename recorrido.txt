@@ -1,0 +1,18 @@
+BIEN   bienvenida (23 s)
+BIEN   respaldo: recuperar (11 s)
+       lanzador: [('Cancelar', 'android.widget.Button'), ('Agregar a pantalla principal', 'android.widget.Button')]
+       puestos: 5 | instalados: 5
+BIEN   widgets en la pantalla de inicio (327 s)
+       agua: ['1.25'] -> ['1.5']
+BIEN   widgets que se tocan (12 s)
+BIEN   recordatorio de una tarea (34 s)
+apkutils is not installed, install it with 'pip install adbutils[apk]'
+push apk to device: /data/local/tmp/unknown.apk
+install to android system ...
+successfully installed, time used 0.4 seconds
+BIEN   fin de la cuenta regresiva (74 s)
+BIEN   recorrer todo (35 s)
+
+Notas:
+
+0 pasos con falla: ninguno
