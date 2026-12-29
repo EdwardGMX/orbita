@@ -46,6 +46,7 @@ import com.edwardgmx.orbita.ui.LocalAhora
 import com.edwardgmx.orbita.ui.LocalDatos
 import com.edwardgmx.orbita.ui.componentes.BotonGrande
 import com.edwardgmx.orbita.ui.componentes.BotonIcono
+import com.edwardgmx.orbita.ui.componentes.BotonSuave
 import com.edwardgmx.orbita.ui.componentes.DialogoHora
 import com.edwardgmx.orbita.ui.componentes.Encabezado
 import com.edwardgmx.orbita.ui.componentes.Gris
@@ -96,7 +97,7 @@ fun PantallaSesiones(ir: Ir, id: Long, diaPedido: Long?) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             RelojVista(
                 EstadoReloj(
-                    ahora = if (esHoy) ahora.minuto else null, elementos = elementos, centro = centro, sueno = Orbita.ajustes.sueno,
+                    ahora = if (esHoy) ahora.minuto else null, elementos = elementos, centro = centro, sueno = Orbita.ajustes.sueno(dia, eventos),
                     destacados = mios.map { it.clave }.toSet().ifEmpty { setOf("ninguno") },
                     numeros = if (e.tramos.any { it.duracion > 0 }) mios.associate { it.clave to "${orden[it.tramo] ?: ""}" } else emptyMap(),
                 ),
@@ -109,6 +110,7 @@ fun PantallaSesiones(ir: Ir, id: Long, diaPedido: Long?) {
                     }
                 }
             }
+            if (d.registrosDe(h.id, dia).isNotEmpty()) BotonSuave("Corregir las horas registradas", { ir.corregir(h.id, dia) }, Modifier.fillMaxWidth().padding(top = 12.dp))
             if (e.omitido) Gris("Lo omitiste este día. No rompe tu racha.", Modifier.padding(top = 12.dp))
             Spacer(Modifier.height(16.dp))
         }
@@ -137,7 +139,7 @@ private fun FilaTramo(e: DiaHabito, t: Tramo, numero: Int, ahora: Int?, alAbrir:
     val h = e.habito
     val tono = c.tono(h.color)
     val base = e.tramos.sortedBy { it.indice }.map { it.inicio to it.duracion }
-    val cuanto = if (h.tipo == TipoHabito.MEDIBLE) Unidades.aprox(Reglas.porcion(h, base, t.indice), h.unidad) else if (t.duracion > 0) Fechas.duracion(t.duracion) else ""
+    val cuanto = if (h.tipo == TipoHabito.MEDIBLE) Unidades.aprox(Reglas.porcion(h, base, t.indice, e.meta), h.unidad) else if (t.duracion > 0) Fechas.duracion(t.duracion) else ""
     val nota = when {
         t.hecho -> listOf("Hecho", cuanto).filter { it.isNotEmpty() }.joinToString(", ")
         t.omitido -> "Omitido"

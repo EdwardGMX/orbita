@@ -24,6 +24,7 @@ import com.edwardgmx.orbita.datos.minutoActual
 import com.edwardgmx.orbita.dominio.Elemento
 import com.edwardgmx.orbita.dominio.Fechas
 import com.edwardgmx.orbita.dominio.MINUTOS_DIA
+import com.edwardgmx.orbita.dominio.mayuscula
 import com.edwardgmx.orbita.dominio.Reglas
 import com.edwardgmx.orbita.dominio.Unidades
 import com.edwardgmx.orbita.dominio.DiaHabito
@@ -84,7 +85,7 @@ fun recordarEventos(desde: Long, hasta: Long): List<Evento> {
             }
         }
     }
-    return eventos
+    return remember(eventos, aj.suenoActivo, aj.suenoCalendario) { aj.conSueno(eventos) }
 }
 
 /** Ejecuta algo que guarda datos sin detenerlo si la pantalla se cierra. Vibra apenas, si está activado. */
@@ -138,9 +139,9 @@ object Frases {
     )
 
     /** 5 km, 4 días por semana */
-    fun resumen(h: Habito): String {
+    fun resumen(h: Habito, horarios: List<Horario> = emptyList()): String {
         val que = when (h.tipo) {
-            TipoHabito.MEDIBLE -> if (h.meta > 0) Unidades.cantidad(h.meta, h.unidad) else "Cualquier cantidad"
+            TipoHabito.MEDIBLE -> if (h.meta <= 0) "Cualquier cantidad" else if (Reglas.metaPorHorario(h, horarios) != null) "${Fechas.duracion(horarios.sumOf { it.duracion })} a la semana" else Unidades.cantidad(h.meta, h.unidad)
             TipoHabito.SI_NO -> "Sí o no"
             TipoHabito.DEJAR -> "Evitarlo"
         }
@@ -164,7 +165,7 @@ object Frases {
         ModoHorario.LIBRE -> "A cualquier hora"
         ModoHorario.PARTE -> parte(h.parteInicio, h.parteFin)
         ModoHorario.CADA -> "Cada ${Fechas.duracion(h.cadaMin)}, de ${Fechas.hora(h.cadaDesde)} a ${Fechas.hora(h.cadaHasta)}"
-        ModoHorario.EXACTA -> {
+        ModoHorario.EXACTA -> if (Reglas.porDia(horarios)) porDias(horarios) else {
             val l = horarios.sortedBy { it.inicio }
             when (l.size) {
                 0 -> "Sin hora"
@@ -172,6 +173,13 @@ object Frases {
                 else -> "${l.size} horarios: ${l.joinToString(", ") { Fechas.hora(it.inicio) }}"
             }
         }
+    }
+
+    /** Lun 10:00 am, mar 7:00 pm y 2 días más. */
+    private fun porDias(horarios: List<Horario>): String {
+        val dias = horarios.groupBy { it.dia }.toSortedMap().map { (dia, l) -> "${Fechas.nombreDia(dia).take(3)} ${Fechas.hora(l.minOf { it.inicio })}" }
+        val resto = dias.size - 2
+        return (dias.take(if (resto > 0) 2 else 3).joinToString(", ") + if (resto > 0) " y $resto ${if (resto == 1) "día" else "días"} más" else "").mayuscula()
     }
 
     /** En 1 h 26 min, o el día si no es hoy. */

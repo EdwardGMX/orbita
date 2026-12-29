@@ -251,7 +251,7 @@ fun PantallaTarea(ir: Ir, id: Long, diaInicial: Long?, horaInicial: Int?) {
                 Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
                     RelojVista(
                         EstadoReloj(
-                            ahora = null, elementos = otros + muestra, sueno = aj.sueno, destacados = setOf("nueva"),
+                            ahora = null, elementos = otros + muestra, sueno = aj.sueno(diaVisto, eventos), destacados = setOf("nueva"),
                             centro = Centro(Fechas.horaSola(h), if (duracion > 0) "${Fechas.sufijo(h)} ${Fechas.duracion(duracion)}".trim() else Fechas.sufijo(h), titulo.ifBlank { "Tu tarea" }),
                         ),
                         NivelReloj.MEDIO, Modifier.size(236.dp),

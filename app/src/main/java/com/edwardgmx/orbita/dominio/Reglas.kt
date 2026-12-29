@@ -112,6 +112,25 @@ object Reglas {
 
     // --- Horarios ---
 
+    /** Los horarios que valen en un día. Cada día de la semana puede tener los suyos. */
+    fun delDia(horarios: List<Horario>, dia: Long): List<Horario> = delDiaSemana(horarios, Fechas.diaSemana(dia))
+
+    fun delDiaSemana(horarios: List<Horario>, indice: Int): List<Horario> =
+        if (porDia(horarios)) horarios.filter { it.dia == indice } else horarios
+
+    fun porDia(horarios: List<Horario>): Boolean = horarios.any { it.dia != Horario.CADA_DIA }
+
+    /**
+     * Con horas distintas cada día, la meta de un hábito de tiempo es lo que duran los horarios de ese día.
+     * null si la meta es la misma siempre.
+     */
+    fun metaPorHorario(h: Habito, horarios: List<Horario>): Double? {
+        val porUnidad = Unidades.de(h.unidad).segundos
+        if (h.tipo != TipoHabito.MEDIBLE || h.meta <= 0 || h.modo != ModoHorario.EXACTA || porUnidad == 0) return null
+        if (!porDia(horarios) || horarios.any { it.duracion <= 0 }) return null
+        return horarios.sumOf { it.duracion } * 60.0 / porUnidad
+    }
+
     /** Inicio y duración de cada horario, tal como se configuró. */
     fun horariosBase(h: Habito, horarios: List<Horario>): List<Pair<Int, Int>> = when (h.modo) {
         ModoHorario.EXACTA -> horarios.sortedBy { it.inicio }.map { it.inicio to it.duracion }
@@ -125,17 +144,25 @@ object Reglas {
     }
 
     /** Cuánto suma a la meta marcar un horario. Con tiempo usa su duración; si no, reparte la meta. */
-    fun porcion(h: Habito, base: List<Pair<Int, Int>>, indice: Int): Double {
+    fun porcion(h: Habito, base: List<Pair<Int, Int>>, indice: Int, meta: Double = h.meta): Double {
         if (h.tipo != TipoHabito.MEDIBLE) return 1.0
-        if (base.size <= 1) return if (h.meta > 0) h.meta else h.paso
+        if (base.size <= 1) return if (meta > 0) meta else h.paso
         val porUnidad = Unidades.de(h.unidad).segundos
         val duracion = base.getOrNull(indice)?.second ?: 0
         if (porUnidad > 0 && duracion > 0) return duracion * 60.0 / porUnidad
-        return if (h.meta > 0) h.meta / base.size else h.paso
+        return if (meta > 0) meta / base.size else h.paso
     }
 
     /** Lo que se pide en un día. Con meta libre basta cualquier cantidad. */
-    fun metaDe(h: Habito): Double = if (h.tipo != TipoHabito.MEDIBLE) 1.0 else if (h.meta > 0) h.meta else SIN_META
+    fun metaDe(h: Habito, delDia: List<Horario> = emptyList()): Double = when {
+        h.tipo != TipoHabito.MEDIBLE -> 1.0
+        h.meta > 0 -> metaPorHorario(h, delDia) ?: h.meta
+        else -> SIN_META
+    }
+
+    /** La meta de un día para mostrarla, o 0 si es libre. */
+    fun metaVisible(datos: Datos, h: Habito, dia: Long): Double =
+        if (h.tipo != TipoHabito.MEDIBLE || h.meta <= 0) 0.0 else metaDe(h, delDia(datos.horariosDe(h.id), dia))
 
     /** Cuántos horarios hacen falta para que el día cuente, o [Registro.POR_CANTIDAD] si se decide por la meta. */
     fun necesarios(h: Habito, horarios: List<Horario>, registros: List<Registro>, cambios: List<CambioDia>): Int {
@@ -148,8 +175,9 @@ object Reglas {
     // --- Evaluar un día ---
 
     fun evaluar(datos: Datos, h: Habito, dia: Long): DiaHabito =
-        evaluar(h, dia, datos.horariosDe(h.id), datos.registrosDe(h.id, dia), datos.cambiosDe(h.id, dia))
+        evaluar(h, dia, delDia(datos.horariosDe(h.id), dia), datos.registrosDe(h.id, dia), datos.cambiosDe(h.id, dia))
 
+    /** [horarios] son solo los de ese día. */
     fun evaluar(
         h: Habito,
         dia: Long,
@@ -158,7 +186,7 @@ object Reglas {
         cambios: List<CambioDia>,
     ): DiaHabito {
         val valor = registros.sumOf { it.valor }
-        val pedido = registros.lastOrNull { it.meta > 0 }?.meta ?: metaDe(h)
+        val pedido = registros.lastOrNull { it.meta > 0 }?.meta ?: metaDe(h, horarios)
         val meta = if (pedido <= SIN_META) 0.0 else pedido
         val lograda = valor > 0 && valor >= pedido - MARGEN
         val base = horariosBase(h, horarios)

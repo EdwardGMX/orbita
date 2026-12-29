@@ -37,19 +37,17 @@ data class Elemento(
     val duracion: Int get() = fin - inicio
 }
 
-data class Sueno(val activo: Boolean = true, val inicio: Int = 23 * 60, val fin: Int = 7 * 60)
-
 /** Lo que dice el centro del reloj. */
 data class Momento(val hora: Int, val linea: String, val titulo: String, val elemento: Elemento?, val enCurso: Boolean)
 
 object Dia {
-    /** Todo lo del día con hora, en orden. */
-    fun elementos(datos: Datos, eventos: List<Evento>, dia: Long, zona: ZoneId = ZoneId.systemDefault()): List<Elemento> {
+    /** Todo lo del día con hora, en orden. Los eventos para dormir se ven aparte, salvo que se pidan. */
+    fun elementos(datos: Datos, eventos: List<Evento>, dia: Long, zona: ZoneId = ZoneId.systemDefault(), conDormir: Boolean = false): List<Elemento> {
         val salida = mutableListOf<Elemento>()
         val cero = LocalDate.ofEpochDay(dia).atStartOfDay()
 
         for (e in eventos) {
-            if (e.todoElDia) continue
+            if (e.todoElDia || e.dormir && !conDormir) continue
             val a = minutos(cero, e.inicio, zona)
             val b = minutos(cero, e.fin, zona)
             if (a >= MINUTOS_DIA || b <= 0 && a < 0 || b < 0) continue
@@ -67,7 +65,7 @@ object Dia {
             if (!h.enReloj || h.modo == ModoHorario.LIBRE) continue
             val estado = Reglas.evaluar(datos, h, dia)
             if (!estado.toca && !estado.cumplido || estado.omitido) continue
-            val nota = if (h.tipo == TipoHabito.MEDIBLE && h.meta > 0) Unidades.cantidad(h.meta, h.unidad) else ""
+            val nota = if (h.tipo == TipoHabito.MEDIBLE && estado.meta > 0) Unidades.cantidad(estado.meta, h.unidad) else ""
             if (h.modo == ModoHorario.PARTE) {
                 salida += Elemento(
                     clave = "h${h.id}", origen = Origen.HABITO, forma = Forma.FRANJA, titulo = h.nombre,
@@ -136,7 +134,7 @@ object Dia {
         val proximo = elementos.filter { it.clave != e.clave && it.forma != Forma.FRANJA && it.inicio >= e.fin }.minOfOrNull { it.inicio }
         val choca = elementos.any { it.clave != e.clave && it.forma == Forma.BLOQUE && it.inicio < e.fin && it.fin > e.fin }
         if (choca) return 0
-        val dormir = if (sueno.activo && sueno.inicio >= e.fin) sueno.inicio else null
+        val dormir = sueno.hoy(e.fin - 1)?.inicio
         val limite = listOfNotNull(proximo, dormir).minOrNull() ?: return null
         return limite - e.fin
     }

@@ -39,19 +39,19 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.edwardgmx.orbita.datos.CalendarioTelefono
 import com.edwardgmx.orbita.dominio.Elemento
-import com.edwardgmx.orbita.dominio.Fechas
 import com.edwardgmx.orbita.dominio.Forma
 import com.edwardgmx.orbita.dominio.Origen
 import com.edwardgmx.orbita.dominio.Paleta
+import com.edwardgmx.orbita.dominio.mayuscula
 import com.edwardgmx.orbita.orbita
 import com.edwardgmx.orbita.ui.Ir
 import com.edwardgmx.orbita.ui.componentes.BotonGrande
-import com.edwardgmx.orbita.ui.componentes.DialogoHora
 import com.edwardgmx.orbita.ui.componentes.Division
 import com.edwardgmx.orbita.ui.componentes.Encabezado
 import com.edwardgmx.orbita.ui.componentes.Fila
 import com.edwardgmx.orbita.ui.componentes.FilaConInterruptor
 import com.edwardgmx.orbita.ui.componentes.Gris
+import com.edwardgmx.orbita.ui.componentes.Icono
 import com.edwardgmx.orbita.ui.componentes.Interruptor
 import com.edwardgmx.orbita.ui.componentes.Texto
 import com.edwardgmx.orbita.ui.componentes.Titulo
@@ -78,7 +78,6 @@ fun PantallaCalendarios(ir: Ir) {
         negado = !si
         if (si) app.ajustes.cambiar { it.copy(calendario = true) }
     }
-    var hora by remember { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
         Encabezado("Reloj y calendario", ir::atras)
@@ -123,8 +122,11 @@ fun PantallaCalendarios(ir: Ir) {
             Titulo("Tus horas de sueño", 18, Modifier.padding(top = 24.dp, bottom = 2.dp))
             FilaConInterruptor("Mostrar en el reloj", aj.suenoActivo, { si -> app.ajustes.cambiar { it.copy(suenoActivo = si) } })
             if (aj.suenoActivo) {
-                Fila("Me duermo", alTocar = { hora = "inicio" }) { Texto(Fechas.hora(aj.suenoInicio), peso = FontWeight.SemiBold, color = c.acento) }
-                Fila("Me despierto", alTocar = { hora = "fin" }) { Texto(Fechas.hora(aj.suenoFin), peso = FontWeight.SemiBold, color = c.acento) }
+                val noches = (0..6).map { aj.noche(it) }
+                Fila(
+                    if (noches.distinct().size == 1) horasCortas(noches[0]).mayuscula() else "Horas distintas cada noche",
+                    nota = if (aj.suenoCalendario) "También usa los eventos para dormir de tu calendario" else "Cambia las horas de cada noche", alTocar = { ir.a("sueno") },
+                ) { Icono("adelante", tam = 20.dp, color = c.gris) }
             }
 
             Titulo("Qué significa cada marca", 18, Modifier.padding(top = 24.dp, bottom = 8.dp))
@@ -139,10 +141,6 @@ fun PantallaCalendarios(ir: Ir) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { repeat(5) { Box(Modifier.size(4.dp).clip(Orbita.formas.r(2)).background(c.gris)) } }
             }
         }
-    }
-    when (hora) {
-        "inicio" -> DialogoHora("¿A qué hora te duermes?", aj.suenoInicio, { m -> app.ajustes.cambiar { it.copy(suenoInicio = m) } }, { hora = null })
-        "fin" -> DialogoHora("¿A qué hora despiertas?", aj.suenoFin, { m -> app.ajustes.cambiar { it.copy(suenoFin = m) } }, { hora = null })
     }
 }
 

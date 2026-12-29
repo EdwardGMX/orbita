@@ -1,7 +1,9 @@
 package com.edwardgmx.orbita.datos
 
 import android.content.Context
+import com.edwardgmx.orbita.dominio.Noche
 import com.edwardgmx.orbita.dominio.Sueno
+import com.edwardgmx.orbita.dominio.Suenos
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,6 +29,10 @@ data class Ajustes(
     val suenoActivo: Boolean = true,
     val suenoInicio: Int = 23 * 60,
     val suenoFin: Int = 7 * 60,
+    /** Una noche por día de la semana, de lunes a domingo. Vacía cuando todas son iguales. */
+    val suenoNoches: List<Noche> = emptyList(),
+    /** Usar los eventos para dormir del calendario, los días que haya. */
+    val suenoCalendario: Boolean = false,
     /** 0 es lunes y 6 es domingo. */
     val inicioSemana: Int = 0,
     val calendario: Boolean = true,
@@ -39,7 +45,15 @@ data class Ajustes(
     val categorias: List<String> = emptyList(),
     val unidades: List<String> = emptyList(),
 ) {
-    val sueno: Sueno get() = Sueno(suenoActivo, suenoInicio, suenoFin)
+    /** La noche que empieza un día de la semana: 0 es lunes. */
+    fun noche(indice: Int): Noche = suenoNoches.getOrNull(indice) ?: Noche.de(suenoInicio, suenoFin)
+
+    /** Las horas de sueño que se ven en un día. */
+    fun sueno(dia: Long, eventos: List<Evento> = emptyList()): Sueno = if (suenoActivo) Suenos.de(::noche, dia, eventos) else Sueno.NADA
+
+    /** Señala los eventos para dormir, si la persona pidió usarlos. */
+    fun conSueno(eventos: List<Evento>): List<Evento> =
+        if (!suenoActivo || !suenoCalendario) eventos else eventos.map { if (Suenos.esDormir(it)) it.copy(dormir = true) else it }
 
     companion object {
         val CATEGORIAS = listOf("Salud", "Estudio", "Trabajo", "Casa", "Dinero", "Social", "Arte")

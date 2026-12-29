@@ -52,6 +52,7 @@ import com.edwardgmx.orbita.dominio.Elemento
 import com.edwardgmx.orbita.dominio.Estadisticas
 import com.edwardgmx.orbita.dominio.Fechas
 import com.edwardgmx.orbita.dominio.Reglas
+import com.edwardgmx.orbita.dominio.Sueno
 import com.edwardgmx.orbita.reloj.ColoresReloj
 import com.edwardgmx.orbita.reloj.NivelReloj
 import com.edwardgmx.orbita.ui.Frases
@@ -117,7 +118,7 @@ fun PantallaHoy(ir: Ir) {
                 Seccion.RELOJ -> ancho("reloj") {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         RelojVista(
-                            relojDeHoy(elementos, ahora.minuto, aj.reloj12, aj.sueno, c.oscuro), NivelReloj.MEDIO,
+                            relojDeHoy(elementos, ahora.minuto, aj.reloj12, aj.sueno(ahora.dia, eventos), c.oscuro), NivelReloj.MEDIO,
                             Modifier.widthIn(max = 300.dp).fillMaxWidth(0.84f).clip(CircleShape), alTocar = { ir.a("reloj") },
                         )
                     }
@@ -137,7 +138,7 @@ fun PantallaHoy(ir: Ir) {
                     }
                 }
                 Seccion.SIGUIENTE -> Dia.siguiente(elementos, ahora.minuto)?.let { sig ->
-                    ancho("siguiente") { TarjetaSiguiente(sig, elementos, ahora.minuto, Modifier.clip(Orbita.formas.r(26)).clickable { ir.a("reloj") }) }
+                    ancho("siguiente") { TarjetaSiguiente(sig, elementos, aj.sueno(ahora.dia, eventos), ahora.minuto, Modifier.clip(Orbita.formas.r(26)).clickable { ir.a("reloj") }) }
                 }
                 Seccion.TAREAS -> {
                     val pendientes = d.tareas.filter { !it.hecha && it.dia != null && it.dia <= ahora.dia }
@@ -180,10 +181,10 @@ private fun LazyGridScope.ancho(clave: String, contenido: @Composable () -> Unit
 
 /** Lo que sigue, con cuánto falta, cuánto dura y el rato libre que queda después. */
 @Composable
-fun TarjetaSiguiente(e: Elemento, todos: List<Elemento>, ahora: Int, modifier: Modifier = Modifier) {
+fun TarjetaSiguiente(e: Elemento, todos: List<Elemento>, sueno: Sueno, ahora: Int, modifier: Modifier = Modifier) {
     val fondo = Color(ColoresReloj.OSCURO.bloque(e))
     val tinta = Color(0xFF0B1720)
-    val libre = Dia.libreDespues(todos, e, Orbita.ajustes.sueno)
+    val libre = Dia.libreDespues(todos, e, sueno)
     Column(modifier.fillMaxWidth().clip(Orbita.formas.r(26)).background(fondo).padding(horizontal = 16.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Titulo(e.titulo, 22, Modifier.weight(1f), color = tinta, lineas = 1)

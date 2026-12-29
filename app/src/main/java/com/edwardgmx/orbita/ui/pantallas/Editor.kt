@@ -46,11 +46,13 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import com.edwardgmx.orbita.datos.Ajustes
+import com.edwardgmx.orbita.datos.Frecuencia
 import com.edwardgmx.orbita.datos.Habito
 import com.edwardgmx.orbita.datos.Horario
 import com.edwardgmx.orbita.datos.ModoHorario
 import com.edwardgmx.orbita.datos.TipoHabito
 import com.edwardgmx.orbita.dominio.Paleta
+import com.edwardgmx.orbita.dominio.Reglas
 import com.edwardgmx.orbita.dominio.Trazos
 import com.edwardgmx.orbita.dominio.Unidades
 import com.edwardgmx.orbita.orbita
@@ -107,6 +109,29 @@ class EditorVM : ViewModel() {
     fun ponerHorarios(l: List<Horario>) {
         borrador = borrador.copy(horarios = l.sortedBy { it.inicio })
     }
+
+    val porDia: Boolean get() = borrador.h.modo == ModoHorario.EXACTA && Reglas.porDia(borrador.horarios)
+
+    /** Copia el horario actual a cada día que toca, para cambiarlos por separado; o deja el del primer día en todos. */
+    fun separarDias(si: Boolean) {
+        val (h, l) = borrador
+        if (si == Reglas.porDia(l)) return
+        if (si) {
+            val dias = if (h.frecuencia == Frecuencia.DIAS) h.dias else Habito.TODOS_LOS_DIAS
+            val nuevos = (0..6).filter { (dias shr it) and 1 == 1 }.flatMap { dia -> l.map { it.copy(id = 0, dia = dia) } }
+            borrador = Borrador(h.copy(frecuencia = Frecuencia.DIAS, dias = dias), nuevos.sortedBy { it.inicio })
+        } else {
+            val primero = l.minOf { it.dia }
+            ponerHorarios(l.filter { it.dia == primero }.map { it.copy(id = 0, dia = Horario.CADA_DIA) })
+        }
+    }
+
+    /** Cambia los horarios de uno o varios días de la semana. Un día sin horarios es de descanso. */
+    fun ponerDias(dias: List<Int>, l: List<Horario>) {
+        val nuevos = borrador.horarios.filter { it.dia !in dias } + dias.flatMap { dia -> l.map { it.copy(id = 0, dia = dia) } }
+        if (nuevos.isEmpty()) return
+        borrador = Borrador(borrador.h.copy(frecuencia = Frecuencia.DIAS, dias = nuevos.map { 1 shl it.dia }.distinct().sum()), nuevos.sortedBy { it.inicio })
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -161,7 +186,7 @@ fun PantallaEditor(ir: Ir, vm: EditorVM) {
                             }
                         },
                     )
-                    Texto(Frases.resumen(h), tam = 14, peso = FontWeight.Medium, color = sobre, lineas = 1)
+                    Texto(Frases.resumen(h, vm.borrador.horarios), tam = 14, peso = FontWeight.Medium, color = sobre, lineas = 1)
                 }
             }
 
@@ -202,6 +227,7 @@ fun PantallaEditor(ir: Ir, vm: EditorVM) {
                         alTocarValor = { dialogo = "meta" }, descripcion = "meta",
                     )
                 }
+                if (Reglas.metaPorHorario(h, vm.borrador.horarios) != null) Gris("Como tiene horas distintas cada día, la meta es lo que dura ese día.")
                 FilaAjuste("Cada toque suma") {
                     val u = Unidades.de(h.unidad)
                     Ajustador(

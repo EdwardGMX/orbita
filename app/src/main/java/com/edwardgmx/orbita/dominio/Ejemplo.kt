@@ -10,6 +10,8 @@ import com.edwardgmx.orbita.datos.Registro
 import com.edwardgmx.orbita.datos.ReglaDia
 import com.edwardgmx.orbita.datos.Tarea
 import com.edwardgmx.orbita.datos.TipoHabito
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlin.random.Random
 
 /** Hábitos sugeridos para empezar, y datos de muestra para las vistas previas y las pruebas. */
@@ -54,19 +56,24 @@ object Ejemplo {
         val azar = Random(7)
         val constancia = mapOf(1L to 0.85, 2L to 0.8, 3L to 0.7, 4L to 0.6, 5L to 0.55, 6L to 0.9)
         val registros = mutableListOf<Registro>()
-        fun poner(h: Habito, dia: Long, valor: Double, tramo: Int = -1, segundos: Long = 0) {
-            registros += Registro(registros.size + 1L, h.id, dia, valor, tramo, if (h.tipo == TipoHabito.MEDIBLE) h.meta else 0.0, segundos = segundos)
+        fun poner(h: Habito, dia: Long, valor: Double, tramo: Int = -1, segundos: Long = 0, minuto: Int = 0) {
+            // Lo de hoy no lleva hora, para no depender de cuándo se genere.
+            val ms = if (minuto > 0 && dia < hoy) LocalDate.ofEpochDay(dia).atTime(minuto / 60, minuto % 60).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() else 0
+            registros += Registro(
+                registros.size + 1L, h.id, dia, valor, tramo, if (h.tipo == TipoHabito.MEDIBLE) h.meta else 0.0,
+                momento = ms, segundos = segundos, inicio = if (segundos > 0) ms else 0,
+            )
         }
         for (dia in inicio until hoy) for (h in habitos) {
             if (!Reglas.toca(h, dia)) continue
             val bien = azar.nextDouble() < constancia.getValue(h.id) || dia >= hoy - 4 && h.id != 5L
             when {
                 h.id == 3L -> {
-                    poner(h, dia, 1.0, 0, 3600)
-                    if (bien) poner(h, dia, 1.0, 1, 3600)
+                    poner(h, dia, 1.0, 0, 3600, 600 + azar.nextInt(0, 6) * 5)
+                    if (bien) poner(h, dia, 1.0, 1, 3600, 1080)
                 }
-                h.id == 4L -> if (bien) poner(h, dia, 20.0, 0, 1200)
-                h.tipo == TipoHabito.MEDIBLE -> poner(h, dia, if (bien) h.meta else Math.round(h.meta * azar.nextDouble(0.2, 0.8) / h.paso) * h.paso)
+                h.id == 4L -> if (bien) poner(h, dia, 20.0, 0, 1200, 1170)
+                h.tipo == TipoHabito.MEDIBLE -> poner(h, dia, if (bien) h.meta else Math.round(h.meta * azar.nextDouble(0.2, 0.8) / h.paso) * h.paso, minuto = if (h.id == 5L) 1290 else azar.nextInt(8, 20) * 60)
                 bien -> poner(h, dia, 1.0, if (h.id == 1L) 0 else -1)
             }
         }

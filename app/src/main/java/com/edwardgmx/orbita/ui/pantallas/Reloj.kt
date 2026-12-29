@@ -76,16 +76,17 @@ fun PantallaReloj(ir: Ir) {
     val esHoy = corrido == 0L
     val eventos = recordarEventos(dia, dia + 1)
     val elementos = remember(d, eventos, dia) { Dia.conManana(d, eventos, dia) }
+    val sueno = remember(aj, eventos, dia) { aj.sueno(dia, eventos) }
     var elegida by remember(dia) { mutableStateOf<String?>(null) }
 
     val pendientes = if (esHoy) Dia.pendientes(elementos, ahora.minuto) else elementos.filter { it.inicio < MINUTOS_DIA }
     val principal = elementos.firstOrNull { it.clave == elegida }
         ?: if (esHoy) Dia.enCurso(elementos, ahora.minuto) ?: Dia.siguiente(elementos, ahora.minuto) else null
-    val estado = if (esHoy) relojDeHoy(elementos, ahora.minuto, aj.reloj12, aj.sueno, c.oscuro, elegido = elegida)
+    val estado = if (esHoy) relojDeHoy(elementos, ahora.minuto, aj.reloj12, sueno, c.oscuro, elegido = elegida)
     else {
         val n = elementos.count { it.inicio < MINUTOS_DIA && it.forma != Forma.FRANJA }
         EstadoReloj(
-            ahora = null, elementos = elementos, modo12 = aj.reloj12, sueno = aj.sueno, elegido = elegida,
+            ahora = null, elementos = elementos, modo12 = aj.reloj12, sueno = sueno, elegido = elegida,
             centro = Centro(Fechas.muyCorta(dia), if (n == 0) "Día libre" else if (n == 1) "1 cosa con hora" else "$n cosas con hora"),
         )
     }
@@ -106,12 +107,12 @@ fun PantallaReloj(ir: Ir) {
         Column(Modifier.padding(horizontal = 16.dp).padding(top = 10.dp, bottom = 24.dp)) {
             if (principal != null) {
                 TarjetaSiguiente(
-                    principal, elementos, if (esHoy) ahora.minuto else -1,
+                    principal, elementos, sueno, if (esHoy) ahora.minuto else -1,
                     Modifier.clip(Orbita.formas.r(26)).clickable { abrirElemento(principal, d.habito(principal.refId)?.let { Reglas.evaluar(d, it, dia).varios } == true, d, ir) },
                 )
             }
             if (elementos.isEmpty()) Vacio("reloj", "Nada con hora", "Pon hora a un hábito o a una tarea, o conecta tu calendario, y lo verás aquí.", accion = "Conectar calendario", alTocar = { ir.a("calendarios") })
-            Seguidos(pendientes.filter { it.clave != principal?.clave }, principal, if (esHoy) ahora.minuto else null, aj.sueno.inicio.takeIf { aj.suenoActivo }) { e ->
+            Seguidos(pendientes.filter { it.clave != principal?.clave }, principal, if (esHoy) ahora.minuto else null, sueno.hoy(if (esHoy) ahora.minuto else MINUTOS_DIA / 2)?.inicio) { e ->
                 if (e.origen == Origen.EVENTO) elegida = e.clave
                 else abrirElemento(e, d.habito(e.refId)?.let { Reglas.evaluar(d, it, dia).varios } == true, d, ir)
             }
@@ -146,7 +147,7 @@ private fun Seguidos(lista: List<Elemento>, primero: Elemento?, ahora: Int?, dor
         if (e.forma != Forma.FRANJA) fin = maxOf(fin ?: e.fin, e.fin)
         FilaElemento(e, Color(colores.marca(e)), ahora, Modifier.clickable { alTocar(e) })
     }
-    if (dormir != null && (ahora == null || ahora < dormir) && (lista.isNotEmpty() || primero != null)) {
+    if (dormir != null && (lista.isNotEmpty() || primero != null)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(20.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(14.dp, 34.dp).clip(RoundedCornerShape(7.dp)).background(c.borde)) }
             Spacer(Modifier.width(12.dp))

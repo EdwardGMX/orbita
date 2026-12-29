@@ -222,19 +222,12 @@ class PintorReloj(private val letras: LetrasPintor) {
             e.ahora?.let { ahora ->
                 val inicio = when {
                     e.modo12 -> desde
-                    e.sueno.activo && e.sueno.fin < ahora -> e.sueno.fin
-                    else -> 0
+                    else -> e.sueno.despertar(ahora) ?: 0
                 }
                 arco(inicio.toFloat(), ahora.toFloat(), if (completo) 96f else 165f, 2.5f, t.tinta, redondo = true)
             }
             arco(0f, 360f / gradosPorMinuto, m.radio, m.ancho, t.pista)
-            if (!e.sueno.activo) return
-            val a = e.sueno.inicio
-            val b = if (e.sueno.fin <= a) e.sueno.fin + MINUTOS_DIA else e.sueno.fin
-            if (!e.modo12) arco(a.toFloat(), b.toFloat(), m.radio, m.ancho, t.noche)
-            else for (d in intArrayOf(-MINUTOS_DIA, 0, MINUTOS_DIA)) {
-                arco(max(a + d, desde).toFloat(), min(b + d, hasta).toFloat(), m.radio, m.ancho, t.noche)
-            }
+            for (n in e.sueno.noches) arco(max(n.inicio, desde).toFloat(), min(n.fin, hasta).toFloat(), m.radio, m.ancho, t.noche)
         }
 
         fun bloques() {
@@ -367,10 +360,7 @@ class PintorReloj(private val letras: LetrasPintor) {
             val ahora = e.ahora ?: return
             val hitos = visibles.filter { it.forma != Forma.FRANJA && it.fin > ahora || it.forma == Forma.PUNTO && it.inicio > ahora }
                 .map { Triple(it.inicio, it.fin, it as Elemento?) }.toMutableList()
-            if (e.sueno.activo) {
-                val dormir = if (e.sueno.inicio > ahora) e.sueno.inicio else e.sueno.inicio + MINUTOS_DIA
-                if (dormir < hasta) hitos += Triple(dormir, dormir, null)
-            }
+            e.sueno.proximo(ahora)?.let { dormir -> if (dormir < hasta) hitos += Triple(dormir, dormir, null) }
             hitos.sortBy { it.first }
             var libreDesde = ahora
             var primero = true

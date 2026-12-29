@@ -81,9 +81,9 @@ jobs:
           - api: 34
             pasos: ""
           - api: 28
-            pasos: "humo,respaldo: recuperar,recorrer todo"
+            pasos: "actualizar sin perder nada,humo,respaldo: recuperar,horas distintas por día,corregir un día,recorrer todo"
           - api: 36
-            pasos: "bienvenida,respaldo: recuperar,widgets en la pantalla de inicio,widgets que se tocan,recordatorio de una tarea,fin de la cuenta regresiva,recorrer todo"
+            pasos: "actualizar sin perder nada,bienvenida,respaldo: recuperar,horas distintas por día,sueño por día,corregir un día,mediciones,avances,widgets en la pantalla de inicio,widgets que se tocan,recordatorio de una tarea,fin de la cuenta regresiva,recorrer todo"
     env:
       PASOS: ${{ matrix.pasos }}
     steps:
@@ -93,6 +93,8 @@ jobs:
           name: orbita
           path: salida
       - run: pip install uiautomator2
+      - name: Traer una versión anterior, para probar que al actualizar no se pierde nada
+        run: curl -fsSL -o anterior.apk https://github.com/${{ github.repository }}/releases/download/v1.0.17/orbita.apk
       - name: Permitir la aceleración del emulador
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

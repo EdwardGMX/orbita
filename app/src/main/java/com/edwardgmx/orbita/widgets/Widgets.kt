@@ -46,7 +46,7 @@ object Widgets {
         val aj = app.ajustes.valor
         val dia = hoy()
         Fechas.formato24 = android.text.format.DateFormat.is24HourFormat(app)
-        val eventos = if (aj.calendario) app.calendario.eventos(dia, dia + 1, aj.calendariosOcultos) else emptyList()
+        val eventos = if (aj.calendario) aj.conSueno(app.calendario.eventos(dia, dia + 1, aj.calendariosOcultos)) else emptyList()
         return DatosWidget(app.repo.datos.value?.takeIf { enMemoria } ?: app.repo.foto(), eventos, dia, minutoActual(), aj, app.cronometro.estado.value)
     }
 

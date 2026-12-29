@@ -27,6 +27,8 @@ evento() { # título, día relativo, inicio HH:MM, fin HH:MM, color
   A=$(date -d "$(date +%F) $3 $2 day" +%s)000; B=$(date -d "$(date +%F) $4 $2 day" +%s)000
   adb shell "content insert --uri content://com.android.calendar/events --bind calendar_id:i:$CAL --bind title:s:'$1' --bind dtstart:l:$A --bind dtend:l:$B --bind eventTimezone:s:America/Mexico_City --bind eventColor:i:$5"
 }
+evento "Dormir" 0 "00:00" "08:00" -9079071
+evento "Dormir" 1 "00:00" "08:00" -9079071
 evento "Junta de equipo" 0 "09:00" "10:00" -12627531
 evento "Café con Luis" 0 "16:00" "17:30" -16540699
 evento "Cena familiar" 0 "20:30" "22:00" -765666

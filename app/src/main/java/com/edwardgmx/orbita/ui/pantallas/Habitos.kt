@@ -107,7 +107,7 @@ fun PantallaHabitos(ir: Ir) {
                         CuadroIcono(h)
                         Column(Modifier.weight(1f)) {
                             Texto(h.nombre, peso = FontWeight.SemiBold, lineas = 1)
-                            Gris(Frases.resumen(h), tam = 13, lineas = 1)
+                            Gris(Frases.resumen(h, d.horariosDe(h.id)), tam = 13, lineas = 1)
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Titulo("${racha.actual}", 20, color = if (racha.actual > 0) c.tono(h.color) else c.gris)

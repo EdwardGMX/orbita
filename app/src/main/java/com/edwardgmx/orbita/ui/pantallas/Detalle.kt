@@ -41,6 +41,7 @@ import com.edwardgmx.orbita.datos.Frecuencia
 import com.edwardgmx.orbita.datos.Habito
 import com.edwardgmx.orbita.datos.TipoHabito
 import com.edwardgmx.orbita.dominio.Fechas
+import com.edwardgmx.orbita.dominio.Mediciones
 import com.edwardgmx.orbita.dominio.Reglas
 import com.edwardgmx.orbita.dominio.Unidades
 import com.edwardgmx.orbita.dominio.mayuscula
@@ -52,6 +53,7 @@ import com.edwardgmx.orbita.ui.componentes.BarraVista
 import com.edwardgmx.orbita.ui.componentes.Barras
 import com.edwardgmx.orbita.ui.componentes.BotonGrande
 import com.edwardgmx.orbita.ui.componentes.BotonIcono
+import com.edwardgmx.orbita.ui.componentes.BotonSuave
 import com.edwardgmx.orbita.ui.componentes.Gris
 import com.edwardgmx.orbita.ui.componentes.IconosDeEstado
 import com.edwardgmx.orbita.ui.componentes.Texto
@@ -95,7 +97,7 @@ fun PantallaDetalle(ir: Ir, id: Long) {
                     BotonIcono("menu", "Más opciones", { menu = true }, color = sobre, grosor = 2.6f)
                 }
                 Titulo(h.nombre, 30, Modifier.padding(top = 4.dp), color = sobre)
-                Texto(Frases.resumen(h), tam = 15, peso = FontWeight.Medium, color = sobre)
+                Texto(Frases.resumen(h, d.horariosDe(h.id)), tam = 15, peso = FontWeight.Medium, color = sobre)
                 Texto(Frases.cuando(h, d.horariosDe(h.id)), tam = 14, color = sobre.copy(alpha = 0.85f), lineas = 2)
                 Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     val (total, nombreTotal) = totalDelMes(d, h, mes)
@@ -112,11 +114,15 @@ fun PantallaDetalle(ir: Ir, id: Long) {
                     BotonIcono("atras", "Mes anterior", { atras++ }, icono = 18.dp)
                     BotonIcono("adelante", "Mes siguiente", { atras-- }, icono = 18.dp, activo = atras > 0)
                 }
-                Mes(d, h, mes, hoy, aj.inicioSemana) { editar = it }
+                Mes(d, h, mes, hoy, aj.inicioSemana) { dia ->
+                    val medido = h.tipo == TipoHabito.MEDIBLE || d.registrosDe(h.id, dia).any { it.segundos > 0 }
+                    if (medido && !Reglas.evaluar(d, h, dia).varios) ir.corregir(h.id, dia) else editar = dia
+                }
                 Gris("Toca un día para corregirlo.", Modifier.padding(top = 8.dp), tam = 13)
 
                 Titulo(tituloSemana(d, h, hoy), 18, Modifier.padding(top = 20.dp, bottom = 8.dp))
                 Barras(barrasSemana(d, h, hoy, tono, c.parcial(h.color)), 122.dp)
+                if (Mediciones.medidos(d).any { it.id == h.id }) BotonSuave("Ver mediciones a lo largo del tiempo", { ir.mediciones(h.id) }, Modifier.fillMaxWidth().padding(top = 18.dp))
                 Spacer(Modifier.height(20.dp))
             }
         }

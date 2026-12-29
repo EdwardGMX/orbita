@@ -1,4 +1,5 @@
 """Usa la app como lo haría una persona, en un Android simulado, y guarda capturas de cada pantalla."""
+import glob
 import os
 import re
 import subprocess
@@ -14,6 +15,7 @@ SOLO = sys.argv[2].split(",") if len(sys.argv) > 2 and sys.argv[2] else []
 os.makedirs(SALIDA, exist_ok=True)
 # Pasos que solo se corren si se piden por nombre.
 APARTE = {"humo", "recorrer todo"}
+NUEVA = glob.glob("salida/*release.apk")[0]
 fallas, notas = [], []
 
 
@@ -127,6 +129,59 @@ def paso(nombre):
     return deco
 
 
+def recuperar():
+    adb("push", "app/build/orbita-ejemplo.json", "/sdcard/Download/orbita-ejemplo.json")
+    sh("content call --uri content://media/ --method scan_volume --arg external_primary")
+    abrir("respaldo")
+    tocar("Elegir archivo")
+    time.sleep(2.5)
+    if not hay("orbita-ejemplo.json", 4):
+        menu = d(descriptionMatches="(?i)(mostrar ra.ces|show roots)")
+        if menu.exists:
+            menu.click()
+            time.sleep(0.8)
+        d(textMatches="(?i)(descargas|downloads)").click()
+    tocar("orbita-ejemplo.json", 10)
+    revisar("¿Usar este respaldo?", 10)
+    foto("18_confirmar_respaldo")
+    tocar("Usar respaldo")
+    revisar("Listo, tus datos están de vuelta.", 12)
+
+
+@paso("actualizar sin perder nada")
+def _():
+    """Instala una versión anterior, le pone datos y encima instala la nueva, como lo haría cualquiera."""
+    adb("uninstall", APP)
+    r = adb("install", "anterior.apk")
+    if "Success" not in r:
+        raise AssertionError(f"no se instaló la versión anterior: {r}")
+    abrir()
+    tocar("Empezar", 20)
+    tocar("Continuar")
+    tocar("Empezar sin hábitos")
+    recuperar()
+    abrir("hoy")
+    revisar("1 de 2, sigue 6:00 pm", 10)
+    tocar("Sumar 250 ml a Agua")
+    revisar("1.5 de 2.5 L")
+    abrir("detalle/3")
+    revisar("días de racha", 8)
+    antes = re.findall(r'text="([^"]+)"', d.dump_hierarchy())
+    r = adb("install", "-r", NUEVA)
+    if "Success" not in r:
+        raise AssertionError(f"no se actualizó: {r}")
+    abrir("hoy")
+    revisar("1 de 2, sigue 6:00 pm", 12)
+    revisar("1.5 de 2.5 L")
+    foto("00_actualizada")
+    abrir("detalle/3")
+    revisar("días de racha", 8)
+    ahora = re.findall(r'text="([^"]+)"', d.dump_hierarchy())
+    faltan = [t for t in antes if t not in ahora and not re.match(r"\d+:\d\d", t)]
+    if faltan:
+        raise AssertionError(f"cambió algo del historial: {faltan}")
+
+
 @paso("bienvenida")
 def _():
     sh(f"pm clear {APP}")
@@ -237,22 +292,7 @@ def _():
 
 @paso("respaldo: recuperar")
 def _():
-    adb("push", "app/build/orbita-ejemplo.json", "/sdcard/Download/orbita-ejemplo.json")
-    sh("content call --uri content://media/ --method scan_volume --arg external_primary")
-    abrir("respaldo")
-    tocar("Elegir archivo")
-    time.sleep(2.5)
-    if not hay("orbita-ejemplo.json", 4):
-        menu = d(descriptionMatches="(?i)(mostrar ra.ces|show roots)")
-        if menu.exists:
-            menu.click()
-            time.sleep(0.8)
-        d(textMatches="(?i)(descargas|downloads)").click()
-    tocar("orbita-ejemplo.json", 10)
-    revisar("¿Usar este respaldo?", 10)
-    foto("18_confirmar_respaldo")
-    tocar("Usar respaldo")
-    revisar("Listo, tus datos están de vuelta.", 12)
+    recuperar()
 
 
 @paso("hoy")
@@ -393,6 +433,104 @@ def _():
     foto("48_avances_semana")
     tocar("Año")
     foto("49_avances_anio")
+
+
+@paso("horas distintas por día")
+def _():
+    abrir("detalle/1")
+    tocar("Editar", 10)
+    bajar_hasta("Cuándo")
+    tocar("Cuándo")
+    bajar_hasta("Horas distintas cada día")
+    d(description="Horas distintas cada día").click()
+    revisar("Descanso", 8)
+    foto("73_por_dia")
+    d(text="mar").click()
+    revisar("Martes")
+    for _ in range(4):
+        tocar("Empieza, 15 minutos más")
+    revisar("8:00 am, 45m")
+    d(text="dom").click()
+    tocar("Sí toca este día")
+    tocar("Dura, 15 minutos más")
+    foto("73_por_dia_cambiado")
+    tocar("Listo")
+    foto("73_editor_por_dia")
+    d(textStartsWith="Guardar").click()
+    revisar("Lun 7:00 am, mar 8:00 am y 5 días más", 8)
+    foto("73_detalle_por_dia")
+    abrir("plan")
+    d(text=str(int(time.strftime("%d", time.localtime(time.time() + 86400))))).click()
+    revisar("8:00 am")
+    foto("73_plan_martes")
+
+
+@paso("sueño por día")
+def _():
+    abrir("reloj")
+    foto("74_reloj_doble")
+    abrir("calendarios")
+    bajar_hasta("Cambia las horas de cada noche")
+    tocar("Cambia las horas de cada noche")
+    revisar("Tus horas de sueño")
+    d(text="sáb").click()
+    revisar("Noche del sábado")
+    for _ in range(4):
+        tocar("Me duermo, 15 minutos más")
+    revisar("12:00 am")
+    foto("74_sueno")
+    d(description="Tomarlas de mi calendario").click()
+    revisar("Usa tu evento «Dormir», así se ve una sola vez")
+    foto("74_sueno_calendario")
+    abrir("reloj")
+    time.sleep(1)
+    foto("74_reloj_una_vez")
+
+
+@paso("corregir un día")
+def _():
+    abrir("corregir/4")
+    revisar("No hay nada registrado este día.", 10)
+    tocar("Agregar otro rato")
+    revisar("Meta de 20 min cumplida")
+    tocar("Empezó, 5 minutos menos")
+    revisar("35 min")
+    foto("75_corregir")
+    tocar("Guardar")
+    time.sleep(1)
+    abrir("corregir/4")
+    revisar("35 min", 8)
+    abrir("corregir/3")
+    revisar("10:00 a 11:00 am", 8)
+    tocar("Terminó, 5 minutos más")
+    revisar("1 h 5 min")
+    foto("75_corregir_sesion")
+    atras()
+    revisar("¿Salir sin guardar?")
+    tocar("Salir")
+    abrir("corregir/2")
+    revisar("Agregar cantidad", 8)
+    foto("75_corregir_cantidad")
+
+
+@paso("mediciones")
+def _():
+    abrir("mediciones?habito=3")
+    revisar("A qué hora lo haces", 10)
+    foto("76_mediciones_mes")
+    tocar("Semana")
+    foto("76_mediciones_semana")
+    tocar("Año")
+    foto("76_mediciones_anio")
+    tocar("Agua")
+    tocar("Mes")
+    d.click(0.3, 0.45)
+    foto("76_mediciones_agua")
+    tocar("Ver cada registro")
+    revisar("Agregar un registro")
+    foto("76_registros_agua")
+    tocar("Todo")
+    foto("76_registros")
 
 
 @paso("personalizar")
@@ -671,6 +809,7 @@ def _():
         "detalle/3": "Toca un día para corregirlo.", "sesiones/3": "Omitir", "cantidad/2": "de 2.5 L", "tiempo?habito=3": "Cronómetro",
         "tarea?id=1": "Guardar tarea", "personalizar": "Color principal", "calendarios": "Reloj y calendario", "recordatorios": "Recordatorios",
         "respaldo": "Respaldo", "archivados": "Hábitos archivados", "widgets": "Reloj y agenda", "nuevo": "Nuevo hábito",
+        "sueno": "Me despierto", "mediciones": "A qué hora lo haces", "registros": "Agregar un registro", "corregir/3": "Guardar",
     }
     for i, (ruta, texto) in enumerate(rutas.items()):
         abrir(ruta)

@@ -163,7 +163,7 @@ class Escena(
 
     private fun esfera(x0: Float, y0: Float, lado: Float) {
         val nivel = if (lado >= 250) NivelReloj.COMPLETO else if (lado >= 178) NivelReloj.MEDIO else NivelReloj.MINI
-        val e = relojDeHoy(x.elementos, x.minuto, op.reloj12 ?: x.aj.reloj12, x.aj.sueno, t.oscuro, sinHora = !vista)
+        val e = relojDeHoy(x.elementos, x.minuto, op.reloj12 ?: x.aj.reloj12, x.aj.sueno(x.dia, x.eventos), t.oscuro, sinHora = !vista)
         PintorReloj(l.letras).pintar(l.c, x0, y0, lado, nivel, e, t.reloj)
         descripcion = "Reloj del día. ${e.centro.medio} ${e.centro.abajo}".trim()
         if (vista) return
@@ -248,8 +248,7 @@ class Escena(
     private fun agenda() {
         val ahora = x.minuto
         abrir = "reloj"
-        val s = x.aj.sueno
-        val dormir = if (s.activo && s.inicio > ahora) listOf(Elemento("dormir", Origen.SUENO, Forma.BLOQUE, "Dormir", s.inicio, if (s.fin <= s.inicio) s.fin + MINUTOS_DIA else s.fin)) else emptyList()
+        val dormir = listOfNotNull(x.aj.sueno(x.dia, x.eventos).hoy(ahora)?.let { Elemento("dormir", Origen.SUENO, Forma.BLOQUE, "Dormir", it.inicio, it.fin) })
         val lista = (listOfNotNull(Dia.enCurso(x.elementos, ahora)) + Dia.pendientes(x.elementos, ahora) + dormir).distinctBy { it.clave }.sortedWith(compareBy({ it.inicio }, { it.fin }))
         if (lista.isEmpty()) {
             aviso("sol", "Nada más por hoy", "Tu tiempo es libre")
@@ -264,7 +263,7 @@ class Escena(
             val y = y0 + i * alto
             val cy = y + alto / 2
             marca(e, 27f, cy)
-            val manana = e.inicio >= MINUTOS_DIA
+            val manana = e.inicio >= MINUTOS_DIA && e.origen != Origen.SUENO
             val derecha = if (e.forma == Forma.FRANJA) Frases.parteCorta(e.inicio % MINUTOS_DIA, (e.fin - 1) % MINUTOS_DIA + 1) else Fechas.hora(e.inicio)
             val an = l.texto(derecha, w - 18, y, alto, 14f, t.tinta, fuerte, Lado.DERECHA, w * 0.34f, 11f)
             val nota = when {

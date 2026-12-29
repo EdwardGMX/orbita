@@ -62,8 +62,8 @@ object Avisos {
         val base = e.tramos.sortedBy { it.indice }.map { it.inicio to it.duracion }
         val cuanto = when {
             t.duracion > 0 -> Fechas.duracion(t.duracion)
-            h.tipo == TipoHabito.MEDIBLE && e.varios -> Unidades.amable(Reglas.porcion(h, base, t.indice), h.unidad)
-            h.tipo == TipoHabito.MEDIBLE && h.meta > 0 -> Unidades.cantidad(h.meta, h.unidad)
+            h.tipo == TipoHabito.MEDIBLE && e.varios -> Unidades.amable(Reglas.porcion(h, base, t.indice, e.meta), h.unidad)
+            h.tipo == TipoHabito.MEDIBLE && e.meta > 0 -> Unidades.cantidad(e.meta, h.unidad)
             else -> ""
         }
         val van = if (e.varios) "${e.hechos} de ${e.tramos.size} hechos" else ""

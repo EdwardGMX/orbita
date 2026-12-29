@@ -85,15 +85,16 @@ private fun VistaPrevia(h: Habito, horarios: List<Horario>, centro: Centro, modi
     val d = LocalDatos.current
     val hoy = LocalAhora.current.dia
     val eventos = recordarEventos(hoy, hoy)
+    val aj = Orbita.ajustes
     val otros = remember(d, eventos, h.id) { Dia.elementos(d, eventos, hoy).filter { it.origen != Origen.HABITO || it.refId != h.id } }
-    val base = Reglas.horariosBase(h, horarios)
+    val base = Reglas.horariosBase(h, Reglas.delDia(horarios, hoy))
     val mios = when {
         h.modo == ModoHorario.PARTE -> listOf(Elemento("mio", Origen.HABITO, Forma.FRANJA, h.nombre, h.parteInicio, h.parteFin, h.color, true, h.icono))
         else -> base.mapIndexed { i, (a, dur) -> Elemento("mio$i", Origen.HABITO, if (dur > 0) Forma.BLOQUE else Forma.PUNTO, h.nombre, a, a + dur, h.color, true, h.icono) }
     }
     RelojVista(
         EstadoReloj(
-            ahora = null, elementos = otros + mios, centro = centro, sueno = Orbita.ajustes.sueno,
+            ahora = null, elementos = otros + mios, centro = centro, sueno = aj.sueno(hoy, eventos),
             destacados = if (mios.isEmpty()) setOf("ninguno") else mios.map { it.clave }.toSet(),
             numeros = if (mios.size > 1 && h.modo == ModoHorario.EXACTA) mios.mapIndexed { i, e -> e.clave to "${i + 1}" }.toMap() else emptyMap(),
         ),
@@ -110,7 +111,9 @@ fun PantallaCuando(ir: Ir, vm: EditorVM) {
     val ctx = LocalContext.current
     val pedirAvisos = recordarPermisoAvisos { }
     var hora by remember { mutableStateOf("") }
-    val varios = h.modo == ModoHorario.CADA || h.modo == ModoHorario.EXACTA && horarios.size > 1
+    val porDia = vm.porDia
+    val varios = porDia || h.modo == ModoHorario.CADA || h.modo == ModoHorario.EXACTA && horarios.size > 1
+    val hoy = LocalAhora.current.dia
     val uno = horarios.firstOrNull() ?: Horario(inicio = 7 * 60, duracion = 30)
     val nombre = h.nombre.ifBlank { "Tu hábito" }
 
@@ -128,6 +131,9 @@ fun PantallaCuando(ir: Ir, vm: EditorVM) {
             VistaPrevia(
                 h, horarios,
                 when {
+                    porDia -> Reglas.delDia(horarios, hoy).let { l ->
+                        Centro(l.firstOrNull()?.let { Fechas.horaSola(it.inicio) } ?: "Descanso", l.firstOrNull()?.let { "Hoy, ${Fechas.nombreDia(Fechas.diaSemana(hoy))}" } ?: "Hoy no toca", nombre, tonoPintor(h))
+                    }
                     varios -> Centro(Reglas.horariosBase(h, horarios).size.let { "$it veces" }, "al día", nombre, tonoPintor(h))
                     h.modo == ModoHorario.LIBRE -> Centro("Libre", "Sin horario", nombre, tonoPintor(h))
                     h.modo == ModoHorario.PARTE -> Centro(Frases.parteCorta(h.parteInicio, h.parteFin), "Sin hora fija", nombre, tonoPintor(h))
@@ -139,6 +145,7 @@ fun PantallaCuando(ir: Ir, vm: EditorVM) {
                 when {
                     h.modo == ModoHorario.LIBRE -> "Aparece en Hoy, pero no en el reloj"
                     !h.enReloj -> "Solo aparece en Hoy"
+                    porDia -> "Se ve a la hora que toca cada día"
                     varios -> "Se ve varias veces en el reloj"
                     h.modo == ModoHorario.PARTE -> "Se ve como una franja delgada en la orilla"
                     uno.duracion > 0 -> "Se ve como un bloque de ${Fechas.duracion(uno.duracion)}"
@@ -153,7 +160,7 @@ fun PantallaCuando(ir: Ir, vm: EditorVM) {
                     Texto("Lo marcas cuando quieras. Es lo mejor para hábitos que no dependen de la hora.")
                 }
                 h.modo == ModoHorario.PARTE -> PartesDelDia(h, vm) { hora = it }
-                varios -> Tarjeta(Modifier.fillMaxWidth().padding(top = 14.dp), alTocar = { ir.a("horarios") }) {
+                varios -> Tarjeta(Modifier.fillMaxWidth().padding(top = 14.dp), alTocar = { ir.a(if (porDia) "pordia" else "horarios") }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Texto(Frases.cuando(h, horarios), Modifier.weight(1f), peso = FontWeight.SemiBold)
                         Icono("adelante", tam = 20.dp, color = c.gris)
@@ -172,7 +179,12 @@ fun PantallaCuando(ir: Ir, vm: EditorVM) {
                 }
             }
 
-            DiasDeLaSemana(h, vm)
+            if (h.modo == ModoHorario.EXACTA) FilaConInterruptor(
+                "Horas distintas cada día", porDia, { si -> vm.separarDias(si); if (si) ir.a("pordia") }, Modifier.padding(top = 10.dp),
+                nota = if (porDia) null else "Por ejemplo, el lunes a las 10 y el martes a las 7",
+            )
+            // Con horas distintas, los días se eligen en esa misma pantalla.
+            if (!porDia) DiasDeLaSemana(h, vm)
 
             if (h.modo != ModoHorario.LIBRE) FilaConInterruptor("Mostrar en el reloj", h.enReloj, { si -> vm.cambiar { it.copy(enReloj = si) } }, Modifier.padding(top = 6.dp))
             FilaConInterruptor(

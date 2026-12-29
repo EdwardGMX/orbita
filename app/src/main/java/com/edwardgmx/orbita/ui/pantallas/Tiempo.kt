@@ -190,12 +190,11 @@ private fun sugerido(d: Datos, posibles: List<Habito>): Long {
     return (posibles.firstOrNull { it.id == ultimo } ?: posibles.firstOrNull { Unidades.esTiempo(it.unidad) } ?: posibles.firstOrNull())?.id ?: 0
 }
 
-private fun metaEnSegundos(h: Habito): Long =
-    if (h.tipo == TipoHabito.MEDIBLE) Math.round(h.meta * Unidades.de(h.unidad).segundos) else 0
+private fun metaEnSegundos(d: Datos, h: Habito, dia: Long): Long = Math.round(Reglas.metaVisible(d, h, dia) * Unidades.de(h.unidad).segundos)
 
 private fun llevas(d: Datos, h: Habito, dia: Long, extra: Long): String {
     val s = Estadisticas.segundosDe(d, h, dia) + extra
-    val meta = metaEnSegundos(h)
+    val meta = metaEnSegundos(d, h, dia)
     return when {
         meta > 0 -> "Hoy llevas ${Fechas.sesion(s)} de ${Fechas.sesion(meta)}"
         s > 0 -> "Hoy llevas ${Fechas.sesion(s)}"
@@ -246,7 +245,7 @@ private fun EnVivo(d: Datos, h: Habito, tramo: Int, regresiva: Boolean, ahora: L
                     }
                 }
             }
-            val meta = metaEnSegundos(h)
+            val meta = metaEnSegundos(d, h, hoy)
             if (aqui && meta > 0) Tarjeta(Modifier.fillMaxWidth().padding(top = 18.dp)) {
                 val antes = Estadisticas.segundosDe(d, h, hoy)
                 Row {
@@ -409,7 +408,7 @@ private fun Manual(d: Datos, h: Habito, tramo: Int, hoy: Long, modifier: Modifie
             ) {
                 Titulo(Fechas.duracion(minutos), 56, color = c.sobreTono, lineas = 1)
                 Texto(
-                    if (metaEnSegundos(h) > 0) "Sumarías ${Fechas.sesion(total)} ${if (dia == hoy) "hoy" else "ese día"}" else "Total del día: ${Fechas.sesion(total)}",
+                    if (metaEnSegundos(d, h, dia) > 0) "Sumarías ${Fechas.sesion(total)} ${if (dia == hoy) "hoy" else "ese día"}" else "Total del día: ${Fechas.sesion(total)}",
                     tam = 15, peso = FontWeight.SemiBold, color = c.sobreTono,
                 )
             }

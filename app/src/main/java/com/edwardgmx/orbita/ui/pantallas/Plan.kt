@@ -95,7 +95,7 @@ fun PantallaPlan(ir: Ir) {
     }
     var quitarTiempo by remember { mutableStateOf<Habito?>(null) }
     val eventos = recordarEventos(dia, dia)
-    val elementos = remember(d, eventos, dia) { Dia.elementos(d, eventos, dia) }
+    val elementos = remember(d, eventos, dia) { Dia.elementos(d, eventos, dia, conDormir = true) }
     val completos = remember(eventos, dia) { Dia.todoElDia(eventos, dia) }
     var evento by remember { mutableStateOf<Elemento?>(null) }
     val esHoy = dia == ahora.dia

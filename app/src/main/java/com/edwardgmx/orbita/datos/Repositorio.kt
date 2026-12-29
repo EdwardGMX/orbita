@@ -55,13 +55,14 @@ class Repositorio(private val dao: OrbitaDao, ambito: CoroutineScope) {
 
     // --- Registros ---
 
-    private fun registro(h: Habito, dia: Long, valor: Double, tramo: Int) =
-        Registro(habitoId = h.id, dia = dia, valor = valor, tramo = tramo, meta = Reglas.metaDe(h), necesarios = Registro.POR_CANTIDAD, momento = System.currentTimeMillis())
+    private suspend fun registro(h: Habito, dia: Long, valor: Double, tramo: Int) =
+        Registro(habitoId = h.id, dia = dia, valor = valor, tramo = tramo, meta = Reglas.metaDe(h, Reglas.delDia(foto().horariosDe(h.id), dia)), necesarios = Registro.POR_CANTIDAD, momento = System.currentTimeMillis())
 
     /** Escribe en los registros de un día lo que el hábito pide ahora. */
     private suspend fun anotarPedido(h: Habito, dia: Long) {
         val d = foto()
-        dao.anotarPedido(h.id, dia, Reglas.metaDe(h), Reglas.necesarios(h, d.horariosDe(h.id), d.registrosDe(h.id, dia), d.cambiosDe(h.id, dia)))
+        val horarios = Reglas.delDia(d.horariosDe(h.id), dia)
+        dao.anotarPedido(h.id, dia, Reglas.metaDe(h, horarios), Reglas.necesarios(h, horarios, d.registrosDe(h.id, dia), d.cambiosDe(h.id, dia)))
     }
 
     /** Un día pasado que ya tenía registros conserva lo que pedía entonces. */
@@ -110,15 +111,26 @@ class Repositorio(private val dao: OrbitaDao, ambito: CoroutineScope) {
 
     private suspend fun marcar(h: Habito, dia: Long, tramo: Int) {
         val d = foto()
-        val base = Reglas.horariosBase(h, d.horariosDe(h.id))
+        val horarios = Reglas.delDia(d.horariosDe(h.id), dia)
+        val base = Reglas.horariosBase(h, horarios)
+        val meta = if (h.meta > 0) Reglas.metaDe(h, horarios) else 0.0
         if (d.registrosDe(h.id, dia).any { it.tramo == tramo }) dao.borrarTramo(h.id, dia, tramo)
-        else agregar(h, registro(h, dia, Reglas.porcion(h, base, tramo), tramo))
+        else agregar(h, registro(h, dia, Reglas.porcion(h, base, tramo, meta), tramo))
     }
 
     /** Pone el total de un día. Sirve para corregir días pasados. */
     suspend fun fijar(h: Habito, dia: Long, valor: Double) {
         dao.fijarDia(h.id, dia, if (valor > 0) registro(h, dia, valor, Registro.SIN_TRAMO) else null)
         dao.borrarCambio(h.id, dia, Registro.SIN_TRAMO)
+    }
+
+    /** Guarda los ratos y cantidades de un día tal como quedaron al corregirlos a mano. */
+    suspend fun corregirDia(h: Habito, dia: Long, l: List<Registro>) = turno.withLock {
+        val previo = if (dia < hoy()) foto().registrosDe(h.id, dia).lastOrNull { it.necesarios != 0 } else null
+        val meta = previo?.meta ?: Reglas.metaDe(h, Reglas.delDia(foto().horariosDe(h.id), dia))
+        dao.corregirDia(h.id, dia, l.map { it.copy(habitoId = h.id, dia = dia, meta = meta, necesarios = previo?.necesarios ?: Registro.POR_CANTIDAD) })
+        if (previo == null) anotarPedido(h, dia)
+        if (l.isNotEmpty()) dao.borrarCambio(h.id, dia, Registro.SIN_TRAMO)
     }
 
     suspend fun deshacer(h: Habito, dia: Long) {

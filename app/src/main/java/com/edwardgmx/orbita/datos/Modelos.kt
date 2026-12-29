@@ -1,5 +1,6 @@
 package com.edwardgmx.orbita.datos
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -76,7 +77,13 @@ data class Horario(
     val habitoId: Long = 0,
     val inicio: Int,
     val duracion: Int = 0,
-)
+    /** Día de la semana en que vale: 0 es lunes y 6 es domingo. [CADA_DIA] cuando es igual todos los días. */
+    @ColumnInfo(defaultValue = "-1") val dia: Int = CADA_DIA,
+) {
+    companion object {
+        const val CADA_DIA = -1
+    }
+}
 
 /** Algo que hiciste: una marca, una cantidad o una sesión de tiempo. */
 @Serializable
@@ -172,6 +179,8 @@ data class Evento(
     val color: Int,
     val calendario: Long,
     val lugar: String = "",
+    /** Es el evento para dormir y se muestra como horas de sueño, no como un bloque más. */
+    val dormir: Boolean = false,
 )
 
 data class CalendarioTelefono(val id: Long, val nombre: String, val cuenta: String, val color: Int)

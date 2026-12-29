@@ -10,6 +10,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Upsert
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
@@ -96,6 +97,13 @@ interface OrbitaDao {
         if (r != null) agregar(r)
     }
 
+    /** Cambia de una vez todo lo registrado en un día. */
+    @Transaction
+    suspend fun corregirDia(habito: Long, dia: Long, l: List<Registro>) {
+        borrarRegistros(habito, dia)
+        ponerRegistros(l)
+    }
+
     @Upsert
     suspend fun poner(t: Tarea): Long
 
@@ -165,14 +173,20 @@ interface OrbitaDao {
 
 @Database(
     entities = [Habito::class, Horario::class, Registro::class, CambioDia::class, Tarea::class, ListaTareas::class],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class Base : RoomDatabase() {
     abstract fun dao(): OrbitaDao
 
     companion object {
+        /** Los horarios que ya existían siguen valiendo para todos los días. */
+        private val HORARIOS_POR_DIA = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("ALTER TABLE horarios ADD COLUMN dia INTEGER NOT NULL DEFAULT -1")
+        }
+
         fun abrir(ctx: Context): Base = Room.databaseBuilder(ctx, Base::class.java, "orbita.db")
+            .addMigrations(HORARIOS_POR_DIA)
             .addCallback(object : Callback() {
                 override fun onCreate(db: SupportSQLiteDatabase) {
                     db.execSQL("INSERT INTO listas (nombre, orden) VALUES ('Mis tareas', 0)")

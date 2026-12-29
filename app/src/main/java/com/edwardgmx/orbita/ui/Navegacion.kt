@@ -54,18 +54,23 @@ import com.edwardgmx.orbita.ui.pantallas.PantallaAvances
 import com.edwardgmx.orbita.ui.pantallas.PantallaBienvenida
 import com.edwardgmx.orbita.ui.pantallas.PantallaCalendarios
 import com.edwardgmx.orbita.ui.pantallas.PantallaCantidad
+import com.edwardgmx.orbita.ui.pantallas.PantallaCorregir
 import com.edwardgmx.orbita.ui.pantallas.PantallaCuando
 import com.edwardgmx.orbita.ui.pantallas.PantallaDetalle
 import com.edwardgmx.orbita.ui.pantallas.PantallaEditor
 import com.edwardgmx.orbita.ui.pantallas.PantallaHabitos
 import com.edwardgmx.orbita.ui.pantallas.PantallaHorarios
 import com.edwardgmx.orbita.ui.pantallas.PantallaHoy
+import com.edwardgmx.orbita.ui.pantallas.PantallaMediciones
 import com.edwardgmx.orbita.ui.pantallas.PantallaPersonalizar
 import com.edwardgmx.orbita.ui.pantallas.PantallaPlan
+import com.edwardgmx.orbita.ui.pantallas.PantallaPorDia
 import com.edwardgmx.orbita.ui.pantallas.PantallaRecordatorios
+import com.edwardgmx.orbita.ui.pantallas.PantallaRegistros
 import com.edwardgmx.orbita.ui.pantallas.PantallaReloj
 import com.edwardgmx.orbita.ui.pantallas.PantallaRespaldo
 import com.edwardgmx.orbita.ui.pantallas.PantallaSesiones
+import com.edwardgmx.orbita.ui.pantallas.PantallaSueno
 import com.edwardgmx.orbita.ui.pantallas.PantallaTarea
 import com.edwardgmx.orbita.ui.pantallas.PantallaTareas
 import com.edwardgmx.orbita.ui.pantallas.PantallaTiempo
@@ -102,6 +107,9 @@ class Ir(private val nav: NavHostController, private val editor: EditorVM) {
     fun tarea(id: Long = 0, dia: Long? = null, hora: Int? = null) = a("tarea?id=$id&dia=${dia ?: -1}&hora=${hora ?: -1}")
     fun detalle(id: Long) = a("detalle/$id")
     fun sesiones(id: Long, dia: Long) = a("sesiones/$id?dia=$dia")
+    fun corregir(id: Long, dia: Long) = a("corregir/$id?dia=$dia")
+    fun mediciones(id: Long = 0) = a("mediciones?habito=$id")
+    fun registros(id: Long = 0) = a("registros?habito=$id")
     fun tiempo(habito: Long = 0, tramo: Int = -1, modo: Int = 0) = a("tiempo?habito=$habito&tramo=$tramo&modo=$modo")
 
     /** Regresa al inicio de una pila de pantallas, por ejemplo al guardar un hábito desde un paso interior. */
@@ -186,6 +194,13 @@ private fun Pantallas(rutaPedida: MutableStateFlow<String?>) {
             composable("editor") { PantallaEditor(ir, editor) }
             composable("cuando") { PantallaCuando(ir, editor) }
             composable("horarios") { PantallaHorarios(ir, editor) }
+            composable("pordia") { PantallaPorDia(ir, editor) }
+            composable("sueno") { PantallaSueno(ir) }
+            composable("corregir/{id}?dia={dia}", listOf(numero("id", 0), numero("dia", -1))) {
+                PantallaCorregir(ir, it.largo("id"), it.largo("dia").takeIf { d -> d >= 0 })
+            }
+            composable("mediciones?habito={habito}", listOf(numero("habito", 0))) { PantallaMediciones(ir, it.largo("habito")) }
+            composable("registros?habito={habito}", listOf(numero("habito", 0))) { PantallaRegistros(ir, it.largo("habito")) }
             composable("cantidad/{id}", listOf(numero("id", 0))) { PantallaCantidad(ir, it.largo("id")) }
             composable("detalle/{id}", listOf(numero("id", 0))) { PantallaDetalle(ir, it.largo("id")) }
             composable("sesiones/{id}?dia={dia}", listOf(numero("id", 0), numero("dia", -1))) {
