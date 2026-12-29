@@ -57,11 +57,11 @@ object Ejemplo {
         val constancia = mapOf(1L to 0.85, 2L to 0.8, 3L to 0.7, 4L to 0.6, 5L to 0.55, 6L to 0.9)
         val registros = mutableListOf<Registro>()
         fun poner(h: Habito, dia: Long, valor: Double, tramo: Int = -1, segundos: Long = 0, minuto: Int = 0) {
-            // Lo de hoy no lleva hora, para no depender de cuándo se genere.
-            val ms = if (minuto > 0 && dia < hoy) LocalDate.ofEpochDay(dia).atTime(minuto / 60, minuto % 60).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() else 0
+            val ms = if (minuto > 0) LocalDate.ofEpochDay(dia).atTime(minuto / 60, minuto % 60).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() else 0
             registros += Registro(
                 registros.size + 1L, h.id, dia, valor, tramo, if (h.tipo == TipoHabito.MEDIBLE) h.meta else 0.0,
-                momento = ms, segundos = segundos, inicio = if (segundos > 0) ms else 0,
+                // Lo de hoy no dice cuándo se anotó, para no depender de cuándo se genere.
+                momento = if (dia < hoy) ms else 0, segundos = segundos, inicio = if (segundos > 0) ms else 0,
             )
         }
         for (dia in inicio until hoy) for (h in habitos) {
@@ -79,7 +79,7 @@ object Ejemplo {
         }
         poner(habitos[0], hoy, 1.0, 0)
         poner(habitos[1], hoy, 1.25)
-        poner(habitos[2], hoy, 1.0, 0, 3600)
+        poner(habitos[2], hoy, 1.0, 0, 3600, 600)
         poner(habitos[5], hoy, 1.0)
         return Datos.de(
             habitos, horarios, registros.filter { it.valor > 0 }, emptyList(),
