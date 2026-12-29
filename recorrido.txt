@@ -1,0 +1,11 @@
+BIEN   bienvenida (23 s)
+BIEN   respaldo: recuperar (12 s)
+       lanzador: [('Cancelar', 'android.widget.Button'), ('Agregar a pantalla principal', 'android.widget.Button')]
+       puestos: 14 | instalados: 14
+BIEN   widgets en la pantalla de inicio (1157 s)
+       agua: ['1.25'] -> ['1.5']
+BIEN   widgets que se tocan (12 s)
+
+Notas:
+
+0 pasos con falla: ninguno
