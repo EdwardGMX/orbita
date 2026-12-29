@@ -179,6 +179,15 @@ class TiempoTest {
     // --- Mediciones ---
 
     @Test
+    fun `la frase reconoce uno o dos ratos del dia`() {
+        fun horas(vararg p: Pair<Int, Float>) = (0..23).map { h -> p.toMap()[h] ?: 0f }
+        assertEquals("Casi siempre entre 7 am y 8 am", Mediciones.frase(horas(7 to 1f, 18 to 0.3f)))
+        assertEquals("Casi siempre de 10 am a 12 pm y de 6 pm a 7 pm", Mediciones.frase(horas(10 to 1f, 11 to 0.3f, 18 to 0.9f)))
+        assertEquals("Repartido entre 8 am y 8 pm", Mediciones.frase((0..23).map { if (it in 8..19) 0.8f else 0f }))
+        assertEquals("Casi siempre entre 10 pm y 12 am", Mediciones.frase(horas(22 to 1f, 23 to 1f)))
+    }
+
+    @Test
     fun `la semana suma y compara con la anterior`() {
         val l = (0..13L).map { k -> Registro(k + 1, 1, lunes - k, if (k < 7) 2.0 else 1.0, segundos = 3600, inicio = ms(lunes - k, 600)) }
         val m = Mediciones.de(datos(estudiar, emptyList(), l), estudiar, Periodo.SEMANA, lunes, zona = zona)

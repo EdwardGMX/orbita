@@ -1,5 +1,6 @@
 """Usa la app como lo haría una persona, en un Android simulado, y guarda capturas de cada pantalla."""
 import glob
+import html
 import os
 import re
 import subprocess
@@ -38,6 +39,29 @@ def foto(nombre):
     d.screenshot(f"{SALIDA}/{nombre}.png")
 
 
+class Visto:
+    """Algo encontrado en el volcado de la pantalla, cuando la búsqueda normal se queda con una copia vieja."""
+    exists = True
+
+    def __init__(self, x, y):
+        self.x, self.y = x, y
+
+    def center(self):
+        return self.x, self.y
+
+    def click(self):
+        d.click(self.x, self.y)
+
+
+def en_volcado(texto, exacto=False):
+    for m in re.finditer(r"<node [^>]*>", d.dump_hierarchy()):
+        t = [html.unescape(x) for x in re.findall(r' (?:text|content-desc)="([^"]*)"', m[0])]
+        if texto in t or not exacto and any(texto in x for x in t):
+            a = [int(x) for x in re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', m[0]).groups()]
+            return Visto((a[0] + a[2]) // 2, (a[1] + a[3]) // 2)
+    return None
+
+
 def nodo(texto):
     """Busca por texto exacto, por descripción y al final por texto parcial."""
     for s in ({"text": texto}, {"description": texto}, {"textContains": texto}, {"descriptionContains": texto}):
@@ -53,13 +77,13 @@ def hay(texto, espera=6):
         if nodo(texto) is not None:
             return True
         time.sleep(0.25)
-    return False
+    return en_volcado(texto) is not None
 
 
 def tocar(texto, espera=8, cual=0):
     if not hay(texto, espera):
         raise AssertionError(f"no aparece «{texto}»")
-    n = nodo(texto)
+    n = nodo(texto) or en_volcado(texto)
     n[cual].click() if cual else n.click()
     time.sleep(0.35)
 
@@ -180,7 +204,8 @@ def _():
     revisar("1.5 de 2.5 L", 12)
     foto("00_actualizada")
     for ruta, t in antes.items():
-        faltan = [x for x in t if x not in textos(ruta) and not re.search(r"\d:\d\d|\bmin\b", x)]
+        hoy = textos(ruta)
+        faltan = [x for x in t if x not in hoy and not re.search(r"\d:\d\d|\bmin\b", x)]
         if faltan or not t:
             raise AssertionError(f"cambió algo en {ruta}: {faltan}")
 
@@ -505,8 +530,10 @@ def _():
     revisar("35 min", 8)
     abrir("corregir/3")
     revisar("10:00 a 11:00 am", 8)
+    if not hay("Terminó, 5 minutos más", 1):
+        tocar("10:00 a 11:00 am")
     tocar("Terminó, 5 minutos más")
-    revisar("1 h 5 min")
+    revisar("10:00 a 11:05 am")
     foto("75_corregir_sesion")
     atras()
     revisar("¿Salir sin guardar?")
@@ -558,6 +585,9 @@ def _():
     foto("57_detalle_claro")
     abrir("tiempo?habito=3")
     foto("58_tiempo_claro")
+    for i, ruta in enumerate(["sueno", "corregir/3", "mediciones?habito=3", "registros"]):
+        abrir(ruta)
+        foto(f"59_claro_{i}")
     abrir("personalizar")
     tocar("Oscuro")
     abrir("calendarios")
@@ -605,12 +635,12 @@ def _():
         abrir("widgets")
         revisar("Reloj y agenda", 10)
         for _ in range(50):
-            n = d(text=nombre)
-            if n.exists and n.center()[1] > 620:
+            n = en_volcado(nombre, exacto=True)
+            if n and 620 < n.y < d.window_size()[1] * 0.95:
                 break
             d.swipe_ext("up", scale=0.24)
             time.sleep(0.15)
-        x, y = d(text=nombre).center()
+        x, y = n.center()
         d.click(x, y - 130)
         if not hay("Agregar a la pantalla de inicio", 5):
             raise AssertionError(f"no se abrió {nombre}")
@@ -729,7 +759,7 @@ def _():
 @paso("recordatorio de un hábito")
 def _():
     d.press("home")
-    poner_hora("0659", dia=1)
+    poner_hora("0759", dia=1)  # el paso de horas por día lo cambió a las 8 los martes
     esperar_aviso("Ejercicio")
     d.press("home")
     time.sleep(1.5)
@@ -773,7 +803,8 @@ def _():
     sh("wm density 320")
     sh("settings put system font_scale 1.15")
     time.sleep(3)
-    for i, ruta in enumerate(["hoy", "reloj", "plan", "habitos", "detalle/3", "sesiones/3", "cantidad/2", "tiempo?habito=3", "avances", "personalizar", "tarea?id=3", "widgets"]):
+    for i, ruta in enumerate(["hoy", "reloj", "plan", "habitos", "detalle/3", "sesiones/3", "cantidad/2", "tiempo?habito=3", "avances", "personalizar", "tarea?id=3", "widgets",
+                              "sueno", "corregir/3", "mediciones?habito=3", "registros"]):
         abrir(ruta)
         foto(f"80_chica_{i + 1:02d}")
         viva()

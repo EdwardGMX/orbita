@@ -141,7 +141,7 @@ object Mediciones {
         return cuenta.map { if (tope > 0) (it / tope).toFloat() else 0f }
     }
 
-    /** Casi siempre entre 10 am y 12 pm, si hay un rato claro. */
+    /** Casi siempre entre 10 am y 12 pm, si hay uno o dos ratos claros. */
     fun frase(horas: List<Float>): String {
         val total = horas.sum()
         if (total <= 0f) return "No se sabe a qué hora lo hiciste"
@@ -149,8 +149,22 @@ object Mediciones {
             val a = (0..24 - ancho).maxByOrNull { i -> horas.subList(i, i + ancho).sum() } ?: 0
             if (horas.subList(a, a + ancho).sum() >= total * 0.7f) return "Casi siempre entre ${hora(a)} y ${hora(a + ancho)}"
         }
+        // Dos ratos separados, como en la mañana y en la noche.
+        val a = mejorPar(horas) ?: 0
+        val b = mejorPar(horas.mapIndexed { i, v -> if (i in a - 1..a + 2) 0f else v })
+        if (b != null) {
+            val dos = listOf(a, b).sorted()
+            if (dos.sumOf { (horas[it] + horas[it + 1]).toDouble() } >= total * 0.7) return "Casi siempre " + dos.joinToString(" y ") { i ->
+                val desde = if (horas[i] < 0.1f) i + 1 else i
+                val hasta = if (horas[i + 1] < 0.1f) i + 1 else i + 2
+                "de ${hora(desde)} a ${hora(hasta)}"
+            }
+        }
         return "Repartido entre ${hora(horas.indexOfFirst { it > 0 })} y ${hora(horas.indexOfLast { it > 0 } + 1)}"
     }
+
+    /** Las dos horas seguidas con más actividad. */
+    private fun mejorPar(horas: List<Float>): Int? = (0..22).maxByOrNull { horas[it] + horas[it + 1] }?.takeIf { horas[it] + horas[it + 1] > 0f }
 
     /** 10 am, o 10:00 con formato de 24 horas. */
     fun hora(h: Int): String {

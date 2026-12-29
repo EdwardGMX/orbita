@@ -55,6 +55,7 @@ jobs:
           cp app/build/orbita-ejemplo.json salida/
           cp -r app/schemas salida/esquemas
           ls -l salida
+          echo "ESQUEMA $(gzip -9c app/schemas/com.edwardgmx.orbita.datos.Base/2.json | base64 -w0)"
       - uses: actions/upload-artifact@v4
         with:
           name: orbita
@@ -129,7 +130,7 @@ jobs:
           with tarfile.open(fileobj=b, mode="w") as t:
               for f in sorted(glob.glob("capturas/*.png")):
                   n = os.path.basename(f)
-                  if n[:2] not in ("00", "46", "47", "48", "49", "50", "09", "22", "33", "34", "35", "73", "74", "75", "76") and not n.startswith("falla"):
+                  if n[:2] not in ("00", "46", "47", "48", "49", "50", "59", "68", "69", "80", "09", "22", "33", "34", "35", "73", "74", "75", "76") and not n.startswith("falla"):
                       continue
                   i = Image.open(f).convert("RGB"); i.thumbnail((600, 1400))
                   o = io.BytesIO(); i.save(o, "WEBP", quality=72)
