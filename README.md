@@ -12,7 +12,9 @@ App para Android que junta tus hábitos, tus eventos, tus tareas y tu tiempo en 
 
 1. Abre el enlace de descarga en tu teléfono (Android 8 o posterior).
 2. Abre el archivo `orbita.apk`. Si Android pregunta, permite instalar apps desde tu navegador.
-3. Toca **Instalar**.
+3. Toca **Instalar**. Play Protect puede avisar que no conoce la app, porque no viene de la Play Store. Puedes pedirle que la analice.
+
+Para poner un widget, abre la app y entra a Personalizar, Widgets. También puedes mantener presionada la pantalla de inicio de tu teléfono y buscar Órbita en la lista de widgets.
 
 Para actualizar, descarga el APK nuevo e instálalo encima. Tus datos se conservan.
 
@@ -67,7 +69,7 @@ Kotlin y Jetpack Compose, con Room para los datos. Todo el código está en `app
 | `widgets` | Los 20 widgets y su configuración |
 | `avisos`, `tiempo`, `calendario` | Recordatorios, cronómetro y lectura del calendario |
 
-Las pruebas de la lógica están en `app/src/test`. En la rama `desarrollo`, cada cambio también recorre la app en un Android simulado con `pruebas/emulador.py`.
+Las pruebas de la lógica están en `app/src/test`. En la rama `desarrollo`, cada cambio también recorre la app en Android 9, 14 y 16 simulados con `pruebas/emulador.py`, y guarda las capturas en la página de esa ejecución en Actions.
 
 ## Créditos
 

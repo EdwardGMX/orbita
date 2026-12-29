@@ -32,9 +32,9 @@ class ColoresWidget(val oscuro: Boolean, indiceAcento: Int, private val opacidad
     val acento = Paleta.visible(indiceAcento, oscuro)
     val acentoPastel = Paleta.de(indiceAcento).pastel
     val sobreTono = Paleta.sobre(oscuro)
-    val reloj: ColoresReloj = ColoresReloj.de(oscuro).copy(fondo = fondoPleno, gris = gris, refuerzo = refuerzo * 0.35f)
+    val reloj: ColoresReloj = ColoresReloj.de(oscuro).copy(fondo = fondoPleno, gris = gris, refuerzo = refuerzo * 0.55f)
 
-    fun tono(i: Int): Int = Paleta.mezclar(Paleta.visible(i, oscuro), tinta, refuerzo * 0.35f)
+    fun tono(i: Int): Int = Paleta.mezclar(Paleta.visible(i, oscuro), tinta, refuerzo * 0.55f)
     fun parcial(i: Int): Int = Paleta.parcial(i, oscuro)
     fun velo(color: Int): Int = Paleta.conAlfa(color, opacidad / 100f)
 }
