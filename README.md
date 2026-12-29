@@ -4,9 +4,9 @@ App para Android que junta tus hábitos, tus eventos, tus tareas y tu tiempo en 
 
 **[Descargar la app (APK)](https://github.com/EdwardGMX/orbita/releases/latest/download/orbita.apk)**
 
-| Hoy | Reloj del día | Avances | Widgets |
-| --- | --- | --- | --- |
-| ![Pantalla Hoy](imagenes/hoy.webp) | ![Reloj del día](imagenes/reloj.webp) | ![Avances](imagenes/avances.webp) | ![Widgets](imagenes/widgets.webp) |
+| Hoy | Reloj del día | Agenda | Avances | Widgets |
+| --- | --- | --- | --- | --- |
+| ![Pantalla Hoy](imagenes/hoy.webp) | ![Reloj del día](imagenes/reloj.webp) | ![Agenda en un día de trabajo](imagenes/agenda.webp) | ![Avances](imagenes/avances.webp) | ![Widgets](imagenes/widgets.webp) |
 
 ## Instalar
 
