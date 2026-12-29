@@ -241,6 +241,8 @@ class ReglasTest {
         val e = Reglas.evaluar(datos(libre, listOf(ayer)), libre, hoy - 1)
         assertTrue(e.cumplido)
         assertEquals(0.0, e.meta)
+        // Sin meta se puede seguir sumando con cada toque.
+        assertTrue(e.suma)
         val conMeta = libre.copy(meta = 5.0)
         assertTrue(Reglas.evaluar(datos(conMeta, listOf(ayer)), conMeta, hoy - 1).cumplido)
         assertFalse(Reglas.evaluar(datos(conMeta, listOf(reg(hoy, 0.5))), conMeta, hoy).cumplido)

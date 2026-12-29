@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "b106e5030706b9135233f83f9f56bc80",
+    "identityHash": "ade3afb2254892875cb89ffa461e2e91",
     "entities": [
       {
         "tableName": "habitos",
@@ -248,7 +248,7 @@
       },
       {
         "tableName": "registros",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `habitoId` INTEGER NOT NULL, `dia` INTEGER NOT NULL, `valor` REAL NOT NULL, `tramo` INTEGER NOT NULL, `meta` REAL NOT NULL, `momento` INTEGER NOT NULL, `segundos` INTEGER NOT NULL, `inicio` INTEGER NOT NULL, FOREIGN KEY(`habitoId`) REFERENCES `habitos`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `habitoId` INTEGER NOT NULL, `dia` INTEGER NOT NULL, `valor` REAL NOT NULL, `tramo` INTEGER NOT NULL, `meta` REAL NOT NULL, `necesarios` INTEGER NOT NULL, `momento` INTEGER NOT NULL, `segundos` INTEGER NOT NULL, `inicio` INTEGER NOT NULL, FOREIGN KEY(`habitoId`) REFERENCES `habitos`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -284,6 +284,12 @@
             "fieldPath": "meta",
             "columnName": "meta",
             "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "necesarios",
+            "columnName": "necesarios",
+            "affinity": "INTEGER",
             "notNull": true
           },
           {
@@ -543,7 +549,7 @@
     "views": [],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'b106e5030706b9135233f83f9f56bc80')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ade3afb2254892875cb89ffa461e2e91')"
     ]
   }
 }

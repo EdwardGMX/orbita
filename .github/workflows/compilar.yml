@@ -82,6 +82,8 @@ jobs:
             pasos: ""
           - api: 28
             pasos: "humo,respaldo: recuperar,recorrer todo"
+          - api: 36
+            pasos: "bienvenida,respaldo: recuperar,widgets en la pantalla de inicio,widgets que se tocan,recordatorio de una tarea,fin de la cuenta regresiva,recorrer todo"
     env:
       PASOS: ${{ matrix.pasos }}
     steps:

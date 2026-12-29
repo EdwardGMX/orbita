@@ -11,6 +11,7 @@ import com.edwardgmx.orbita.datos.JSON
 import com.edwardgmx.orbita.dominio.Aviso
 import com.edwardgmx.orbita.dominio.Avisos
 import com.edwardgmx.orbita.dominio.Fechas
+import com.edwardgmx.orbita.dominio.Reglas
 import com.edwardgmx.orbita.orbita
 import com.edwardgmx.orbita.widgets.Widgets
 import kotlinx.coroutines.launch
@@ -71,7 +72,11 @@ class Programador(private val app: OrbitaApp) {
 
         val (listos, faltan) = pospuestos.partition { it.cuando <= ahora }
         if (ajustes.avisos) listos.forEach { p ->
-            val titulo = if (p.esTarea) datos.tareas.firstOrNull { it.id == p.refId && !it.hecha }?.titulo else datos.habito(p.refId)?.nombre
+            // Si mientras tanto ya se hizo, no hace falta insistir.
+            val titulo = if (p.esTarea) datos.tareas.firstOrNull { it.id == p.refId && !it.hecha }?.titulo else datos.habito(p.refId)?.takeIf { h ->
+                val e = Reglas.evaluar(datos, h, p.dia)
+                !e.cumplido && !e.omitido && e.tramos.none { it.indice == p.tramo && !it.pendiente }
+            }?.nombre
             if (titulo != null) mostrar(Aviso("", fechaAhora, p.esTarea, p.refId, p.tramo, p.dia, titulo, "Lo pospusiste, ya es hora"), ajustes.posponer)
         }
         if (listos.isNotEmpty()) pospuestos = faltan

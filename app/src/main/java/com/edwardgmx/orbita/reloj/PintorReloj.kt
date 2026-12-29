@@ -56,6 +56,8 @@ data class EstadoReloj(
 
 data class ColoresReloj(
     val oscuro: Boolean, val fondo: Int, val linea: Int, val tinta: Int, val pista: Int, val noche: Int, val gris: Int,
+    /** Cuánto se acercan a la tinta las líneas y los nombres de color, cuando el fondo deja ver lo de atrás. */
+    val refuerzo: Float = 0f,
 ) {
     /** Color del bloque. Siempre pastel, porque encima lleva tinta oscura. */
     fun bloque(e: Elemento): Int = when {
@@ -67,10 +69,12 @@ data class ColoresReloj(
     /** El mismo color, pero legible como línea o texto sobre el fondo. */
     fun marca(e: Elemento): Int = when {
         e.origen == Origen.TAREA -> tinta
-        e.dePaleta -> Paleta.visible(e.color, oscuro)
-        oscuro -> Paleta.pastel(e.color)
-        else -> Paleta.mezclar(Paleta.pastel(e.color), 0xFF000000.toInt(), 0.45f)
+        e.dePaleta -> reforzar(Paleta.visible(e.color, oscuro))
+        oscuro -> reforzar(Paleta.pastel(e.color))
+        else -> reforzar(Paleta.mezclar(Paleta.pastel(e.color), 0xFF000000.toInt(), 0.45f))
     }
+
+    private fun reforzar(color: Int): Int = if (refuerzo > 0f) Paleta.mezclar(color, tinta, refuerzo) else color
 
     companion object {
         val OSCURO = ColoresReloj(

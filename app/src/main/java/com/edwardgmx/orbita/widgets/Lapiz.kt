@@ -18,20 +18,23 @@ import kotlin.math.min
 class ColoresWidget(val oscuro: Boolean, indiceAcento: Int, private val opacidad: Int) {
     private fun c(rgb: Long): Int = (0xFF000000 or rgb).toInt()
 
+    /** Mientras más tenue es el fondo, más se cargan las letras hacia la tinta, para que se lean sobre cualquier foto. */
+    private val refuerzo = ((100 - opacidad) / 32f).coerceIn(0f, 1f)
+
     val fondoPleno = if (oscuro) c(0x101415) else c(0xF3F6F4)
     val fondo = velo(fondoPleno)
     val alta = if (oscuro) c(0x2A3336) else c(0xDFE7E3)
     val vacia = if (oscuro) c(0x232B2E) else c(0xE0E7E4)
     val linea = if (oscuro) c(0x2F3A3E) else c(0xD3DCD8)
     val tinta = if (oscuro) c(0xF1F5F3) else c(0x14201C)
-    val gris = if (oscuro) c(0xA3AFAD) else c(0x55625E)
+    val gris = Paleta.mezclar(if (oscuro) c(0xA3AFAD) else c(0x55625E), tinta, refuerzo * 0.7f)
     val urgente = if (oscuro) c(0xFF8F78) else c(0xB5371F)
     val acento = Paleta.visible(indiceAcento, oscuro)
     val acentoPastel = Paleta.de(indiceAcento).pastel
     val sobreTono = Paleta.sobre(oscuro)
-    val reloj: ColoresReloj = ColoresReloj.de(oscuro).copy(fondo = fondoPleno)
+    val reloj: ColoresReloj = ColoresReloj.de(oscuro).copy(fondo = fondoPleno, gris = gris, refuerzo = refuerzo * 0.35f)
 
-    fun tono(i: Int): Int = Paleta.visible(i, oscuro)
+    fun tono(i: Int): Int = Paleta.mezclar(Paleta.visible(i, oscuro), tinta, refuerzo * 0.35f)
     fun parcial(i: Int): Int = Paleta.parcial(i, oscuro)
     fun velo(color: Int): Int = Paleta.conAlfa(color, opacidad / 100f)
 }

@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import com.edwardgmx.orbita.datos.hoy
 import com.edwardgmx.orbita.dominio.Reglas
+import com.edwardgmx.orbita.dominio.Unidades
 import com.edwardgmx.orbita.orbita
 import com.edwardgmx.orbita.widgets.Widgets
 import kotlinx.coroutines.launch
@@ -56,8 +57,11 @@ class AccionReceiver : BroadcastReceiver() {
                 // Una notificación vieja no debe desmarcar algo que ya se hizo desde la app.
                 val e = Reglas.evaluar(repo.foto(), h, dia)
                 val hecho = if (tramo >= 0) e.tramos.any { it.indice == tramo && it.hecho } else e.cumplido
-                if (!hecho) {
-                    if (tramo >= 0) repo.marcarTramo(h, dia, tramo) else repo.tocar(h, dia)
+                // En los de tiempo el botón dice Hecho, así que completa la meta en vez de sumar un poco.
+                if (!hecho) when {
+                    tramo >= 0 -> repo.marcarTramo(h, dia, tramo)
+                    Unidades.esTiempo(h.unidad) -> repo.completar(h, dia)
+                    else -> repo.tocar(h, dia)
                 }
                 Notificaciones.quitarAviso(ctx, false, h.id, tramo)
             }

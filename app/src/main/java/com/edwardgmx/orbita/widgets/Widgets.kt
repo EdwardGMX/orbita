@@ -41,12 +41,13 @@ object Widgets {
     @Volatile
     private var ultimoDia = 0L
 
-    suspend fun datos(app: OrbitaApp): DatosWidget {
+    /** Al pasar el minuto nada se acaba de guardar, así que basta lo que ya está en memoria. */
+    suspend fun datos(app: OrbitaApp, enMemoria: Boolean = false): DatosWidget {
         val aj = app.ajustes.valor
         val dia = hoy()
         Fechas.formato24 = android.text.format.DateFormat.is24HourFormat(app)
         val eventos = if (aj.calendario) app.calendario.eventos(dia, dia + 1, aj.calendariosOcultos) else emptyList()
-        return DatosWidget(app.repo.foto(), eventos, dia, minutoActual(), aj, app.cronometro.estado.value)
+        return DatosWidget(app.repo.datos.value?.takeIf { enMemoria } ?: app.repo.foto(), eventos, dia, minutoActual(), aj, app.cronometro.estado.value)
     }
 
     fun oscuro(ctx: Context, op: OpcionesWidget, aj: Ajustes): Boolean = when (op.tema ?: aj.tema) {
@@ -62,7 +63,7 @@ object Widgets {
         val instalados = TipoWidget.entries.associateWith { am.getAppWidgetIds(ComponentName(app, it.clase)) }.filterValues { it.isNotEmpty() }
         val pedidos = instalados.filterKeys { !soloReloj || it.reloj }
         if (pedidos.isNotEmpty()) {
-            val x = datos(app)
+            val x = datos(app, enMemoria = soloReloj)
             for ((tipo, ids) in pedidos) for (id in ids) runCatching { am.updateAppWidget(id, montar(app, am, tipo, id, x)) }
             if (!soloReloj) ultimoDia = x.dia
         }

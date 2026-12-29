@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.tappableElement
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
@@ -202,6 +204,10 @@ private fun Pantallas(rutaPedida: MutableStateFlow<String?>) {
         }
         // Lo que se desliza no debe encimarse con la hora y la batería.
         if (ruta in PRINCIPALES) Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Orbita.colores.fondo.copy(alpha = 0.95f)))
+        // Ni con los tres botones de Android, si el teléfono los usa en lugar de los gestos.
+        else if (ruta?.startsWith("cantidad") == false) {
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsBottomHeight(WindowInsets.tappableElement).background(Orbita.colores.fondo.copy(alpha = 0.95f)))
+        }
         AnimatedVisibility(
             ruta in PRINCIPALES, Modifier.align(Alignment.BottomCenter),
             enter = slideInVertically(tween(200)) { it }, exit = slideOutVertically(tween(160)) { it },
