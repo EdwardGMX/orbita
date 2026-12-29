@@ -168,7 +168,7 @@ def recuperar():
     abrir("respaldo")
     tocar("Elegir archivo")
     time.sleep(2.5)
-    if not d(packageMatches=".*documentsui.*").exists(4):
+    if "documentsui" not in d.app_current()["package"]:
         abrir("respaldo")
         tocar("Elegir archivo")
         time.sleep(4)
