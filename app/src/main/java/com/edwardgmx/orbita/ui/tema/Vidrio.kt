@@ -56,44 +56,78 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.RadialGradient
+import android.graphics.Shader
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.IntSize
+import com.edwardgmx.orbita.dominio.Paleta
+import kotlin.math.roundToInt
 
 /** Tamaño de la pantalla, para que una franja pinte justo su parte del fondo. */
 val LocalPantalla = staticCompositionLocalOf<() -> Size> { { Size.Zero } }
 
 /** Los desenfoques de un trazo solo funcionan en pantalla desde Android 9. Antes simplemente no hay sombra. */
-/** TEMPORAL: para encontrar qué dibujo falla en el teléfono simulado. */
-object Diagnostico { var sin: String = "" }
-
-private val conSombras get() = 's' !in Diagnostico.sin && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+private val conSombras = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
 
 /** Un color igual de transparente, pero [cuanto] veces menos visible. */
 fun Color.tenue(cuanto: Float): Color = copy(alpha = alpha * cuanto)
 
-/** El cielo y la luz, medidos para una pantalla completa. */
-class Ambiente(private val luz: Luz, private val fuerza: Float, private val pantalla: Size, densidad: Density) {
-    private val cielo = Brush.verticalGradient(0f to Color(luz.arriba), 0.48f to Color(luz.medio), 1f to Color(luz.abajo), startY = 0f, endY = pantalla.height)
-    private val sol: Brush
-    private val contra: Brush
+/**
+ * El cielo y la luz de una pantalla completa. Se pinta una vez en una imagen chica y luego solo se estira:
+ * al ser todo difuso se ve igual, y el teléfono no recalcula los degradados en cada cuadro.
+ */
+class Ambiente private constructor(private val imagen: ImageBitmap, private val pantalla: IntSize) {
+    fun DrawScope.pintar() = drawImage(imagen, dstSize = pantalla, filterQuality = FilterQuality.Medium)
 
-    init {
-        with(densidad) {
-            // El centro queda donde va el reloj en la pantalla Hoy, y la luz en el lugar de su sol.
-            val x = pantalla.width / 2 + luz.x * 135.dp.toPx()
-            val y = 250.dp.toPx() + luz.y * 135.dp.toPx()
-            val b = Color(luz.brillo)
-            sol = Brush.radialGradient(
-                0f to b.copy(alpha = fuerza), 0.16f to b.copy(alpha = fuerza * 0.34f), 0.49f to b.copy(alpha = fuerza * 0.11f), 1f to b.copy(alpha = 0f),
-                center = Offset(x, y), radius = 430.dp.toPx(),
-            )
-            val a = Color(luz.arriba)
-            contra = Brush.radialGradient(0f to a.copy(alpha = 0.6f), 1f to a.copy(alpha = 0f), center = Offset(pantalla.width - x, pantalla.height * 0.97f - y * 0.2f), radius = 380.dp.toPx())
+    companion object {
+        private const val ESCALA = 6f
+        private data class Clave(val luz: Luz, val fuerza: Float, val ancho: Int, val alto: Int)
+
+        // La pantalla, la franja de arriba y la barra usan la misma imagen.
+        private val recientes = object : LinkedHashMap<Clave, Ambiente>(8, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Clave, Ambiente>?) = size > 4
         }
-    }
 
-    fun DrawScope.pintar() {
-        drawRect(cielo, size = pantalla)
-        drawRect(contra, size = pantalla)
-        if (fuerza > 0f) drawRect(sol, size = pantalla)
+        @Synchronized
+        fun de(luz: Luz, fuerza: Float, pantalla: Size, densidad: Density): Ambiente {
+            val clave = Clave(luz, fuerza, pantalla.width.roundToInt().coerceAtLeast(1), pantalla.height.roundToInt().coerceAtLeast(1))
+            return recientes.getOrPut(clave) { Ambiente(dibujar(clave, densidad).asImageBitmap(), IntSize(clave.ancho, clave.alto)) }
+        }
+
+        private fun dibujar(k: Clave, densidad: Density): Bitmap {
+            val w = k.ancho.toFloat()
+            val h = k.alto.toFloat()
+            val dp = densidad.density
+            val b = Bitmap.createBitmap((w / ESCALA).roundToInt().coerceAtLeast(1), (h / ESCALA).roundToInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+            val c = Canvas(b)
+            c.scale(b.width / w, b.height / h)
+            val p = android.graphics.Paint().apply { isDither = true }
+            fun capa(s: Shader) {
+                p.shader = s
+                c.drawRect(0f, 0f, w, h, p)
+            }
+            capa(LinearGradient(0f, 0f, 0f, h, intArrayOf(k.luz.arriba, k.luz.medio, k.luz.abajo), floatArrayOf(0f, 0.48f, 1f), Shader.TileMode.CLAMP))
+            // El centro queda donde va el reloj en la pantalla Hoy, y la luz en el lugar de su sol.
+            val x = w / 2 + k.luz.x * 135 * dp
+            val y = 250 * dp + k.luz.y * 135 * dp
+            val a = k.luz.arriba
+            capa(RadialGradient(w - x, h * 0.97f - y * 0.2f, 380 * dp, intArrayOf(Paleta.conAlfa(a, 0.6f), Paleta.conAlfa(a, 0f)), null, Shader.TileMode.CLAMP))
+            if (k.fuerza > 0f) {
+                val l = k.luz.brillo
+                capa(
+                    RadialGradient(
+                        x, y, 430 * dp, intArrayOf(Paleta.conAlfa(l, k.fuerza * 0.62f), Paleta.conAlfa(l, k.fuerza * 0.3f), Paleta.conAlfa(l, k.fuerza * 0.1f), Paleta.conAlfa(l, 0f)),
+                        floatArrayOf(0f, 0.18f, 0.5f, 1f), Shader.TileMode.CLAMP,
+                    ),
+                )
+            }
+            return b
+        }
     }
 }
 
@@ -101,12 +135,12 @@ class Ambiente(private val luz: Luz, private val fuerza: Float, private val pant
 @Composable
 fun Modifier.fondoAmbiental(): Modifier {
     val c = Orbita.colores
-    val luz = c.luz?.takeIf { 'f' !in Diagnostico.sin } ?: return background(c.fondo)
+    val luz = c.luz ?: return background(c.fondo)
     val pantalla = LocalPantalla.current
     val fuerza by animateFloatAsState(luz.fuerza, tween(600), label = "luz")
     return drawWithCache {
         val total = pantalla().takeIf { it.width > 0f } ?: size
-        val ambiente = Ambiente(luz, fuerza, total, this)
+        val ambiente = Ambiente.de(luz, fuerza, total, this)
         onDrawBehind { with(ambiente) { pintar() } }
     }
 }
@@ -131,7 +165,7 @@ fun ConLuz(color: Color? = null, fuerza: Float = 0.5f, minuto: Int? = null, cont
 }
 
 /** Si el teléfono sabe desenfocar lo que hay detrás de algo. Antes de Android 12 el vidrio solo es translúcido. */
-val puedeDesenfocar get() = 'd' !in Diagnostico.sin && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+val puedeDesenfocar = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
 /** Guarda en [capa] lo que se dibuja, además de mostrarlo, para poder desenfocarlo detrás de otra pieza. */
 fun Modifier.copiarEn(capa: GraphicsLayer?): Modifier = if (capa == null) this else drawWithContent {
@@ -149,12 +183,12 @@ fun Modifier.desenfoque(atras: GraphicsLayer?, forma: Shape): Modifier {
     val lugar = remember { mutableStateOf(Offset.Zero) }
     return onGloballyPositioned { lugar.value = it.positionInRoot() }.drawWithCache {
         val total = pantalla().takeIf { it.width > 0f } ?: size
-        val ambiente = Ambiente(luz, luz.fuerza, total, this)
+        val ambiente = Ambiente.de(luz, luz.fuerza, total, this)
         val camino = Path().apply { addOutline(forma.createOutline(size, layoutDirection, this@drawWithCache)) }
         val radio = 22.dp.toPx()
         onDrawBehind {
             borrosa.clip = true
-            if ('e' !in Diagnostico.sin) borrosa.renderEffect = BlurEffect(radio, radio, TileMode.Clamp)
+            borrosa.renderEffect = BlurEffect(radio, radio, TileMode.Clamp)
             borrosa.record {
                 translate(-lugar.value.x, -lugar.value.y) {
                     with(ambiente) { pintar() }
@@ -171,7 +205,7 @@ fun Modifier.desenfoque(atras: GraphicsLayer?, forma: Shape): Modifier {
 fun Modifier.placa(forma: Shape, color: Color, sombra: Boolean = false, brillo: Boolean = false): Modifier {
     val c = Orbita.colores
     val luz = c.luz
-    if (luz == null || color.alpha == 0f || 'p' in Diagnostico.sin) return clip(forma).background(color)
+    if (luz == null || color.alpha == 0f) return clip(forma).background(color)
     return drawWithCache { vidrio(forma, color, luz, c.oscuro, sombra, brillo) }.clip(forma)
 }
 

@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import com.edwardgmx.orbita.ui.tema.desenfoque
+import androidx.compose.ui.graphics.Brush
 
 /** Barra de abajo. Con vidrio flota sobre lo que se desliza, y [atras] es ese contenido, para desenfocarlo. */
 @Composable
@@ -37,9 +38,11 @@ fun BarraInferior(activa: String, alIr: (String) -> Unit, alAgregar: () -> Unit,
     val c = Orbita.colores
     if (c.vidrio) {
         val forma = RoundedCornerShape(36.dp)
-        Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 14.dp, end = 14.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
+        // Debajo de la barra el contenido se desvanece, para que no se encime con los botones de Android.
+        val fin = Color(c.luz?.abajo ?: 0)
+        Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to fin.copy(alpha = 0f), 0.75f to fin.copy(alpha = 0.92f), 1f to fin)).navigationBarsPadding().padding(start = 14.dp, end = 14.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
             Row(
-                Modifier.widthIn(max = 520.dp).fillMaxWidth().desenfoque(atras, forma).placa(forma, if (atras == null) c.barra.copy(alpha = 0.95f) else c.barra, sombra = true)
+                Modifier.widthIn(max = 520.dp).fillMaxWidth().desenfoque(atras, forma).placa(forma, if (atras == null) c.barra.copy(alpha = 0.97f) else c.barra, sombra = true)
                     .padding(horizontal = 7.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) { Destinos(activa, alIr, alAgregar) }

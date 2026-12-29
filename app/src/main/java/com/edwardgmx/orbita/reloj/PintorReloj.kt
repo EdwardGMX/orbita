@@ -269,7 +269,7 @@ class PintorReloj(private val letras: LetrasPintor) {
         }
 
         /** Los desenfoques de un trazo se ignoran en pantalla antes de Android 9. */
-        val sombras = !c.isHardwareAccelerated || 'h' !in com.edwardgmx.orbita.ui.tema.Diagnostico.sin && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+        val sombras = !c.isHardwareAccelerated || Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
 
         fun pista() {
             if (m.orbita) arco(0f, 360f / gradosPorMinuto, 165f, 1.5f, t.linea)

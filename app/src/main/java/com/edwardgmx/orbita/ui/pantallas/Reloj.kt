@@ -65,6 +65,7 @@ import com.edwardgmx.orbita.ui.recordarEventos
 import com.edwardgmx.orbita.ui.tema.Orbita
 import androidx.compose.foundation.layout.PaddingValues
 import com.edwardgmx.orbita.ui.tema.Seccion
+import com.edwardgmx.orbita.ui.tema.tenue
 
 @Composable
 fun PantallaReloj(ir: Ir) {
@@ -207,7 +208,7 @@ fun Marca(e: Elemento, color: Color) {
         e.forma == Forma.FRANJA -> Modifier.size(5.dp, 38.dp)
         else -> Modifier.size(14.dp, 38.dp)
     }
-    if (punto && !e.hecho) Box(base.border(2.5.dp, color, forma)) else Box(base.clip(forma).background(color.copy(alpha = if (e.hecho) 0.6f else 1f)))
+    if (punto && !e.hecho) Box(base.border(2.5.dp, color, forma)) else Box(base.clip(forma).background(color.tenue(if (e.hecho) 0.6f else 1f)))
 }
 
 fun descripcion(e: Elemento): String = when {

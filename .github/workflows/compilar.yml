@@ -73,34 +73,19 @@ jobs:
     needs: compilar
     if: github.ref == 'refs/heads/desarrollo'
     runs-on: ubuntu-latest
-    timeout-minutes: 14
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
         include:
           - api: 34
-            pasos: "diagnostico"
-            sin: ""
-            gpu: swangle_indirect
-          - api: 34
-            pasos: "diagnostico"
-            sin: ""
-            gpu: swiftshader_indirect
-          - api: 34
-            pasos: "diagnostico"
-            sin: "f"
-            gpu: swiftshader_indirect
-          - api: 34
-            pasos: "diagnostico"
-            sin: "p"
-            gpu: swiftshader_indirect
-          - api: 34
-            pasos: "diagnostico"
-            sin: "dfpsh"
-            gpu: swiftshader_indirect
+            pasos: ""
+          - api: 28
+            pasos: "actualizar sin perder nada,humo,respaldo: recuperar,horas distintas por día,corregir un día,estilos,recorrer todo"
+          - api: 36
+            pasos: "actualizar sin perder nada,bienvenida,respaldo: recuperar,horas distintas por día,sueño por día,corregir un día,mediciones,avances,estilos,widgets en la pantalla de inicio,widgets que se tocan,recordatorio de una tarea,fin de la cuenta regresiva,recorrer todo"
     env:
       PASOS: ${{ matrix.pasos }}
-      SIN: ${{ matrix.sin }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -123,17 +108,33 @@ jobs:
           profile: pixel_6
           cores: 4
           ram-size: 4096M
-          emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -camera-back none -timezone America/Mexico_City
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -timezone America/Mexico_City
           script: bash pruebas/preparar.sh
       - name: Guardar las capturas
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: capturas-android-${{ matrix.api }}-${{ matrix.sin }}x${{ matrix.gpu }}
+          name: capturas-android-${{ matrix.api }}
           path: capturas
           retention-days: 14
-      - name: Registro del teléfono
+      # Temporal: una copia chica de las capturas en el registro, para revisarlas a ojo.
+      - name: Capturas en el registro
         if: always()
         run: |
-          grep -aE "FATAL|signal [0-9]|backtrace|  #0[0-9] pc|SurfaceFlinger|lowmemory|lmkd|Watchdog|died|killing|HWUI|OpenGLRenderer|goldfish|ranchu|EGL_emulation|GraphicBuffer|OutOfMemory" capturas/logcat.txt | grep -v "Davey" | tail -120 | cut -c1-260
-          sudo dmesg | tail -15; free -m; tail -12 capturas/host.txt; echo FIN; tail -40 capturas/logcat.txt | cut -c1-260
+          pip install -q pillow
+          python3 - <<'P'
+          import base64, glob, io, os, tarfile
+          from PIL import Image
+          b = io.BytesIO()
+          with tarfile.open(fileobj=b, mode="w") as t:
+              for f in sorted(glob.glob("capturas/*.png")):
+                  n = os.path.basename(f)
+                  if n[:2] not in ("00", "46", "47", "48", "49", "50", "59", "68", "69", "80", "09", "22", "33", "34", "35", "73", "74", "75", "76", "85", "86", "87", "88", "89", "40", "41", "45", "53", "54", "55", "56", "57", "58", "63", "64", "66", "67", "90") and not n.startswith("falla"):
+                      continue
+                  i = Image.open(f).convert("RGB"); i.thumbnail((480, 1100))
+                  o = io.BytesIO(); i.save(o, "WEBP", quality=72)
+                  x = tarfile.TarInfo(n[:-3] + "webp"); x.size = o.tell(); o.seek(0); t.addfile(x, o)
+          s = base64.b64encode(b.getvalue()).decode()
+          for k in range(0, len(s), 3000):
+              print("FOTO " + s[k:k + 3000])
+          P

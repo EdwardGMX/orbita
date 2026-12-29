@@ -15,7 +15,7 @@ SALIDA = sys.argv[1] if len(sys.argv) > 1 else "capturas"
 SOLO = sys.argv[2].split(",") if len(sys.argv) > 2 and sys.argv[2] else []
 os.makedirs(SALIDA, exist_ok=True)
 # Pasos que solo se corren si se piden por nombre.
-APARTE = {"humo", "diagnostico", "recorrer todo"}
+APARTE = {"humo", "recorrer todo"}
 NUEVA = glob.glob("salida/*release.apk")[0]
 fallas, notas = [], []
 
@@ -31,6 +31,7 @@ def sh(c):
 
 d = u2.connect()
 d.settings["wait_timeout"] = 8
+desfase = float(sh("date +%s").strip()) - time.time()
 d.settings["operation_delay"] = (0, 0.25)
 
 
@@ -126,12 +127,20 @@ def viva():
         raise AssertionError("la app se cerró:\n" + "\n".join(caida.splitlines()[:40]))
 
 
+def cuidar_hora():
+    """Algunos teléfonos simulados regresan solos a la hora real. Aquí se les vuelve a poner la de la prueba."""
+    if abs(float(sh("date +%s").strip() or 0) - time.time() - desfase) > 90:
+        sh(time.strftime("date %m%d%H%M%Y.%S", time.localtime(time.time() + desfase)))
+        print("       se volvió a poner la hora:", sh("date").strip(), flush=True)
+
+
 def paso(nombre):
     def deco(f):
         if nombre not in SOLO if SOLO else nombre in APARTE:
             return f
         t = time.time()
         try:
+            cuidar_hora()
             f()
             viva()
             print(f"BIEN   {nombre} ({time.time() - t:.0f} s)", flush=True)
@@ -159,6 +168,10 @@ def recuperar():
     abrir("respaldo")
     tocar("Elegir archivo")
     time.sleep(2.5)
+    if not d(packageMatches=".*documentsui.*").exists(4):
+        abrir("respaldo")
+        tocar("Elegir archivo")
+        time.sleep(4)
     if not hay("orbita-ejemplo.json", 4):
         menu = d(descriptionMatches="(?i)(mostrar ra.ces|show roots)")
         if menu.exists:
@@ -241,34 +254,6 @@ def _():
     revisar("Tus hábitos", 10)
     revisar("Tomar agua")
     foto("05_hoy_nuevo")
-
-
-@paso("diagnostico")
-def _():
-    sin = os.environ.get("SIN", "")
-    sh(f"settings put global orbita_sin '{sin or '-'}'")
-    def estado(donde):
-        sf = sh("pidof surfaceflinger").strip()
-        mem = sh("cat /proc/meminfo | grep MemAvailable").split()[1:2]
-        app = sh(f"dumpsys meminfo {APP} | grep -E 'TOTAL PSS|Graphics:|Native Heap:'")
-        print("DIAG", sin or "todo", donde, "sf", sf, "libre", mem, " ".join(app.split()), "app", sh(f"pidof {APP}").strip(), flush=True)
-    abrir()
-    tocar("Empezar", 20)
-    tocar("Continuar")
-    tocar("Empezar sin hábitos")
-    estado("vacía")
-    recuperar()
-    estado("con datos")
-    sh(f"am force-stop {APP}")
-    for ruta in ["personalizar", "detalle/3", "hoy", "plan", "avances", "habitos", "hoy"]:
-        abrir(ruta)
-        for i in range(3):
-            time.sleep(2)
-            estado(f"{ruta} {i}")
-        d.swipe_ext("up", scale=0.4)
-        time.sleep(1)
-        estado(f"{ruta} abajo")
-    print("DIAG", sin or "todo", "COMPLETO", flush=True)
 
 
 @paso("humo")
@@ -672,6 +657,15 @@ def _():
     abrir("personalizar")
     tocar("Vidrio")
     revisar("Luz ambiental")
+    # Quieta, la pantalla no debe estarse dibujando sin parar.
+    abrir("hoy")
+    time.sleep(3)
+    sh(f"dumpsys gfxinfo {APP} reset")
+    time.sleep(6)
+    cuadros = int(re.search(r"Total frames rendered: (\d+)", sh(f"dumpsys gfxinfo {APP}"))[1])
+    print("       cuadros en 6 segundos sin tocar nada:", cuadros, flush=True)
+    if cuadros > 20:
+        raise AssertionError(f"se dibuja sin parar: {cuadros} cuadros")
     for i, ruta in enumerate(["hoy", "reloj", "plan", "habitos", "avances"]):
         abrir(ruta)
         foto(f"88_vidrio_{i}")
@@ -708,8 +702,10 @@ def esperar_aviso(titulo, vueltas=12):
 
 
 def poner_hora(hhmm, segundos="45", dia=0):
+    global desfase
     fecha = time.localtime(time.time() + dia * 86400)
     sh("date " + time.strftime("%m%d", fecha) + hhmm + time.strftime("%Y", fecha) + "." + segundos)
+    desfase = float(sh("date +%s").strip() or 0) - time.time()
     time.sleep(1.5)
 
 
