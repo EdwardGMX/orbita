@@ -87,6 +87,7 @@ def atras():
 
 
 def abrir(ruta=None):
+    sh("cmd statusbar collapse")
     extra = f" --es ruta '{ruta}'" if ruta else ""
     sh(f"am start -W -n {APP}/.MainActivity{extra}")
     time.sleep(0.9)
@@ -569,6 +570,14 @@ def _():
     d.open_notification()
     time.sleep(1.2)
     foto("70_recordatorio_tarea")
+    # Desde Android 16 los avisos de una misma app llegan juntos y hay que abrirlos.
+    if not hay("Hecha", 2):
+        d(description="Expandir").click()
+        time.sleep(1)
+        foto("70_recordatorios_juntos")
+        if not hay("Hecha", 2):
+            d(description="Expandir").click()
+            time.sleep(1)
     tocar("Hecha", 4)
     time.sleep(2)
     d.press("back")
@@ -657,10 +666,15 @@ def _():
     # Con los tres botones de Android, que ocupan más lugar que la barra de gestos.
     sh("cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton")
     time.sleep(4)
-    rutas = ["hoy", "reloj", "plan", "tareas", "habitos", "avances", "detalle/3", "sesiones/3", "cantidad/2", "tiempo?habito=3", "tarea?id=1",
-             "personalizar", "calendarios", "recordatorios", "respaldo", "archivados", "widgets", "nuevo"]
-    for i, ruta in enumerate(rutas):
+    rutas = {
+        "hoy": "Tus hábitos", "reloj": "Reloj del día", "plan": "Agenda", "tareas": "Tareas", "habitos": "Hábitos", "avances": "Avances",
+        "detalle/3": "Toca un día para corregirlo.", "sesiones/3": "Omitir", "cantidad/2": "de 2.5 L", "tiempo?habito=3": "Cronómetro",
+        "tarea?id=1": "Guardar tarea", "personalizar": "Color principal", "calendarios": "Reloj y calendario", "recordatorios": "Recordatorios",
+        "respaldo": "Respaldo", "archivados": "Hábitos archivados", "widgets": "Reloj y agenda", "nuevo": "Nuevo hábito",
+    }
+    for i, (ruta, texto) in enumerate(rutas.items()):
         abrir(ruta)
+        revisar(texto, 10)
         foto(f"90_todo_{i + 1:02d}")
         viva()
 
