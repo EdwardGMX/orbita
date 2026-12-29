@@ -13,6 +13,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.edwardgmx.orbita.ui.tema.Diagnostico.sin = android.provider.Settings.Global.getString(contentResolver, "orbita_sin").orEmpty()
         if (savedInstanceState == null) rutaPedida.value = intent.getStringExtra(RUTA)
         setContent { AppOrbita(rutaPedida) }
     }

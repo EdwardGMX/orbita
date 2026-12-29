@@ -15,7 +15,7 @@ SALIDA = sys.argv[1] if len(sys.argv) > 1 else "capturas"
 SOLO = sys.argv[2].split(",") if len(sys.argv) > 2 and sys.argv[2] else []
 os.makedirs(SALIDA, exist_ok=True)
 # Pasos que solo se corren si se piden por nombre.
-APARTE = {"humo", "recorrer todo"}
+APARTE = {"humo", "diagnostico", "recorrer todo"}
 NUEVA = glob.glob("salida/*release.apk")[0]
 fallas, notas = [], []
 
@@ -241,6 +241,34 @@ def _():
     revisar("Tus hábitos", 10)
     revisar("Tomar agua")
     foto("05_hoy_nuevo")
+
+
+@paso("diagnostico")
+def _():
+    sin = os.environ.get("SIN", "")
+    sh(f"settings put global orbita_sin '{sin or '-'}'")
+    def estado(donde):
+        sf = sh("pidof surfaceflinger").strip()
+        mem = sh("cat /proc/meminfo | grep MemAvailable").split()[1:2]
+        app = sh(f"dumpsys meminfo {APP} | grep -E 'TOTAL PSS|Graphics:|Native Heap:'")
+        print("DIAG", sin or "todo", donde, "sf", sf, "libre", mem, " ".join(app.split()), "app", sh(f"pidof {APP}").strip(), flush=True)
+    abrir()
+    tocar("Empezar", 20)
+    tocar("Continuar")
+    tocar("Empezar sin hábitos")
+    estado("vacía")
+    recuperar()
+    estado("con datos")
+    sh(f"am force-stop {APP}")
+    for ruta in ["personalizar", "detalle/3", "hoy", "plan", "avances", "habitos", "hoy"]:
+        abrir(ruta)
+        for i in range(3):
+            time.sleep(2)
+            estado(f"{ruta} {i}")
+        d.swipe_ext("up", scale=0.4)
+        time.sleep(1)
+        estado(f"{ruta} abajo")
+    print("DIAG", sin or "todo", "COMPLETO", flush=True)
 
 
 @paso("humo")

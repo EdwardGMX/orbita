@@ -61,7 +61,10 @@ import androidx.compose.ui.layout.positionInRoot
 val LocalPantalla = staticCompositionLocalOf<() -> Size> { { Size.Zero } }
 
 /** Los desenfoques de un trazo solo funcionan en pantalla desde Android 9. Antes simplemente no hay sombra. */
-private val conSombras = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+/** TEMPORAL: para encontrar qué dibujo falla en el teléfono simulado. */
+object Diagnostico { var sin: String = "" }
+
+private val conSombras get() = 's' !in Diagnostico.sin && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
 
 /** Un color igual de transparente, pero [cuanto] veces menos visible. */
 fun Color.tenue(cuanto: Float): Color = copy(alpha = alpha * cuanto)
@@ -128,7 +131,7 @@ fun ConLuz(color: Color? = null, fuerza: Float = 0.5f, minuto: Int? = null, cont
 }
 
 /** Si el teléfono sabe desenfocar lo que hay detrás de algo. Antes de Android 12 el vidrio solo es translúcido. */
-val puedeDesenfocar = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+val puedeDesenfocar get() = 'd' !in Diagnostico.sin && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
 /** Guarda en [capa] lo que se dibuja, además de mostrarlo, para poder desenfocarlo detrás de otra pieza. */
 fun Modifier.copiarEn(capa: GraphicsLayer?): Modifier = if (capa == null) this else drawWithContent {
@@ -151,7 +154,7 @@ fun Modifier.desenfoque(atras: GraphicsLayer?, forma: Shape): Modifier {
         val radio = 22.dp.toPx()
         onDrawBehind {
             borrosa.clip = true
-            borrosa.renderEffect = BlurEffect(radio, radio, TileMode.Clamp)
+            if ('e' !in Diagnostico.sin) borrosa.renderEffect = BlurEffect(radio, radio, TileMode.Clamp)
             borrosa.record {
                 translate(-lugar.value.x, -lugar.value.y) {
                     with(ambiente) { pintar() }
