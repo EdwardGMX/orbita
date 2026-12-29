@@ -114,7 +114,7 @@ class TiempoTest {
         assertFalse(Suenos.esDormir(e.copy(fin = e.inicio + 3_600_000)))
         val marcado = e.copy(dormir = true)
         assertEquals(0, Dia.elementos(Datos(), listOf(marcado), lunes, zona).size)
-        assertEquals(1, Dia.elementos(Datos(), listOf(marcado), lunes, zona, conDormir = true).size)
+        assertEquals(1, Dia.elementos(Datos(), listOf(marcado), lunes, zona, todo = true).size)
         val s = Suenos.de(iguales, lunes, listOf(marcado), zona)
         assertEquals(Noche(0, 480), s.anterior)
         // Las noches sin evento usan las horas de la app.

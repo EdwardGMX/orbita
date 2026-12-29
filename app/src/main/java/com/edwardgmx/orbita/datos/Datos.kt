@@ -8,6 +8,8 @@ data class Datos(
     val cambios: Map<Long, Map<Long, List<CambioDia>>> = emptyMap(),
     val tareas: List<Tarea> = emptyList(),
     val listas: List<ListaTareas> = emptyList(),
+    val fijos: List<Fijo> = emptyList(),
+    val horasFijas: Map<Long, List<HoraFija>> = emptyMap(),
 ) {
     val activos: List<Habito> = habitos.filter { !it.archivado }.sortedWith(compareBy({ it.orden }, { it.id }))
 
@@ -19,6 +21,10 @@ data class Datos(
 
     fun cambiosDe(habitoId: Long, dia: Long): List<CambioDia> = cambios[habitoId]?.get(dia).orEmpty()
 
+    fun fijo(id: Long): Fijo? = fijos.firstOrNull { it.id == id }
+
+    fun horasDe(fijoId: Long): List<HoraFija> = horasFijas[fijoId].orEmpty()
+
     companion object {
         fun de(
             habitos: List<Habito>,
@@ -27,6 +33,8 @@ data class Datos(
             cambios: List<CambioDia>,
             tareas: List<Tarea>,
             listas: List<ListaTareas>,
+            fijos: List<Fijo> = emptyList(),
+            horasFijas: List<HoraFija> = emptyList(),
         ) = Datos(
             habitos = habitos,
             horarios = horarios.groupBy { it.habitoId }.mapValues { (_, v) -> v.sortedBy { it.inicio } },
@@ -35,6 +43,8 @@ data class Datos(
             cambios = cambios.groupBy { it.habitoId }.mapValues { (_, v) -> v.groupBy { it.dia } },
             tareas = tareas,
             listas = listas.sortedWith(compareBy({ it.orden }, { it.id })),
+            fijos = fijos,
+            horasFijas = horasFijas.groupBy { it.fijoId }.mapValues { (_, v) -> v.sortedWith(compareBy({ it.dia }, { it.inicio })) },
         )
     }
 }

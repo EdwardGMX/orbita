@@ -39,6 +39,8 @@ import com.edwardgmx.orbita.avisos.Notificaciones
 import com.edwardgmx.orbita.datos.Habito
 import com.edwardgmx.orbita.datos.ModoHorario
 import com.edwardgmx.orbita.dominio.Fechas
+import com.edwardgmx.orbita.dominio.Fijos
+import com.edwardgmx.orbita.ui.LocalAhora
 import com.edwardgmx.orbita.orbita
 import com.edwardgmx.orbita.ui.Frases
 import com.edwardgmx.orbita.ui.Ir
@@ -144,6 +146,23 @@ fun PantallaRecordatorios(ir: Ir) {
                 Division()
             }
 
+            val hoy = LocalAhora.current.dia
+            val fijos = d.fijos.filterNot { Fijos.terminado(it, hoy) }
+            if (fijos.isNotEmpty()) {
+                Titulo("Horarios que te avisan", 18, Modifier.padding(top = 24.dp, bottom = 2.dp))
+                fijos.forEach { f ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        CuadroFijo(f.icono, c.tono(f.color), 36)
+                        Column(Modifier.weight(1f)) {
+                            Texto(f.nombre, peso = FontWeight.Medium, lineas = 1)
+                            Gris(Fijos.resumen(d.horasDe(f.id)) + if (f.aviso && f.avisoAntes > 0) ", ${Fechas.duracion(f.avisoAntes)} antes" else "", tam = 13, lineas = 2)
+                        }
+                        Interruptor(f.aviso, { si -> accion(false) { repo.guardar(f.copy(aviso = si), d.horasDe(f.id)) } }, "Recordatorio de ${f.nombre}")
+                    }
+                    Division()
+                }
+            }
+
             Titulo("Al medir tiempo", 18, Modifier.padding(top = 24.dp, bottom = 2.dp))
             FilaConInterruptor("Sonar al terminar", aj.sonarAlTerminar, { si -> app.ajustes.cambiar { it.copy(sonarAlTerminar = si) } }, nota = "Cuando la cuenta regresiva llega a cero")
             FilaConInterruptor("Pantalla encendida", aj.pantallaEncendida, { si -> app.ajustes.cambiar { it.copy(pantallaEncendida = si) } }, nota = "Mientras el tiempo corre y lo estás viendo")
@@ -161,8 +180,8 @@ fun PantallaRecordatorios(ir: Ir) {
 
 private fun cuandoAvisa(h: Habito, cuando: String): String = when {
     !h.aviso -> cuando
-    h.modo == ModoHorario.LIBRE -> "A las ${Fechas.hora(h.avisoHora)}, si aún no lo cumples"
-    h.modo == ModoHorario.PARTE -> "A las ${Fechas.hora(h.parteInicio)}"
+    h.modo == ModoHorario.LIBRE -> "A ${Fechas.conArticulo(h.avisoHora)}, si aún no lo cumples"
+    h.modo == ModoHorario.PARTE -> "A ${Fechas.conArticulo(h.parteInicio)}"
     h.avisoAntes > 0 -> "$cuando, ${Fechas.duracion(h.avisoAntes)} antes"
     else -> cuando
 }

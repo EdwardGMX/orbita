@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.semantics
 import com.edwardgmx.orbita.dominio.Dia
 import com.edwardgmx.orbita.dominio.Elemento
 import com.edwardgmx.orbita.dominio.Fechas
+import com.edwardgmx.orbita.dominio.Restantes
 import com.edwardgmx.orbita.dominio.Sueno
 import com.edwardgmx.orbita.reloj.Centro
 import com.edwardgmx.orbita.reloj.ColoresReloj
@@ -53,8 +54,8 @@ fun RelojVista(
 }
 
 /** El reloj de hoy con la hora, lo que sigue y cuánto falta. */
-fun relojDeHoy(elementos: List<Elemento>, ahora: Int, modo12: Boolean, sueno: Sueno, oscuro: Boolean, sinHora: Boolean = false, elegido: String? = null): EstadoReloj {
-    val m = Dia.momento(elementos, ahora)
+fun relojDeHoy(elementos: List<Elemento>, ahora: Int, modo12: Boolean, sueno: Sueno, oscuro: Boolean, sinHora: Boolean = false, elegido: String? = null, faltan: Restantes = Restantes()): EstadoReloj {
+    val m = Dia.momento(elementos, ahora, faltan)
     val marca = m.elemento?.let { ColoresReloj.de(oscuro).marca(it) }
     return EstadoReloj(
         ahora = ahora, elementos = elementos, modo12 = modo12, sueno = sueno, sinHora = sinHora, elegido = elegido,

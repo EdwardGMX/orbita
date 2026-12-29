@@ -34,6 +34,39 @@ interface OrbitaDao {
     @Query("SELECT * FROM listas")
     fun listas(): Flow<List<ListaTareas>>
 
+    @Query("SELECT * FROM fijos")
+    fun fijos(): Flow<List<Fijo>>
+
+    @Query("SELECT * FROM horas_fijas")
+    fun horasFijas(): Flow<List<HoraFija>>
+
+    @Upsert
+    suspend fun poner(f: Fijo): Long
+
+    @Insert
+    suspend fun ponerHorasFijas(l: List<HoraFija>)
+
+    @Insert
+    suspend fun ponerFijos(l: List<Fijo>)
+
+    @Query("DELETE FROM horas_fijas WHERE fijoId = :fijo")
+    suspend fun borrarHorasFijas(fijo: Long)
+
+    @Query("DELETE FROM fijos WHERE id = :id")
+    suspend fun borrarFijo(id: Long)
+
+    @Query("DELETE FROM fijos")
+    suspend fun vaciarFijos()
+
+    @Transaction
+    suspend fun guardarFijo(f: Fijo, horas: List<HoraFija>): Long {
+        val nuevo = poner(f)
+        val id = if (f.id == 0L) nuevo else f.id
+        borrarHorasFijas(id)
+        ponerHorasFijas(horas.map { it.copy(id = 0, fijoId = id) })
+        return id
+    }
+
     @Upsert
     suspend fun poner(h: Habito): Long
 
@@ -158,7 +191,10 @@ interface OrbitaDao {
         cambios: List<CambioDia>,
         tareas: List<Tarea>,
         listas: List<ListaTareas>,
+        fijos: List<Fijo>,
+        horasFijas: List<HoraFija>,
     ) {
+        vaciarFijos()
         vaciarHabitos()
         vaciarTareas()
         vaciarListas()
@@ -168,12 +204,14 @@ interface OrbitaDao {
         ponerCambios(cambios)
         ponerListas(listas)
         ponerTareas(tareas)
+        ponerFijos(fijos)
+        ponerHorasFijas(horasFijas)
     }
 }
 
 @Database(
-    entities = [Habito::class, Horario::class, Registro::class, CambioDia::class, Tarea::class, ListaTareas::class],
-    version = 2,
+    entities = [Habito::class, Horario::class, Registro::class, CambioDia::class, Tarea::class, ListaTareas::class, Fijo::class, HoraFija::class],
+    version = 3,
     exportSchema = true,
 )
 abstract class Base : RoomDatabase() {
@@ -185,8 +223,25 @@ abstract class Base : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("ALTER TABLE horarios ADD COLUMN dia INTEGER NOT NULL DEFAULT -1")
         }
 
+        /** Los horarios fijos son nuevos: solo se agregan sus dos tablas. */
+        private val HORARIOS_FIJOS = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `fijos` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `nombre` TEXT NOT NULL, `lugar` TEXT NOT NULL, " +
+                        "`tipo` TEXT NOT NULL, `icono` TEXT NOT NULL, `color` INTEGER NOT NULL, `enReloj` TEXT NOT NULL, `aviso` INTEGER NOT NULL, " +
+                        "`avisoAntes` INTEGER NOT NULL, `pausado` INTEGER NOT NULL, `hasta` INTEGER, `saltados` TEXT NOT NULL)",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `horas_fijas` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `fijoId` INTEGER NOT NULL, `dia` INTEGER NOT NULL, " +
+                        "`inicio` INTEGER NOT NULL, `duracion` INTEGER NOT NULL, " +
+                        "FOREIGN KEY(`fijoId`) REFERENCES `fijos`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_horas_fijas_fijoId` ON `horas_fijas` (`fijoId`)")
+            }
+        }
+
         fun abrir(ctx: Context): Base = Room.databaseBuilder(ctx, Base::class.java, "orbita.db")
-            .addMigrations(HORARIOS_POR_DIA)
+            .addMigrations(HORARIOS_POR_DIA, HORARIOS_FIJOS)
             .addCallback(object : Callback() {
                 override fun onCreate(db: SupportSQLiteDatabase) {
                     db.execSQL("INSERT INTO listas (nombre, orden) VALUES ('Mis tareas', 0)")

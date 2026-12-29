@@ -166,7 +166,8 @@ class PintorReloj(private val letras: LetrasPintor) {
         }
         val punto = e.elementos.filter { it.forma == Forma.PUNTO && distancia(it) <= margen / 2 }.minByOrNull(::distancia)
         if (punto != null && r > m.radio + m.ancho / 5) return punto
-        return e.elementos.filter { it.forma != Forma.FRANJA && distancia(it) <= margen }.minByOrNull(::distancia)
+        return e.elementos.filter { it.forma != Forma.FRANJA && !it.fondo && distancia(it) <= margen }.minByOrNull(::distancia)
+            ?: e.elementos.firstOrNull { it.fondo && distancia(it) <= 0f }
             ?: e.elementos.firstOrNull { it.forma == Forma.FRANJA && minuto >= it.inicio && minuto <= it.fin }
     }
 
@@ -230,6 +231,7 @@ class PintorReloj(private val letras: LetrasPintor) {
         fun todo() {
             t.vidrio?.let(::capas)
             pista()
+            zonas()
             bloques()
             franjas()
             horas()
@@ -284,8 +286,29 @@ class PintorReloj(private val letras: LetrasPintor) {
             for (n in e.sueno.noches) arco(max(n.inicio, desde).toFloat(), min(n.fin, hasta).toFloat(), m.radio, m.ancho, t.noche)
         }
 
+        /** El trabajo y lo que se le parezca: un color suave detrás, con la orilla marcada. */
+        fun zonas() {
+            for (i in visibles.filter { it.fondo }) {
+                val a = max(i.inicio, desde).toFloat()
+                val b = min(i.fin, hasta).toFloat()
+                val color = t.marca(i)
+                val fuerza = alfa(i)
+                arco(a, b, m.radio, m.ancho, color, (if (t.oscuro) 0.26f else 0.2f) * fuerza)
+                arco(a, b, m.radio + m.ancho / 2 - 1.5f, if (i.clave == e.elegido) 5f else 3f, color, 0.9f * fuerza)
+                if (!mini) hueco(i, a, b)?.let { IconosPintor.pintar(c, i.icono, px(it, m.radio), py(it, m.radio), 17f, color, 2f, fuerza) }
+            }
+        }
+
+        /** El primer lugar libre a lo largo de una zona o franja, para poner su icono. */
+        fun hueco(i: Elemento, a: Float, b: Float, corrido: Float = 0f): Float? =
+            floatArrayOf(0.5f, 0.35f, 0.65f, 0.2f, 0.8f).map { a + (b - a) * (it + corrido).coerceAtMost(0.95f) }.firstOrNull { x ->
+                val espacio = 9 / (m.radio * PI.toFloat() / 180) / gradosPorMinuto
+                visibles.none { it.clave != i.clave && it.forma != Forma.FRANJA && !it.fondo && it.inicio - espacio < x && x < it.fin + espacio } &&
+                    (e.ahora == null || abs(e.ahora - x) > espacio)
+            }
+
         fun bloques() {
-            val lista = visibles.filter { it.forma == Forma.BLOQUE }
+            val lista = visibles.filter { it.forma == Forma.BLOQUE && !it.fondo }
             val lugares = carriles(lista)
             for (i in lista) {
                 val a = max(i.inicio, desde).toFloat()
@@ -352,11 +375,7 @@ class PintorReloj(private val letras: LetrasPintor) {
                 arco(a, b, r, if (lugar.total > 1) grosor * 0.8f else grosor, color, tenue, redondo = true)
                 if (mini) continue
                 // El icono va en el primer hueco libre a lo largo de la franja.
-                val sitio = floatArrayOf(0.5f, 0.35f, 0.65f, 0.2f, 0.8f).map { a + (b - a) * (it + lugar.indice * 0.12f).coerceAtMost(0.95f) }.firstOrNull { x ->
-                    val espacio = 9 / (m.radio * PI.toFloat() / 180) / gradosPorMinuto
-                    visibles.none { it.forma != Forma.FRANJA && it.inicio - espacio < x && x < it.fin + espacio } &&
-                        (e.ahora == null || abs(e.ahora - x) > espacio)
-                } ?: continue
+                val sitio = hueco(i, a, b, lugar.indice * 0.12f) ?: continue
                 IconosPintor.pintar(c, i.icono, px(sitio, m.radio), py(sitio, m.radio), 17f, color, 2f, tenue)
             }
         }
@@ -374,7 +393,7 @@ class PintorReloj(private val letras: LetrasPintor) {
                 trazo.pathEffect = null
                 // Sobre un bloque va en la orilla, para no tapar su icono.
                 val margen = if (e.modo12) 5 else 9
-                val encima = visibles.any { it.forma == Forma.BLOQUE && it.inicio - margen < i.inicio && i.inicio < it.fin + margen }
+                val encima = visibles.any { it.forma == Forma.BLOQUE && !it.fondo && it.inicio - margen < i.inicio && i.inicio < it.fin + margen }
                 val r2 = m.radio + m.ancho / 2
                 val r1 = if (encima) r2 - m.ancho * 0.3f else m.radio - m.ancho / 2
                 c.drawLine(px(min, r1), py(min, r1), px(min, r2), py(min, r2), trazo)
@@ -418,8 +437,13 @@ class PintorReloj(private val letras: LetrasPintor) {
         /** Arcos y textos con lo que falta para lo siguiente y los huecos libres. */
         fun tiempoLibre() {
             val ahora = e.ahora ?: return
-            val hitos = visibles.filter { it.forma != Forma.FRANJA && it.fin > ahora || it.forma == Forma.PUNTO && it.inicio > ahora }
-                .map { Triple(it.inicio, it.fin, it as Elemento?) }.toMutableList()
+            val (fondos, cosas) = visibles.filter { it.forma != Forma.FRANJA && it.fin > ahora || it.forma == Forma.PUNTO && it.inicio > ahora }.partition { it.fondo }
+            val hitos = cosas.map { Triple(it.inicio, it.fin, it as Elemento?) }.toMutableList()
+            // De una zona importan la entrada y la salida. Lo de en medio no es tiempo libre.
+            for (f in fondos) {
+                if (f.inicio > ahora) hitos += Triple(f.inicio, f.inicio, f)
+                if (f.fin <= hasta) hitos += Triple(f.fin, f.fin, f)
+            }
             e.sueno.proximo(ahora)?.let { dormir -> if (dormir < hasta) hitos += Triple(dormir, dormir, null) }
             hitos.sortBy { it.first }
             var libreDesde = ahora
@@ -433,12 +457,12 @@ class PintorReloj(private val letras: LetrasPintor) {
                     continue
                 }
                 val libre = inicio - libreDesde
-                if (libre >= if (e.modo12) 20 else 30) {
+                val medio = (libreDesde + inicio) / 2f
+                if (libre >= (if (e.modo12) 20 else 30) && (primero || fondos.none { it.inicio < medio && medio < it.fin })) {
                     val color = if (primero && i != null) t.marca(i) else t.gris
                     val sep = 1.2f / gradosPorMinuto
                     if (primero && i != null) arco(libreDesde.toFloat(), inicio - sep, 92f, 4f, color, redondo = true)
                     else arco(libreDesde + sep, inicio - sep, 92f, 1.5f, color, redondo = true, puntos = true)
-                    val medio = (libreDesde + inicio) / 2f
                     texto(Fechas.duracionCorta(libre), px(medio, 76f), py(medio, 76f), 12.5f, color, letras.fuerte)
                 }
                 primero = false

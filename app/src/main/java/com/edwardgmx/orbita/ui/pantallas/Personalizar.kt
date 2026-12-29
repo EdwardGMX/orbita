@@ -188,6 +188,7 @@ private fun Opciones(ir: Ir, minuto: Int, porHora: Boolean, alMover: (Int) -> Un
             FilaConInterruptor("Vibrar al marcar", aj.vibrar, { si -> app.ajustes.cambiar { it.copy(vibrar = si) } })
 
             Etiqueta("Más", Modifier.padding(top = 20.dp, bottom = 2.dp))
+            Enlace("plan", "Tu agenda", "Dónde va lo que ya pasó y lo que no tiene hora") { ir.a("agenda") }
             Enlace("orbita", "Widgets", "20 para tu pantalla de inicio") { ir.a("widgets") }
             Enlace("calendario", "Reloj y calendario", "Calendarios, sueño y qué significa cada marca") { ir.a("calendarios") }
             Enlace("campana", "Recordatorios", "Avisos, sonido y tiempo para posponer") { ir.a("recordatorios") }

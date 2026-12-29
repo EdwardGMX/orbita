@@ -18,6 +18,10 @@ data class Aviso(
     val dia: Long,
     val titulo: String,
     val texto: String,
+    /** De un horario fijo: no hay nada que marcar, solo avisa. */
+    val esFijo: Boolean = false,
+    val color: Int = 0,
+    val antes: Int = 0,
 )
 
 object Avisos {
@@ -37,17 +41,24 @@ object Avisos {
                     }
                     ModoHorario.PARTE -> salida += Aviso(
                         "h${h.id}-$dia", momento(dia, h.parteInicio), false, h.id, Registro.SIN_TRAMO, dia, h.nombre,
-                        "Tienes hasta las ${Fechas.hora(h.parteFin)}",
+                        "Tienes hasta ${Fechas.conArticulo(h.parteFin)}",
                     )
                     ModoHorario.LIBRE -> salida += Aviso(
                         "h${h.id}-$dia", momento(dia, h.avisoHora), false, h.id, Registro.SIN_TRAMO, dia, h.nombre, textoLibre(h, e),
                     )
                 }
             }
+            for (f in datos.fijos) {
+                if (!f.aviso || Fijos.saltado(f, dia)) continue
+                for (x in Fijos.delDia(datos, f, dia)) {
+                    val texto = listOf(if (f.avisoAntes > 0) "Empieza a ${Fechas.conArticulo(x.inicio)}" else "Ya empieza", f.lugar).filter { it.isNotEmpty() }.joinToString(", ")
+                    salida += Aviso("f${f.id}-$dia-${x.id}", momento(dia, x.inicio - f.avisoAntes), false, f.id, Registro.SIN_TRAMO, dia, f.nombre, texto, esFijo = true, color = f.color, antes = f.avisoAntes)
+                }
+            }
             for (t in datos.tareas) {
                 val hora = t.hora ?: continue
                 if (!t.aviso || t.hecha || t.dia != dia) continue
-                val texto = if (t.avisoAntes > 0) "A las ${Fechas.hora(hora)}" else if (t.duracion > 0) "Dura ${Fechas.duracion(t.duracion)}" else "Es hora"
+                val texto = if (t.avisoAntes > 0) "A ${Fechas.conArticulo(hora)}" else if (t.duracion > 0) "Dura ${Fechas.duracion(t.duracion)}" else "Es hora"
                 salida += Aviso("t${t.id}-$dia", momento(dia, hora - t.avisoAntes), true, t.id, Registro.SIN_TRAMO, dia, t.titulo, texto)
             }
         }
@@ -58,7 +69,7 @@ object Avisos {
         LocalDate.ofEpochDay(dia).atStartOfDay().plusMinutes(minuto.toLong())
 
     private fun textoTramo(h: Habito, e: DiaHabito, t: Tramo): String {
-        val cuando = if (h.avisoAntes > 0) "Empieza a las ${Fechas.hora(t.inicio)}" else "Es hora"
+        val cuando = if (h.avisoAntes > 0) "Empieza a ${Fechas.conArticulo(t.inicio)}" else "Es hora"
         val base = e.tramos.sortedBy { it.indice }.map { it.inicio to it.duracion }
         val cuanto = when {
             t.duracion > 0 -> Fechas.duracion(t.duracion)

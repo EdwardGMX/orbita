@@ -81,9 +81,9 @@ jobs:
           - api: 34
             pasos: ""
           - api: 28
-            pasos: "actualizar sin perder nada,humo,respaldo: recuperar,horas distintas por día,corregir un día,estilos,recorrer todo"
+            pasos: "actualizar sin perder nada,humo,respaldo: recuperar,horas distintas por día,corregir un día,estilos,horarios fijos,recorrer todo"
           - api: 36
-            pasos: "actualizar sin perder nada,bienvenida,respaldo: recuperar,horas distintas por día,sueño por día,corregir un día,mediciones,avances,estilos,widgets en la pantalla de inicio,widgets que se tocan,recordatorio de una tarea,fin de la cuenta regresiva,recorrer todo"
+            pasos: "actualizar sin perder nada,bienvenida,respaldo: recuperar,horas distintas por día,sueño por día,corregir un día,mediciones,avances,estilos,widgets en la pantalla de inicio,widgets que se tocan,horarios fijos,recordatorio de una tarea,recordatorio de un horario,fin de la cuenta regresiva,recorrer todo"
     env:
       PASOS: ${{ matrix.pasos }}
     steps:

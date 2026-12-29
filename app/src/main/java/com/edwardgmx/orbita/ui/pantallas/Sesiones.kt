@@ -125,7 +125,7 @@ fun PantallaSesiones(ir: Ir, id: Long, diaPedido: Long?) {
     }
 
     menu?.let { t ->
-        Hoja({ menu = null }, "Horario de las ${Fechas.hora(t.inicio)}") {
+        Hoja({ menu = null }, "Horario de ${Fechas.conArticulo(t.inicio)}") {
             Opcion("reloj", "Mover solo por este día", { menu = null; mover = t })
             Opcion("omitir", if (t.omitido) "Volver a contarlo" else "Omitir solo este", { menu = null; accion(false) { repo.omitir(h, dia, t.indice, !t.omitido) } })
             if (t.movido) Opcion("deshacer", "Regresarlo a su hora", { menu = null; accion(false) { repo.quitarCambio(h, dia, t.indice) } })
@@ -162,7 +162,7 @@ private fun FilaTramo(e: DiaHabito, t: Tramo, numero: Int, ahora: Int?, alAbrir:
         }
         if (!t.hecho && !t.omitido && ahora != null && (t.duracion > 0 || Unidades.esTiempo(h.unidad))) BotonIcono("play", "Iniciar cronómetro", alIniciar, fondo = c.alta, icono = 18.dp)
         BotonIcono(
-            "marca", if (t.hecho) "Desmarcar el de las ${Fechas.hora(t.inicio)}" else "Marcar el de las ${Fechas.hora(t.inicio)}", alMarcar,
+            "marca", if (t.hecho) "Desmarcar el de ${Fechas.conArticulo(t.inicio)}" else "Marcar el de ${Fechas.conArticulo(t.inicio)}", alMarcar,
             fondo = if (t.hecho) tono else c.alta, color = if (t.hecho) c.sobreTono else c.tinta, icono = 20.dp, grosor = 2.5f,
         )
     }

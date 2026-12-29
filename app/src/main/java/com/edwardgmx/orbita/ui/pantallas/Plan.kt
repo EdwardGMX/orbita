@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,19 +39,18 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.edwardgmx.orbita.datos.Habito
+import com.edwardgmx.orbita.datos.ModoHorario
+import com.edwardgmx.orbita.dominio.Agenda
 import com.edwardgmx.orbita.dominio.Dia
 import com.edwardgmx.orbita.dominio.Elemento
 import com.edwardgmx.orbita.dominio.Fechas
-import com.edwardgmx.orbita.dominio.Forma
+import com.edwardgmx.orbita.dominio.OpcionesAgenda
 import com.edwardgmx.orbita.dominio.Origen
 import com.edwardgmx.orbita.dominio.Paleta
 import com.edwardgmx.orbita.dominio.Reglas
 import com.edwardgmx.orbita.orbita
-import com.edwardgmx.orbita.reloj.ColoresReloj
-import com.edwardgmx.orbita.ui.Frases
 import com.edwardgmx.orbita.ui.Ir
 import com.edwardgmx.orbita.ui.LocalAhora
 import com.edwardgmx.orbita.ui.LocalDatos
@@ -70,12 +69,16 @@ import com.edwardgmx.orbita.ui.tema.Orbita
 import java.time.LocalDate
 import com.edwardgmx.orbita.ui.tema.placa
 
-/** Título de Plan y Tareas con el cambio entre una vista y otra. */
+/** Título de Plan con sus tres vistas. */
 @Composable
-fun CabezaPlan(titulo: String, elegida: Int, ir: Ir) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Titulo(titulo, 28, Modifier.weight(1f))
-        Segmentos(listOf("Agenda", "Tareas"), elegida, { i -> if (i != elegida) ir.principal(if (i == 0) "plan" else "tareas") }, llenar = false, fuerte = false)
+fun CabezaPlan(elegida: Int, ir: Ir) {
+    val c = Orbita.colores
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Titulo("Plan", 28, Modifier.weight(1f))
+            BotonIcono("ajustes", "Opciones de la agenda", { ir.a("agenda") }, fondo = c.superficie, forma = CircleShape)
+        }
+        Segmentos(listOf("Agenda", "Semana", "Tareas"), elegida, { i -> if (i != elegida) ir.principal(listOf("plan", "semana", "tareas")[i]) }, Modifier.fillMaxWidth(), fuerte = false)
     }
 }
 
@@ -95,29 +98,61 @@ fun PantallaPlan(ir: Ir) {
         hoyVisto = ahora.dia
     }
     var quitarTiempo by remember { mutableStateOf<Habito?>(null) }
-    val eventos = recordarEventos(dia, dia)
-    val elementos = remember(d, eventos, dia) { Dia.elementos(d, eventos, dia, conDormir = true) }
-    val completos = remember(eventos, dia) { Dia.todoElDia(eventos, dia) }
     var evento by remember { mutableStateOf<Elemento?>(null) }
-    val esHoy = dia == ahora.dia
-    val colores = ColoresReloj.OSCURO
+    var fijo by remember { mutableStateOf<Elemento?>(null) }
+    val eventos = recordarEventos(dia, dia)
+    val completos = remember(eventos, dia) { Dia.todoElDia(eventos, dia) }
+    val renglones = remember(d, eventos, dia, ahora, aj.agendaPasado, aj.agendaJuntar, aj.agendaSinHora, aj.inicioSemana) {
+        val conHora = Agenda.conHora(d, eventos, dia, ahora.dia, aj.inicioSemana)
+        val sueltos = Agenda.sueltos(d, dia, ahora.dia, aj.inicioSemana)
+        if (conHora.isEmpty() && sueltos.lista.isEmpty()) emptyList()
+        else Agenda.armar(conHora, sueltos, ahora.minuto.takeIf { dia == ahora.dia }, OpcionesAgenda(aj.agendaPasado, aj.agendaJuntar, aj.agendaSinHora))
+    }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = margenPrincipal(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        item { CabezaPlan("Plan", 0, ir) }
+    fun libre(e: Elemento) = e.origen == Origen.HABITO && d.habito(e.refId)?.modo == ModoHorario.LIBRE
+    val manos = ManosAgenda(
+        ahora = ahora.minuto.takeIf { dia == ahora.dia },
+        abrir = { e ->
+            when (e.origen) {
+                Origen.EVENTO -> evento = e
+                Origen.FIJO -> fijo = e
+                else -> abrirElemento(e, d.habito(e.refId)?.let { Reglas.evaluar(d, it, dia).varios } == true, d, ir)
+            }
+        },
+        // Lo que se marca. Un hábito de otro día que aún no llega solo se puede ver.
+        seMarca = { e -> e.origen == Origen.TAREA || e.origen == Origen.HABITO && dia <= ahora.dia },
+        suma = { e -> libre(e) && d.habito(e.refId)?.let { Reglas.evaluar(d, it, dia).suma } == true },
+        marcar = { e ->
+            accion(true) {
+                val foto = repo.foto()
+                if (e.origen == Origen.TAREA) foto.tareas.firstOrNull { it.id == e.refId }?.let { repo.alternar(it) }
+                else foto.habito(e.refId)?.let { h ->
+                    when {
+                        Reglas.evaluar(foto, h, dia).varios -> repo.marcarTramo(h, dia, e.tramo)
+                        !(if (h.modo == ModoHorario.LIBRE) repo.tocar(h, dia) else repo.completar(h, dia)) -> quitarTiempo = h
+                    }
+                }
+            }
+        },
+        agregar = { minuto -> ir.tarea(dia = dia, hora = (minuto + 4) / 5 * 5) },
+        verTareas = { ir.principal("tareas") },
+    )
+
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = margenPrincipal(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item { CabezaPlan(0, ir) }
         item { Semana(dia, ahora.dia, aj.inicioSemana) { dia = it } }
-        item {
-            Row(Modifier.fillMaxWidth().clip(Orbita.formas.r(12)).clickable { ir.a("calendarios") }.heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
-                val listo = aj.calendario && app.calendario.permitido()
-                Icono(if (listo) "marca" else "calendario", tam = 16.dp, color = c.acento, grosor = 2.4f)
+        if (!aj.calendario || !app.calendario.permitido()) item {
+            Row(Modifier.fillMaxWidth().clip(Orbita.formas.r(12)).clickable { ir.a("calendarios") }.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icono("calendario", tam = 16.dp, color = c.acento, grosor = 2.4f)
                 Spacer(Modifier.width(8.dp))
-                Gris(if (listo) "Eventos leídos de tu teléfono" else "Conecta el calendario de tu teléfono", tam = 13)
+                Gris("Conecta el calendario de tu teléfono", tam = 13)
                 Spacer(Modifier.width(4.dp))
                 Icono("adelante", tam = 14.dp, color = c.gris)
             }
         }
         items(completos, key = { "todo-${it.id}" }) { e ->
-            Row(Modifier.fillMaxWidth()) {
-                Hora("Todo el día", false)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                HoraAgenda("Todo el día")
                 Row(
                     Modifier.weight(1f).placa(Orbita.formas.r(16), c.superficie).heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -127,41 +162,16 @@ fun PantallaPlan(ir: Ir) {
                 }
             }
         }
-        if (elementos.isEmpty() && completos.isEmpty()) item {
+        if (renglones.isEmpty() && completos.isEmpty()) item {
             Vacio(
-                "calendario", if (esHoy) "Nada con hora hoy" else "Día libre", "Agrega una tarea con hora o ponle horario a un hábito.",
-                accion = "Agregar tarea", alTocar = { ir.tarea(dia = dia) },
+                "calendario", if (dia == ahora.dia) "Nada para hoy" else "Día libre", "Agrega una tarea, un hábito, o tu horario de clases o de trabajo.",
+                accion = "Agregar horario", alTocar = { ir.horario() },
             )
         }
-        val corte = if (esHoy) elementos.indexOfFirst { it.inicio > ahora.minuto }.let { if (it < 0) elementos.size else it } else -1
-        elementos.forEachIndexed { i, e ->
-            if (i == corte) item(key = "ahora") { FilaAhora(ahora.minuto, elementos, ir, ahora.dia) }
-            item(key = e.clave) {
-                Row(Modifier.fillMaxWidth()) {
-                    Hora(if (e.forma == Forma.FRANJA) Frases.parteCorta(e.inicio, e.fin) else Fechas.hora(e.inicio), esHoy && e.inicio <= ahora.minuto && e.fin > ahora.minuto && e.forma == Forma.BLOQUE)
-                    TarjetaPlan(
-                        e, Color(colores.bloque(e)), Modifier.weight(1f),
-                        alAbrir = {
-                            if (e.origen == Origen.EVENTO) evento = e
-                            else abrirElemento(e, d.habito(e.refId)?.let { Reglas.evaluar(d, it, dia).varios } == true, d, ir)
-                        },
-                        alMarcar = if (e.origen == Origen.EVENTO || dia > ahora.dia && e.origen == Origen.HABITO) null else {
-                            {
-                                accion(true) {
-                                    if (e.origen == Origen.TAREA) repo.foto().tareas.firstOrNull { it.id == e.refId }?.let { repo.alternar(it) }
-                                    else repo.foto().habito(e.refId)?.let { h ->
-                                        if (Reglas.evaluar(repo.foto(), h, dia).varios) repo.marcarTramo(h, dia, e.tramo) else if (!repo.completar(h, dia)) quitarTiempo = h
-                                    }
-                                }
-                            }
-                        },
-                    )
-                }
-            }
-        }
-        if (corte == elementos.size && elementos.isNotEmpty()) item(key = "ahora") { FilaAhora(ahora.minuto, elementos, ir, ahora.dia) }
+        items(renglones, key = ::claveDe) { r -> RenglonAgenda(r, manos, Modifier.animateItem()) }
     }
     evento?.let { e -> HojaEvento(e) { evento = null } }
+    fijo?.let { e -> HojaFijo(e, ir) { fijo = null } }
     quitarTiempo?.let { h -> ConfirmarQuitarTiempo(h, dia) { quitarTiempo = null } }
 }
 
@@ -192,64 +202,6 @@ private fun Semana(dia: Long, hoy: Long, inicio: Int, alElegir: (Long) -> Unit) 
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun Hora(texto: String, fuerte: Boolean) = Texto(
-    texto, Modifier.width(68.dp).padding(end = 10.dp, top = 20.dp), tam = 13, peso = FontWeight.Medium,
-    color = if (fuerte) Orbita.colores.tinta else Orbita.colores.gris, alineado = TextAlign.End, lineas = 2,
-)
-
-@Composable
-private fun TarjetaPlan(e: Elemento, color: Color, modifier: Modifier, alAbrir: () -> Unit, alMarcar: (() -> Unit)?) {
-    val c = Orbita.colores
-    Row(
-        modifier.placa(Orbita.formas.r(18), c.superficie).clickable(onClick = alAbrir).heightIn(min = 60.dp).padding(8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(Modifier.size(44.dp).clip(Orbita.formas.r(14)).background(color), contentAlignment = Alignment.Center) {
-            Icono(e.icono, tam = 22.dp, color = Color(0xFF101415))
-        }
-        Column(Modifier.weight(1f)) {
-            Texto(e.titulo, peso = FontWeight.SemiBold, lineas = 1, color = if (e.hecho) c.gris else c.tinta)
-            Gris(notaPlan(e), tam = 13, lineas = 1)
-        }
-        if (alMarcar != null) {
-            val tono = if (e.dePaleta) c.tono(e.color) else c.acento
-            BotonIcono(
-                "marca", if (e.hecho) "Desmarcar ${e.titulo}" else "Marcar ${e.titulo}", alMarcar,
-                fondo = if (e.hecho) Color.Transparent else c.alta, color = if (e.hecho) tono else c.tinta, icono = if (e.hecho) 24.dp else 18.dp, grosor = 2.5f,
-            )
-        }
-    }
-}
-
-private fun notaPlan(e: Elemento): String = when {
-    e.origen == Origen.EVENTO -> listOf(if (e.duracion > 0) Fechas.duracion(e.duracion) else "", e.nota.ifEmpty { "de tu calendario" }).filter { it.isNotEmpty() }.joinToString(", ")
-    e.forma == Forma.FRANJA -> listOf(e.nota, "sin hora fija").filter { it.isNotEmpty() }.joinToString(", ")
-    e.origen == Origen.TAREA -> if (e.duracion > 0) "Tarea, ${Fechas.duracion(e.duracion)}" else "Tarea"
-    e.duracion > 0 -> Fechas.duracion(e.duracion)
-    else -> e.nota.ifEmpty { "Hábito" }
-}
-
-@Composable
-private fun FilaAhora(minuto: Int, elementos: List<Elemento>, ir: Ir, dia: Long) {
-    val c = Orbita.colores
-    val sigue = elementos.filter { it.forma != Forma.FRANJA && it.inicio > minuto }.minOfOrNull { it.inicio }
-    val ocupado = Dia.enCurso(elementos, minuto) != null
-    val libre = sigue?.let { it - minuto }
-    Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Texto(Fechas.hora(minuto), Modifier.width(68.dp).padding(end = 10.dp), tam = 13, peso = FontWeight.SemiBold, alineado = TextAlign.End, lineas = 1)
-        Box(Modifier.size(12.dp).clip(Orbita.formas.r(6)).background(c.tinta))
-        Box(Modifier.weight(1f).padding(start = 8.dp).height(2.dp).background(c.tinta))
-        if (!ocupado && (libre == null || libre >= 15)) {
-            Spacer(Modifier.width(10.dp))
-            Box(
-                Modifier.placa(Orbita.formas.r(15), c.acentoSuave).clickable { ir.tarea(dia = dia, hora = (minuto + 4) / 5 * 5) }.heightIn(min = 44.dp).padding(horizontal = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) { Texto(if (libre == null) "Agregar algo más" else "Usar ${Fechas.duracion(libre)} libres", tam = 14, peso = FontWeight.SemiBold, color = c.acento, lineas = 1) }
         }
     }
 }

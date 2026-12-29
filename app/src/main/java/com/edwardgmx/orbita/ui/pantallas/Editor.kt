@@ -317,7 +317,9 @@ private val PALABRAS = listOf(
     "codigo" to listOf("program", "código", "python", "sql"), "cama" to listOf("dorm", "sueñ"), "amanecer" to listOf("levant", "despert", "madrug"),
     "flor" to listOf("medit", "yoga", "respir"), "pluma" to listOf("escrib", "diario"), "alcancia" to listOf("ahorr"), "ensalada" to listOf("verdur", "ensal", "comer", "saludab"),
     "sin_refresco" to listOf("refresco", "azúcar", "azucar"), "sin_humo" to listOf("fumar", "cigar"), "sin_alcohol" to listOf("alcohol", "tomar", "cerveza"),
-    "sin_pantalla" to listOf("celular", "pantalla", "redes"), "casa" to listOf("limpi", "orden", "casa"), "musica" to listOf("music", "música", "piano"),
+    "sin_pantalla" to listOf("celular", "pantalla", "redes"), "calculadora" to listOf("cálcul", "calcul", "álgebra", "algebra", "matem", "contab"),
+    "grafica" to listOf("estad", "datos", "econom"), "maletin" to listOf("trabajo", "oficina", "servicio"), "cerebro" to listOf("psicol", "inteligencia"),
+    "casa" to listOf("limpi", "orden", "casa"), "musica" to listOf("music", "música", "piano"),
     "guitarra" to listOf("guitar"), "pastilla" to listOf("vitamin", "medic", "pastill"), "gente" to listOf("famil", "amig"), "perro" to listOf("perro", "pasear"),
 )
 
@@ -361,10 +363,11 @@ fun SelectorColor(elegido: Int, modifier: Modifier = Modifier, alElegir: (Int) -
 }
 
 @Composable
-private fun HojaIconos(elegido: String, tono: Color, sobre: Color, alElegir: (String) -> Unit, alCerrar: () -> Unit) {
+fun HojaIconos(elegido: String, tono: Color, sobre: Color, alElegir: (String) -> Unit, alCerrar: () -> Unit, color: Int? = null, alElegirColor: (Int) -> Unit = {}) {
     val c = Orbita.colores
-    Hoja(alCerrar, "Elige un icono") {
+    Hoja(alCerrar, if (color == null) "Elige un icono" else "Icono y color") {
         Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+            if (color != null) SelectorColor(color, alElegir = alElegirColor)
             Trazos.PARA_HABITOS.forEach { (tema, iconos) ->
                 Etiqueta(tema, Modifier.padding(top = 10.dp, bottom = 6.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -374,7 +377,7 @@ private fun HojaIconos(elegido: String, tono: Color, sobre: Color, alElegir: (St
                                 val si = i == elegido
                                 Box(
                                     Modifier.weight(1f).height(48.dp).placa(Orbita.formas.r(14), if (si) tono else c.alta)
-                                        .clickable { alElegir(i); alCerrar() }.semantics { contentDescription = "Icono $i" },
+                                        .clickable { alElegir(i); if (color == null) alCerrar() }.semantics { contentDescription = "Icono $i" },
                                     contentAlignment = Alignment.Center,
                                 ) { Icono(i, tam = 24.dp, color = if (si) sobre else c.tinta) }
                             }

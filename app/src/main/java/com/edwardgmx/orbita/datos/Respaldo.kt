@@ -15,6 +15,8 @@ data class Respaldo(
     val cambios: List<CambioDia> = emptyList(),
     val tareas: List<Tarea> = emptyList(),
     val listas: List<ListaTareas> = emptyList(),
+    val fijos: List<Fijo> = emptyList(),
+    val horasFijas: List<HoraFija> = emptyList(),
     val ajustes: Ajustes = Ajustes(),
 ) {
     fun texto(): String = JSON.encodeToString(this)
@@ -28,6 +30,8 @@ data class Respaldo(
             cambios = d.cambios.values.flatMap { it.values.flatten() },
             tareas = d.tareas,
             listas = d.listas,
+            fijos = d.fijos,
+            horasFijas = d.horasFijas.values.flatten(),
             ajustes = a,
         )
 
@@ -35,7 +39,8 @@ data class Respaldo(
         fun leer(texto: String): Respaldo? = runCatching { JSON.decodeFromString<Respaldo>(texto) }.getOrNull()
             ?.takeIf { r ->
                 val ids = r.habitos.map { it.id }.toSet()
-                r.app == "orbita" && "\"habitos\"" in texto && r.horarios.all { it.habitoId in ids } && r.registros.all { it.habitoId in ids }
+                val fijos = r.fijos.map { it.id }.toSet()
+                r.app == "orbita" && r.horasFijas.all { it.fijoId in fijos } && "\"habitos\"" in texto && r.horarios.all { it.habitoId in ids } && r.registros.all { it.habitoId in ids }
             }
     }
 }

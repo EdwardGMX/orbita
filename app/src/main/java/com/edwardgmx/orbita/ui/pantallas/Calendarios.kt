@@ -131,10 +131,13 @@ fun PantallaCalendarios(ir: Ir) {
 
             Titulo("Qué significa cada marca", 18, Modifier.padding(top = 24.dp, bottom = 8.dp))
             fun e(f: Forma, o: Origen) = Elemento("", o, f, "", 0, 0)
-            Leyenda("Bloque", "Evento, hábito o tarea con duración") { Marca(e(Forma.BLOQUE, Origen.EVENTO), Color(0xFF7DB7FF)) }
+            Leyenda("Bloque", "Clase, evento, hábito o tarea con duración") { Marca(e(Forma.BLOQUE, Origen.EVENTO), Color(0xFF7DB7FF)) }
             Leyenda("Punto", "Hábito a una hora, sin duración") { Marca(e(Forma.PUNTO, Origen.HABITO), c.tono(3)) }
             Leyenda("Cuadrito", "Tarea a una hora, sin duración") { Marca(e(Forma.PUNTO, Origen.TAREA), c.tinta) }
             Leyenda("Franja delgada", "Hábito para una parte del día") { Marca(e(Forma.FRANJA, Origen.HABITO), c.tono(4)) }
+            Leyenda("Zona de color", "Trabajo u otro horario que va de fondo") {
+                Row(Modifier.size(16.dp, 38.dp).clip(Orbita.formas.r(4)).background(c.tono(4).copy(alpha = 0.3f))) { Box(Modifier.size(3.dp, 38.dp).background(c.tono(4))) }
+            }
             Leyenda("Zona gris", "Tus horas de sueño") { Marca(e(Forma.BLOQUE, Origen.SUENO), c.borde) }
             Leyenda("Línea de color", "Cuánto falta para lo que sigue") { Marca(e(Forma.FRANJA, Origen.EVENTO), c.tono(1)) }
             Leyenda("Línea de puntos", "Tiempo libre entre una cosa y otra") {

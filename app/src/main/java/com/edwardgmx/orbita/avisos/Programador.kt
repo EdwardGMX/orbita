@@ -95,7 +95,7 @@ class Programador(private val app: OrbitaApp) {
     }
 
     private suspend fun mostrar(a: Aviso, posponer: Int) =
-        Notificaciones.aviso(app, a, if (a.esTarea) null else app.repo.foto().habito(a.refId), posponer)
+        Notificaciones.aviso(app, a, if (a.esTarea || a.esFijo) null else app.repo.foto().habito(a.refId), posponer)
 
     private fun fecha(ms: Long, zona: ZoneId): LocalDateTime = LocalDateTime.ofInstant(Instant.ofEpochMilli(ms), zona)
 }

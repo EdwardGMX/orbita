@@ -198,7 +198,7 @@ object Mediciones {
         val soloTiempo = r.deTiempo && (Correcciones.mideTiempo(h) || h.tipo != TipoHabito.MEDIBLE || r.valor <= 0)
         val nota = when {
             r.deTiempo && inicio != null -> Fechas.rango(inicio, inicio + r.minutos)
-            anotado != null -> "Anotado a las ${Fechas.hora(anotado)}"
+            anotado != null -> "Anotado a ${Fechas.conArticulo(anotado)}"
             else -> "Sin hora"
         }
         return FilaMedida(h, r.registro, nota, if (soloTiempo) Fechas.sesion(r.segundos) else Unidades.amable(Math.round(r.valor * 100) / 100.0, h.unidad))

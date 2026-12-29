@@ -110,7 +110,7 @@ fun PantallaTareas(ir: Ir) {
     }
 
     LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = margenPrincipal()) {
-        item { CabezaPlan("Tareas", 1, ir) }
+        item { CabezaPlan(2, ir) }
         item {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 d.listas.forEach { l ->

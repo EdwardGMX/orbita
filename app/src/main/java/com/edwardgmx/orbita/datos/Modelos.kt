@@ -169,6 +169,55 @@ data class Tarea(
     val orden: Int = 0,
 )
 
+enum class TipoFijo { CLASE, TRABAJO, OTRO }
+
+/** Cómo se ve un horario fijo en el reloj: como cualquier bloque, como una zona detrás de lo demás, o de ninguna forma. */
+enum class EnReloj { BLOQUE, FONDO, NO }
+
+/** Un rato que se repite cada semana, como una clase o el trabajo. No se marca como hecho ni cuenta para rachas. */
+@Serializable
+@Entity(tableName = "fijos")
+data class Fijo(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val nombre: String,
+    val lugar: String = "",
+    val tipo: TipoFijo = TipoFijo.CLASE,
+    val icono: String = "graduacion",
+    val color: Int = 0,
+    val enReloj: EnReloj = EnReloj.BLOQUE,
+    val aviso: Boolean = false,
+    val avisoAntes: Int = 10,
+    val pausado: Boolean = false,
+    /** Último día en que vale. null si no termina. */
+    val hasta: Long? = null,
+    /** Días sueltos en que no va, separados por comas. */
+    val saltados: String = "",
+)
+
+/** Un rato de un horario fijo en un día de la semana: 0 es lunes. Puede terminar al día siguiente. */
+@Serializable
+@Entity(
+    tableName = "horas_fijas",
+    foreignKeys = [
+        ForeignKey(
+            entity = Fijo::class,
+            parentColumns = ["id"],
+            childColumns = ["fijoId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("fijoId")],
+)
+data class HoraFija(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val fijoId: Long = 0,
+    val dia: Int,
+    val inicio: Int,
+    val duracion: Int,
+) {
+    val fin: Int get() = inicio + duracion
+}
+
 /** Evento leído del calendario del teléfono. Nunca se guarda ni se modifica. */
 data class Evento(
     val id: Long,

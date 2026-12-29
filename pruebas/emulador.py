@@ -370,8 +370,16 @@ def _():
     abrir("plan")
     time.sleep(1)
     foto("26_plan")
+    revisar("Hoy, sin hora")
     d.swipe_ext("up", scale=0.7)
     foto("27_plan_abajo")
+    d.swipe_ext("down", scale=0.9)
+    tocar("Antes de las")
+    time.sleep(0.6)
+    foto("27_plan_abierto")
+    abrir("semana")
+    revisar("Arma tu semana")
+    foto("27_semana_vacia")
 
 
 @paso("tareas")
@@ -510,8 +518,9 @@ def _():
     d(text=str(martes.tm_mday)).click()
     time.sleep(1)
     if time.localtime().tm_wday == 1:
-        # Si hoy es martes, la agenda empieza en la hora actual.
-        d.swipe_ext("down", scale=0.8)
+        # Si hoy es martes, lo que ya se hizo está junto en una fila.
+        tocar("Antes de las")
+        time.sleep(0.6)
     revisar("8:00 am")
     foto("73_plan_martes")
 
@@ -826,6 +835,143 @@ def _():
     foto("69_widget_claro")
 
 
+DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
+
+
+def nombrar(texto):
+    d(description="Nombre").click()
+    d.send_keys(texto)
+    time.sleep(0.4)
+    d.press("back")
+    time.sleep(0.4)
+
+
+@paso("horarios fijos")
+def _():
+    hoy = time.localtime(time.time() + desfase).tm_wday
+    abrir("semana")
+    tocar("Agregar horario", 10)
+    revisar("Elige al menos un día.")
+    foto("77_horario_nuevo")
+    nombrar("Redes")
+    tocar(DIAS[hoy])
+    tocar(DIAS[(hoy + 2) % 7])
+    foto("77_horario_clase")
+    bajar_hasta("En el reloj")
+    foto("77_horario_abajo")
+    tocar("Guardar")
+    revisar("Redes", 10)
+    revisar("7:00 a 8:30 am")
+
+    abrir("horario")
+    tocar("Trabajo")
+    nombrar("Trabajo")
+    if hoy > 4:
+        tocar(DIAS[hoy])
+    foto("77_horario_trabajo")
+    tocar("Guardar")
+    revisar("Trab.", 10)
+    d(descriptionStartsWith=f"Trabajo, {DIAS[hoy]}").click()
+    revisar("9:00 am a 6:00 pm")
+    foto("77_semana")
+
+    abrir("plan")
+    revisar("Quedan 3 h", 10)
+    revisar("Trabajo")
+    foto("78_agenda_trabajo")
+    d.swipe_ext("up", scale=0.7)
+    foto("78_agenda_trabajo_abajo")
+    abrir("reloj")
+    time.sleep(1)
+    foto("78_reloj_trabajo")
+    abrir("hoy")
+    foto("78_hoy_trabajo")
+
+    # Un día sin trabajo, y de regreso.
+    abrir("plan")
+    tocar("Trabajo")
+    revisar("Las demás semanas siguen igual.")
+    foto("78_hoja_horario")
+    tocar("Este día no va")
+    time.sleep(1.2)
+    revisar("Este día no va")
+    foto("78_sin_trabajo")
+    bajar_hasta("Trabajo", arriba=True)
+    tocar("Trabajo")
+    tocar("Este día sí va")
+    revisar("Quedan 3 h")
+
+    # Horas distintas cada día.
+    abrir("semana")
+    d(descriptionStartsWith=f"Trabajo, {DIAS[hoy]}").click()
+    bajar_hasta("Editar")
+    tocar("Editar")
+    revisar("Editar horario", 8)
+    tocar("Distinta por día")
+    bajar_hasta("9:00 am a 6:00 pm")
+    n = d(text="9:00 am a 6:00 pm")
+    n[min(hoy, n.count - 1)].click()
+    time.sleep(0.6)
+    bajar_hasta("Termina, 15 minutos menos")
+    for _ in range(4):
+        tocar("Termina, 15 minutos menos")
+    revisar("9:00 am a 5:00 pm")
+    foto("77_horario_distinto")
+    tocar("Guardar")
+    revisar("9:00 am a 5:00 pm", 10)
+    foto("77_semana_distinta")
+
+    # Uno que avisa, a las 7:00 pm.
+    abrir("horario")
+    tocar("Otro")
+    nombrar("Taller")
+    tocar(DIAS[hoy])
+    bajar_hasta("Empieza, 15 minutos más")
+    for _ in range(12):
+        tocar("Empieza, 15 minutos más")
+    bajar_hasta("Avisarme antes")
+    d(description="Avisarme antes").click()
+    revisar("10 min antes")
+    foto("77_horario_aviso")
+    tocar("Guardar")
+    revisar("Taller", 10)
+
+    # La agenda se puede acomodar de otra forma.
+    abrir("agenda")
+    revisar("Lo que ya pasó", 10)
+    foto("79_opciones")
+    tocar("Al final")
+    bajar_hasta("Junto a la línea")
+    tocar("Junto a la línea")
+    d.swipe_ext("down", scale=0.9)
+    foto("79_opciones_otras")
+    abrir("plan")
+    time.sleep(1)
+    foto("79_agenda_otra")
+    abrir("agenda")
+    tocar("Arriba")
+    bajar_hasta("Después")
+    tocar("Después")
+    abrir("personalizar")
+    tocar("Claro")
+    for i, ruta in enumerate(["plan", "semana", "agenda", "horario?id=1", "reloj"]):
+        abrir(ruta)
+        foto(f"79_claro_{i}")
+    abrir("personalizar")
+    tocar("Oscuro")
+    bajar_hasta("Sólido", arriba=True)
+    tocar("Sólido")
+    for i, ruta in enumerate(["plan", "semana", "reloj"]):
+        abrir(ruta)
+        foto(f"79_solido_{i}")
+    abrir("personalizar")
+    bajar_hasta("Vidrio", arriba=True)
+    tocar("Vidrio")
+    abrir("recordatorios")
+    bajar_hasta("Horarios que te avisan")
+    foto("79_recordatorios")
+
+
 @paso("recordatorio de una tarea")
 def _():
     d.press("home")
@@ -847,6 +993,15 @@ def _():
     d.press("back")
     abrir("tareas")
     revisar("Reabrir Enviar el reporte")
+
+
+@paso("recordatorio de un horario")
+def _():
+    d.press("home")
+    poner_hora("1849")
+    esperar_aviso("Taller")
+    if "Empieza a las 7:00 pm" not in sh("dumpsys notification --noredact"):
+        raise AssertionError("el aviso no dice a qué hora empieza")
 
 
 @paso("recordatorio de un hábito")
@@ -897,7 +1052,7 @@ def _():
     sh("settings put system font_scale 1.15")
     time.sleep(3)
     for i, ruta in enumerate(["hoy", "reloj", "plan", "habitos", "detalle/3", "sesiones/3", "cantidad/2", "tiempo?habito=3", "avances", "personalizar", "tarea?id=3", "widgets",
-                              "sueno", "corregir/3", "mediciones?habito=3", "registros"]):
+                              "sueno", "corregir/3", "mediciones?habito=3", "registros", "semana", "horario?id=2", "agenda"]):
         abrir(ruta)
         if ruta == "hoy":
             revisar("Tus hábitos", 15)
@@ -939,6 +1094,7 @@ def _():
         "tarea?id=1": "Guardar tarea", "personalizar": "Color principal", "calendarios": "Reloj y calendario", "recordatorios": "Recordatorios",
         "respaldo": "Respaldo", "archivados": "Hábitos archivados", "widgets": "Reloj y agenda", "nuevo": "Nuevo hábito",
         "sueno": "Me despierto", "mediciones": "A qué hora lo haces", "registros": "Agregar un registro", "corregir/3": "Guardar",
+        "semana": "Semana", "horario": "Sus horas, cada semana", "agenda": "Lo que no tiene hora",
     }
     for i, (ruta, texto) in enumerate(rutas.items()):
         abrir(ruta)

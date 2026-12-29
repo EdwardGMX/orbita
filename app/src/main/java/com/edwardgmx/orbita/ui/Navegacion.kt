@@ -59,9 +59,11 @@ import com.edwardgmx.orbita.ui.pantallas.PantallaCuando
 import com.edwardgmx.orbita.ui.pantallas.PantallaDetalle
 import com.edwardgmx.orbita.ui.pantallas.PantallaEditor
 import com.edwardgmx.orbita.ui.pantallas.PantallaHabitos
+import com.edwardgmx.orbita.ui.pantallas.PantallaHorario
 import com.edwardgmx.orbita.ui.pantallas.PantallaHorarios
 import com.edwardgmx.orbita.ui.pantallas.PantallaHoy
 import com.edwardgmx.orbita.ui.pantallas.PantallaMediciones
+import com.edwardgmx.orbita.ui.pantallas.PantallaOpcionesAgenda
 import com.edwardgmx.orbita.ui.pantallas.PantallaPersonalizar
 import com.edwardgmx.orbita.ui.pantallas.PantallaPlan
 import com.edwardgmx.orbita.ui.pantallas.PantallaPorDia
@@ -69,6 +71,7 @@ import com.edwardgmx.orbita.ui.pantallas.PantallaRecordatorios
 import com.edwardgmx.orbita.ui.pantallas.PantallaRegistros
 import com.edwardgmx.orbita.ui.pantallas.PantallaReloj
 import com.edwardgmx.orbita.ui.pantallas.PantallaRespaldo
+import com.edwardgmx.orbita.ui.pantallas.PantallaSemana
 import com.edwardgmx.orbita.ui.pantallas.PantallaSesiones
 import com.edwardgmx.orbita.ui.pantallas.PantallaSueno
 import com.edwardgmx.orbita.ui.pantallas.PantallaTarea
@@ -115,6 +118,7 @@ class Ir(private val nav: NavHostController, private val editor: EditorVM) {
     }
 
     fun tarea(id: Long = 0, dia: Long? = null, hora: Int? = null) = a("tarea?id=$id&dia=${dia ?: -1}&hora=${hora ?: -1}")
+    fun horario(id: Long = 0) = a("horario?id=$id")
     fun detalle(id: Long) = a("detalle/$id")
     fun sesiones(id: Long, dia: Long) = a("sesiones/$id?dia=$dia")
     fun corregir(id: Long, dia: Long) = a("corregir/$id?dia=$dia")
@@ -137,7 +141,7 @@ class Ir(private val nav: NavHostController, private val editor: EditorVM) {
     )
 }
 
-private val PRINCIPALES = listOf("hoy", "plan", "tareas", "habitos", "avances")
+private val PRINCIPALES = listOf("hoy", "plan", "semana", "tareas", "habitos", "avances")
 
 /** Tema, datos y hora para cualquier pantalla de la app, también las que se abren fuera de ella. */
 @Composable
@@ -198,6 +202,7 @@ private fun Pantallas(rutaPedida: MutableStateFlow<String?>) {
             composable("hoy") { PantallaHoy(ir) }
             composable("reloj") { PantallaReloj(ir) }
             composable("plan") { PantallaPlan(ir) }
+            composable("semana") { PantallaSemana(ir) }
             composable("tareas") { PantallaTareas(ir) }
             composable("habitos") { PantallaHabitos(ir) }
             composable("avances") { PantallaAvances(ir) }
@@ -205,6 +210,8 @@ private fun Pantallas(rutaPedida: MutableStateFlow<String?>) {
                 "tarea?id={id}&dia={dia}&hora={hora}",
                 listOf(numero("id", 0), numero("dia", -1), numero("hora", -1)),
             ) { e -> PantallaTarea(ir, e.largo("id"), e.largo("dia").takeIf { it >= 0 }, e.largo("hora").takeIf { it >= 0 }?.toInt()) }
+            composable("horario?id={id}", listOf(numero("id", 0))) { PantallaHorario(ir, it.largo("id")) }
+            composable("agenda") { PantallaOpcionesAgenda(ir) }
             composable("editor") { PantallaEditor(ir, editor) }
             composable("cuando") { PantallaCuando(ir, editor) }
             composable("horarios") { PantallaHorarios(ir, editor) }
@@ -240,12 +247,13 @@ private fun Pantallas(rutaPedida: MutableStateFlow<String?>) {
         AnimatedVisibility(
             ruta in PRINCIPALES, Modifier.align(Alignment.BottomCenter),
             enter = slideInVertically(tween(200)) { it }, exit = slideOutVertically(tween(160)) { it },
-        ) { BarraInferior(if (ruta == "tareas") "plan" else ruta.orEmpty(), { ir.principal(it) }, { agregando = true }, copia) }
+        ) { BarraInferior(if (ruta == "tareas" || ruta == "semana") "plan" else ruta.orEmpty(), { ir.principal(it) }, { agregando = true }, copia) }
     }
 
     if (agregando) Hoja({ agregando = false }, "Agregar") {
         Opcion("circulo_marca", "Hábito", { agregando = false; ir.nuevoHabito() }, "De sí o no, con cantidad, o para dejar algo", color = c.acento)
         Opcion("tarea", "Tarea", { agregando = false; ir.tarea(dia = ahora.dia) }, "La hora es opcional", color = c.acento)
+        Opcion("repetir", "Horario fijo", { agregando = false; ir.horario() }, "Clase, trabajo u otro que se repite cada semana", color = c.acento)
         Opcion("cronometro", "Tiempo", { agregando = false; ir.tiempo() }, "Cronómetro, cuenta regresiva o manual", color = c.acento)
     }
 }

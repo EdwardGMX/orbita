@@ -23,13 +23,15 @@ Para actualizar, descarga el APK nuevo e instálalo encima. Tus datos se conserv
 - **Hábitos** de sí o no, medibles (km, litros, minutos, páginas, pesos o la unidad que inventes) o para dejar algo. Cada uno con su icono, color, categoría y meta.
 - **Horarios** para cada hábito: una hora exacta con o sin duración, una parte del día, varios horarios el mismo día, horas distintas cada día de la semana, cada cierto tiempo, o libre.
 - **Reloj del día** en 12 o 24 horas, con lo que dura cada cosa, cuánto falta para lo siguiente y tus ratos libres. Tus horas de sueño pueden cambiar cada noche o salir de un evento «Dormir» de tu calendario.
+- **Horarios fijos** para tus clases, tu trabajo o lo que se repita cada semana, con las mismas horas o distintas cada día, fecha en que terminan y pausa para vacaciones. No se marcan ni cuentan para rachas.
+- **Agenda** ordenada alrededor de la hora actual: arriba lo que ya pasó, abajo lo que aún puedes hacer y, al final, lo que no tiene hora. Tú decides cómo se acomoda. También hay una vista de la semana.
 - **Eventos** del calendario del teléfono, incluido Google Calendar. Solo se leen: la app no tiene permiso para crearlos ni cambiarlos.
 - **Tareas** en listas, con fecha, hora y duración opcionales.
 - **Tiempo** con cronómetro, cuenta regresiva o registro manual. Cualquier día se puede corregir después: cuándo empezó, cuándo terminó o solo el total.
 - **Mediciones** de cada hábito a lo largo del tiempo: total, promedio, mejor día, a qué hora lo haces y la lista de todo lo registrado.
 - **Avances** por semana, mes y año: rachas, en qué se fue tu tiempo, qué subió y qué bajó, y tu constancia.
 - **20 widgets**. Los de hábitos, tareas y tiempo se usan sin abrir la app.
-- **Recordatorios** y respaldo en un archivo.
+- **Recordatorios** de hábitos, tareas y horarios, y respaldo en un archivo.
 - **Dos estilos**: Sólido, o Vidrio, con capas translúcidas y una luz que sale del sol de tu reloj y cambia con la hora. También hay tema claro y oscuro, colores, letras y formas. El desenfoque de la barra necesita Android 12 o posterior; antes solo es translúcida.
 
 ## Permisos

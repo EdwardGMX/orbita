@@ -52,7 +52,7 @@ object Notificaciones {
         nm.createNotificationChannels(
             listOf(
                 NotificationChannel(AVISOS, "Recordatorios", NotificationManager.IMPORTANCE_HIGH)
-                    .apply { description = "Hábitos y tareas a su hora" },
+                    .apply { description = "Hábitos, tareas y horarios a su hora" },
                 NotificationChannel(TIEMPO, "Tiempo en marcha", NotificationManager.IMPORTANCE_LOW)
                     .apply { description = "El cronómetro o la cuenta regresiva mientras corre" },
                 NotificationChannel(FIN, "Fin de la cuenta regresiva", NotificationManager.IMPORTANCE_HIGH).apply {
@@ -79,7 +79,16 @@ object Notificaciones {
     private fun etiqueta(esTarea: Boolean, refId: Long, tramo: Int) = "${if (esTarea) "t" else "h"}$refId-$tramo"
 
     fun aviso(ctx: Context, a: Aviso, h: Habito?, posponer: Int) {
-        val color = if (h != null) Paleta.de(h.color).hondo else Paleta.de(0).hondo
+        val color = Paleta.de(h?.color ?: a.color).hondo
+        if (a.esFijo) {
+            // Se quita solo un rato después de la hora, porque no hay nada que marcar.
+            val b = NotificationCompat.Builder(ctx, AVISOS)
+                .setSmallIcon(R.drawable.ic_orbita).setColor(color).setContentTitle(a.titulo).setContentText(a.texto)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER).setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true)
+                .setTimeoutAfter((a.antes + 30) * 60_000L).setContentIntent(abrirEn(ctx, "plan"))
+            poner(ctx, "f${a.refId}-0", 0, b.build())
+            return
+        }
         val b = NotificationCompat.Builder(ctx, AVISOS)
             .setSmallIcon(R.drawable.ic_orbita)
             .setColor(color)
@@ -133,7 +142,7 @@ object Notificaciones {
             val tag = n.tag ?: continue
             val id = tag.drop(1).substringBefore('-').toLongOrNull() ?: continue
             val tramo = tag.drop(1).substringAfter('-').toIntOrNull() ?: continue
-            val hecho = if (tag.startsWith("t")) datos.tareas.none { it.id == id && !it.hecha }
+            val hecho = if (tag.startsWith("f")) datos.fijos.none { it.id == id } else if (tag.startsWith("t")) datos.tareas.none { it.id == id && !it.hecha }
             else datos.habito(id)?.let { h ->
                 val e = Reglas.evaluar(datos, h, dia)
                 e.cumplido || e.tramos.any { it.indice == tramo && it.hecho }

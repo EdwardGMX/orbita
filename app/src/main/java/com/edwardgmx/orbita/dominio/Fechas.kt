@@ -65,6 +65,12 @@ object Fechas {
         else "${if (h % 12 == 0) 12 else h % 12}:${dos(m % 60)} ${if (h < 12) "am" else "pm"}"
     }
 
+    /** las 2:34 pm, pero la 1:00 pm. */
+    fun conArticulo(minuto: Int, sola: Boolean = false): String {
+        val h = if (sola) horaSola(minuto) else hora(minuto)
+        return if (h.startsWith("1:")) "la $h" else "las $h"
+    }
+
     /** La hora sin am ni pm, para el centro del reloj. */
     fun horaSola(minuto: Int): String = hora(minuto).substringBefore(' ')
 
@@ -86,6 +92,9 @@ object Fechas {
             else -> "$h h $r min"
         }
     }
+
+    /** 1 h libre, pero 40 min libres. */
+    fun libre(minutos: Int): String = "${duracion(minutos)} ${if (minutos in 60..119 && minutos % 60 == 0) "libre" else "libres"}"
 
     /** Falta 1 h 5 min, pero Faltan 20 min. */
     fun conVerbo(verbo: String, minutos: Int): String = "$verbo${if (minutos == 1 || minutos in 60..119) "" else "n"} ${duracion(minutos)}"

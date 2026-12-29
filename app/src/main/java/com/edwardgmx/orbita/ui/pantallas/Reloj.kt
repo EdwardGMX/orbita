@@ -82,10 +82,11 @@ fun PantallaReloj(ir: Ir) {
     val sueno = remember(aj, eventos, dia) { aj.sueno(dia, eventos) }
     var elegida by remember(dia) { mutableStateOf<String?>(null) }
 
+    val faltan = remember(d, ahora, aj.inicioSemana) { Dia.restantes(d, ahora.dia, ahora.minuto, aj.inicioSemana) }
     val pendientes = if (esHoy) Dia.pendientes(elementos, ahora.minuto) else elementos.filter { it.inicio < MINUTOS_DIA }
     val principal = elementos.firstOrNull { it.clave == elegida }
         ?: if (esHoy) Dia.enCurso(elementos, ahora.minuto) ?: Dia.siguiente(elementos, ahora.minuto) else null
-    val estado = if (esHoy) relojDeHoy(elementos, ahora.minuto, aj.reloj12, sueno, c.oscuro, elegido = elegida)
+    val estado = if (esHoy) relojDeHoy(elementos, ahora.minuto, aj.reloj12, sueno, c.oscuro, elegido = elegida, faltan = faltan)
     else {
         val n = elementos.count { it.inicio < MINUTOS_DIA && it.forma != Forma.FRANJA }
         EstadoReloj(
@@ -117,8 +118,10 @@ fun PantallaReloj(ir: Ir) {
             if (elementos.isEmpty()) Vacio("reloj", "Nada con hora", "Pon hora a un hábito o a una tarea, o conecta tu calendario, y lo verás aquí.", accion = "Conectar calendario", alTocar = { ir.a("calendarios") })
             val resto = pendientes.filter { it.clave != principal?.clave }
             val dormir = sueno.hoy(if (esHoy) ahora.minuto else MINUTOS_DIA / 2)?.inicio
-            val lista: @Composable () -> Unit = { Seguidos(resto, principal, if (esHoy) ahora.minuto else null, dormir) { e ->
-                if (e.origen == Origen.EVENTO) elegida = e.clave
+            // Mientras se está en el trabajo no hay tiempo libre, aunque no haya nada anotado.
+            val ocupado = if (esHoy) elementos.filter { it.fondo && it.inicio <= ahora.minuto }.maxOfOrNull { it.fin } ?: 0 else 0
+            val lista: @Composable () -> Unit = { Seguidos(resto, principal, if (esHoy) ahora.minuto else null, dormir, ocupado) { e ->
+                if (e.origen == Origen.EVENTO || e.origen == Origen.FIJO) elegida = e.clave
                 else abrirElemento(e, d.habito(e.refId)?.let { Reglas.evaluar(d, it, dia).varios } == true, d, ir)
             } }
             if (resto.isEmpty() && (dormir == null || principal == null)) lista() else Seccion(0.dp, relleno = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) { lista() }
@@ -130,24 +133,25 @@ fun abrirElemento(e: Elemento, varios: Boolean, d: Datos, ir: Ir) {
     when (e.origen) {
         Origen.HABITO -> d.habito(e.refId)?.let { ir.habito(it, varios) }
         Origen.TAREA -> ir.tarea(e.refId)
+        Origen.FIJO -> ir.horario(e.refId)
         else -> Unit
     }
 }
 
 /** Lista de lo que viene, con el rato libre entre una cosa y otra. */
 @Composable
-private fun Seguidos(lista: List<Elemento>, primero: Elemento?, ahora: Int?, dormir: Int?, alTocar: (Elemento) -> Unit) {
+private fun Seguidos(lista: List<Elemento>, primero: Elemento?, ahora: Int?, dormir: Int?, ocupado: Int, alTocar: (Elemento) -> Unit) {
     val c = Orbita.colores
     val colores = ColoresReloj.de(c.oscuro)
     val (deHoy, manana) = lista.partition { it.inicio < MINUTOS_DIA }
-    var fin = primero?.fin ?: ahora
+    var fin = (primero?.fin ?: ahora)?.let { maxOf(it, ocupado) }
     for (e in deHoy) {
         val libre = fin?.let { e.inicio - it }
         if (e.forma != Forma.FRANJA && libre != null && libre >= 5) {
             Row(Modifier.height(26.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(20.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(2.dp, 24.dp).background(c.borde)) }
                 Spacer(Modifier.width(12.dp))
-                Gris("${Fechas.duracion(libre)} ${if (libre < 60 || libre % 60 != 0 || libre >= 120) "libres" else "libre"}", tam = 13)
+                Gris(Fechas.libre(libre), tam = 13)
             }
         }
         if (e.forma != Forma.FRANJA) fin = maxOf(fin ?: e.fin, e.fin)
@@ -214,6 +218,7 @@ fun Marca(e: Elemento, color: Color) {
 fun descripcion(e: Elemento): String = when {
     e.forma == Forma.FRANJA -> listOf(e.nota, "sin hora fija").filter { it.isNotEmpty() }.joinToString(", ")
     e.origen == Origen.TAREA && e.duracion == 0 -> "${Frases.horario(e)}, tarea"
+    e.origen == Origen.FIJO -> listOf(Frases.horario(e), e.nota).filter { it.isNotEmpty() }.joinToString(", ")
     e.duracion > 0 -> "${Frases.horario(e.copy(fin = e.inicio))}, dura ${Fechas.duracion(e.duracion)}"
     e.nota.isNotEmpty() -> "${Frases.horario(e)}, ${e.nota}"
     else -> Frases.horario(e)

@@ -29,6 +29,7 @@ import com.edwardgmx.orbita.reloj.NivelReloj
 import com.edwardgmx.orbita.reloj.PintorReloj
 import com.edwardgmx.orbita.tiempo.EstadoTiempo
 import com.edwardgmx.orbita.ui.Frases
+import com.edwardgmx.orbita.dominio.Restantes
 import com.edwardgmx.orbita.ui.componentes.relojDeHoy
 import java.time.LocalDate
 import kotlin.math.max
@@ -44,6 +45,7 @@ sealed interface Capa {
 /** Foto de todo lo que un widget puede necesitar. Se calcula una vez aunque haya varios. */
 class DatosWidget(val datos: Datos, val eventos: List<Evento>, val dia: Long, val minuto: Int, val aj: Ajustes, val tiempo: EstadoTiempo) {
     val elementos: List<Elemento> by lazy { Dia.conManana(datos, eventos, dia) }
+    val faltan: Restantes by lazy { Dia.restantes(datos, dia, minuto, aj.inicioSemana) }
     val hoy: List<DiaHabito> by lazy { datos.activos.map { Reglas.evaluar(datos, it, dia) }.filter { it.toca || it.cumplido } }
 
     /** Hábitos para medir tiempo: primero los últimos usados y luego los que se miden en minutos u horas. */
@@ -166,7 +168,7 @@ class Escena(
 
     private fun esfera(x0: Float, y0: Float, lado: Float) {
         val nivel = if (lado >= 250) NivelReloj.COMPLETO else if (lado >= 178) NivelReloj.MEDIO else NivelReloj.MINI
-        val e = relojDeHoy(x.elementos, x.minuto, op.reloj12 ?: x.aj.reloj12, x.aj.sueno(x.dia, x.eventos), t.oscuro, sinHora = !vista)
+        val e = relojDeHoy(x.elementos, x.minuto, op.reloj12 ?: x.aj.reloj12, x.aj.sueno(x.dia, x.eventos), t.oscuro, sinHora = !vista, faltan = x.faltan)
         PintorReloj(l.letras).pintar(l.c, x0, y0, lado, nivel, e, t.reloj)
         descripcion = "Reloj del día. ${e.centro.medio} ${e.centro.abajo}".trim()
         if (vista) return
@@ -186,7 +188,13 @@ class Escena(
         abrir = "reloj"
     }
 
-    private val actual: Elemento? by lazy { Dia.enCurso(x.elementos, x.minuto) ?: Dia.siguiente(x.elementos, x.minuto) }
+    private val actual: Elemento? by lazy { Dia.momento(x.elementos, x.minuto, x.faltan).elemento }
+
+    /** Cuando ya no sigue nada con hora: lo que falta de hoy, o que no hay nada. */
+    private val sinNada: Pair<String, String> by lazy {
+        val n = x.faltan.cuantos
+        if (n == 0) "Nada más por hoy" to "Tu tiempo es libre" else (if (n == 1) "Falta 1 pendiente" else "Faltan $n pendientes") to if (x.faltan.sinHora) "Sin hora fija" else "Para hoy"
+    }
     private val luego: Elemento? by lazy {
         actual?.let { a -> x.elementos.firstOrNull { it.forma != Forma.FRANJA && !it.hecho && it.clave != a.clave && it.inicio > x.minuto && it.inicio >= a.inicio } }
     }
@@ -200,18 +208,18 @@ class Escena(
         val an = w - x0 - 14
         val e = actual
         if (e == null) {
-            val alto = l.parrafo("Nada más por hoy", x0, h / 2 - 34, an, 20f, t.tinta, titulo)
-            l.texto("Tu tiempo es libre", x0, h / 2 - 28 + alto, 18f, 14f, t.gris, maximo = an, minimo = 11f)
+            val alto = l.parrafo(sinNada.first, x0, h / 2 - 34, an, 20f, t.tinta, titulo)
+            l.texto(sinNada.second, x0, h / 2 - 28 + alto, 18f, 14f, t.gris, maximo = an, minimo = 11f)
             return
         }
         val lineas = if (h >= 150) 2 else 1
         val altoTitulo = l.parrafo(e.titulo, 0f, 0f, an, 20f, t.tinta, titulo, lineas, medir = true)
-        val extra = luego?.takeIf { h >= 135 }?.let { "Luego, ${it.titulo} a las ${Fechas.hora(it.inicio)}" }
+        val extra = luego?.takeIf { h >= 135 }?.let { "Luego, ${it.titulo} a ${Fechas.conArticulo(it.inicio)}" }
         val altoExtra = if (extra == null) 0f else 21 + l.parrafo(extra, 0f, 0f, an, 13.5f, t.tinta, medir = true)
         var y = (h - 18 - altoTitulo - 20 - altoExtra) / 2
         l.texto(Frases.falta(e, x.minuto).mayuscula(), x0, y, 18f, 14f, t.reloj.marca(e), fuerte, maximo = an, minimo = 11f)
         y += 19 + l.parrafo(e.titulo, x0, y + 19, an, 20f, t.tinta, titulo, lineas)
-        l.texto(if (e.duracion > 0) "Dura ${Fechas.duracion(e.duracion)}" else "A las ${Fechas.hora(e.inicio)}", x0, y + 1, 18f, 14f, t.gris, maximo = an, minimo = 11f)
+        l.texto(if (e.duracion > 0) "Dura ${Fechas.duracion(e.duracion)}" else "A ${Fechas.conArticulo(e.inicio)}", x0, y + 1, 18f, 14f, t.gris, maximo = an, minimo = 11f)
         if (extra != null) {
             l.caja(x0, y + 29, an, 1f, 0f, t.linea)
             l.parrafo(extra, x0, y + 39, an, 13.5f, t.tinta)
@@ -222,7 +230,7 @@ class Escena(
         abrir = "reloj"
         val e = actual
         if (e == null) {
-            aviso("sol", "Nada más por hoy", "Tu tiempo es libre")
+            aviso(if (x.faltan.cuantos == 0) "sol" else "lista", sinNada.first, sinNada.second)
             return
         }
         val ahora = x.minuto
@@ -254,7 +262,7 @@ class Escena(
         val dormir = listOfNotNull(x.aj.sueno(x.dia, x.eventos).hoy(ahora)?.let { Elemento("dormir", Origen.SUENO, Forma.BLOQUE, "Dormir", it.inicio, it.fin) })
         val lista = (listOfNotNull(Dia.enCurso(x.elementos, ahora)) + Dia.pendientes(x.elementos, ahora) + dormir).distinctBy { it.clave }.sortedWith(compareBy({ it.inicio }, { it.fin }))
         if (lista.isEmpty()) {
-            aviso("sol", "Nada más por hoy", "Tu tiempo es libre")
+            aviso(if (x.faltan.cuantos == 0) "sol" else "lista", sinNada.first, sinNada.second)
             return
         }
         tarjeta()
@@ -278,7 +286,7 @@ class Escena(
             }
             l.texto(e.titulo, 48f, cy - 20, 21f, 16f, t.tinta, fuerte, maximo = w - 78 - an, minimo = 13f)
             l.texto(if (manana) "Mañana, ${nota.replaceFirstChar { it.lowercaseChar() }}" else nota, 48f, cy + 1, 18f, 14f, t.gris, maximo = w - 78 - an, minimo = 11f)
-            val ruta = if (e.origen == Origen.HABITO) "habito/${e.refId}" else if (e.origen == Origen.TAREA) "tarea?id=${e.refId}" else "reloj"
+            val ruta = if (e.origen == Origen.HABITO) "habito/${e.refId}" else if (e.origen == Origen.TAREA) "tarea?id=${e.refId}" else if (e.origen == Origen.FIJO) "plan" else "reloj"
             toque(0f, y, w, alto, "${e.titulo}, $derecha") { abrirEn(it, ruta) }
         }
     }

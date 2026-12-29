@@ -1,6 +1,7 @@
 package com.edwardgmx.orbita.datos
 
 import com.edwardgmx.orbita.dominio.Fechas
+import com.edwardgmx.orbita.dominio.Fijos
 import com.edwardgmx.orbita.dominio.Reglas
 import com.edwardgmx.orbita.dominio.Unidades
 import kotlinx.coroutines.CoroutineScope
@@ -26,8 +27,9 @@ class Repositorio(private val dao: OrbitaDao, ambito: CoroutineScope) {
     private val todo: Flow<Datos> = combine(
         combine(dao.habitos(), dao.horarios(), dao.registros()) { a, b, c -> Triple(a, b, c) },
         combine(dao.cambios(), dao.tareas(), dao.listas()) { a, b, c -> Triple(a, b, c) },
-    ) { (habitos, horarios, registros), (cambios, tareas, listas) ->
-        Datos.de(habitos, horarios, registros, cambios, tareas, listas)
+        combine(dao.fijos(), dao.horasFijas()) { a, b -> a to b },
+    ) { (habitos, horarios, registros), (cambios, tareas, listas), (fijos, horasFijas) ->
+        Datos.de(habitos, horarios, registros, cambios, tareas, listas, fijos, horasFijas)
     }
 
     /** null mientras se lee por primera vez. */
@@ -170,6 +172,20 @@ class Repositorio(private val dao: OrbitaDao, ambito: CoroutineScope) {
         anotarPedido(h, dia)
     }
 
+    // --- Horarios fijos ---
+
+    suspend fun guardar(f: Fijo, horas: List<HoraFija>): Long = dao.guardarFijo(f, horas)
+
+    suspend fun borrarFijo(id: Long) = dao.borrarFijo(id)
+
+    /** Quita o regresa un horario fijo solo por un día, por ejemplo cuando no hay clase. */
+    suspend fun saltar(id: Long, dia: Long, si: Boolean) {
+        val f = foto().fijo(id) ?: return
+        // Los días que ya pasaron hace mucho no hace falta recordarlos.
+        val dias = Fijos.saltados(f).filter { it != dia && it >= hoy() - 60 } + if (si) listOf(dia) else emptyList()
+        dao.poner(f.copy(saltados = dias.sorted().joinToString(",")))
+    }
+
     // --- Tareas ---
 
     suspend fun guardar(t: Tarea): Long =
@@ -188,6 +204,6 @@ class Repositorio(private val dao: OrbitaDao, ambito: CoroutineScope) {
 
     suspend fun reemplazarTodo(r: Respaldo) = dao.reemplazarTodo(
         r.habitos, r.horarios, r.registros, r.cambios, r.tareas,
-        r.listas.ifEmpty { listOf(ListaTareas(1, "Mis tareas")) },
+        r.listas.ifEmpty { listOf(ListaTareas(1, "Mis tareas")) }, r.fijos, r.horasFijas,
     )
 }

@@ -97,6 +97,7 @@ fun PantallaHoy(ir: Ir) {
     val elementos = remember(d, eventos, ahora.dia) { Dia.conManana(d, eventos, ahora.dia) }
     val hoy = remember(d, ahora.dia) { d.activos.map { Reglas.evaluar(d, it, ahora.dia) }.filter { it.toca || it.cumplido } }
     val (hechos, total) = remember(d, ahora.dia, aj.inicioSemana) { Estadisticas.conteoHoy(d, ahora.dia, aj.inicioSemana) }
+    val faltan = remember(d, ahora, aj.inicioSemana) { Dia.restantes(d, ahora.dia, ahora.minuto, aj.inicioSemana) }
     var menu by remember { mutableStateOf<Habito?>(null) }
     var quitarTiempo by remember { mutableStateOf<Habito?>(null) }
 
@@ -121,7 +122,7 @@ fun PantallaHoy(ir: Ir) {
                 Seccion.RELOJ -> ancho("reloj") {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         RelojVista(
-                            relojDeHoy(elementos, ahora.minuto, aj.reloj12, aj.sueno(ahora.dia, eventos), c.oscuro), NivelReloj.MEDIO,
+                            relojDeHoy(elementos, ahora.minuto, aj.reloj12, aj.sueno(ahora.dia, eventos), c.oscuro, faltan = faltan), NivelReloj.MEDIO,
                             Modifier.widthIn(max = 300.dp).fillMaxWidth(0.84f).then(if (c.vidrio) Modifier else Modifier.clip(CircleShape)), alTocar = { ir.a("reloj") },
                         )
                     }

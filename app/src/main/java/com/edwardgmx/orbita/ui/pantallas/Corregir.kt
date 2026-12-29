@@ -180,7 +180,7 @@ private fun FilaRato(h: Habito, dia: Long, r: Rato, abierto: Boolean, alAbrir: (
     val forma = Orbita.formas.r(22)
     val inicio = r.inicio
     val fin = r.fin
-    val anotado = Correcciones.horaDeMarca(r.registro, dia)?.let { "anotado a las ${Fechas.hora(it)}" }
+    val anotado = Correcciones.horaDeMarca(r.registro, dia)?.let { "anotado a ${Fechas.conArticulo(it)}" }
     val dura = Fechas.sesion(r.segundos)
     // Una marca de sí o no sin tiempo no tiene nada que ajustar, solo se puede quitar.
     val ajustable = r.deTiempo || h.tipo == TipoHabito.MEDIBLE

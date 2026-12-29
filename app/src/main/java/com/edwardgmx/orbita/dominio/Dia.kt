@@ -2,7 +2,9 @@ package com.edwardgmx.orbita.dominio
 
 import com.edwardgmx.orbita.datos.Datos
 import com.edwardgmx.orbita.datos.Evento
+import com.edwardgmx.orbita.datos.EnReloj
 import com.edwardgmx.orbita.datos.ModoHorario
+import com.edwardgmx.orbita.datos.TipoFijo
 import com.edwardgmx.orbita.datos.TipoHabito
 import java.time.Instant
 import java.time.LocalDate
@@ -11,7 +13,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 
-enum class Origen { EVENTO, HABITO, TAREA, SUENO }
+enum class Origen { EVENTO, HABITO, TAREA, SUENO, FIJO }
 
 /** BLOQUE tiene duración, PUNTO es una hora exacta y FRANJA es una parte del día sin hora fija. */
 enum class Forma { BLOQUE, PUNTO, FRANJA }
@@ -33,21 +35,36 @@ data class Elemento(
     val tramo: Int = -1,
     val dia: Long = 0,
     val nota: String = "",
+    /** Solo en los horarios fijos. */
+    val tipo: TipoFijo? = null,
+    /** En el reloj va detrás de lo demás, como una zona. */
+    val fondo: Boolean = false,
+    /** Un horario fijo que ese día no va. Solo se ve en la agenda. */
+    val omitido: Boolean = false,
 ) {
     val duracion: Int get() = fin - inicio
+
+    /** El trabajo y lo que va de fondo llevan adentro lo que pasa a esas horas. */
+    val contiene: Boolean get() = !omitido && (fondo || tipo == TipoFijo.TRABAJO)
 }
 
 /** Lo que dice el centro del reloj. */
 data class Momento(val hora: Int, val linea: String, val titulo: String, val elemento: Elemento?, val enCurso: Boolean)
 
+/** Cuántas cosas de hoy faltan, y si ninguna tiene una hora exacta. */
+data class Restantes(val cuantos: Int = 0, val sinHora: Boolean = true)
+
 object Dia {
-    /** Todo lo del día con hora, en orden. Los eventos para dormir se ven aparte, salvo que se pidan. */
-    fun elementos(datos: Datos, eventos: List<Evento>, dia: Long, zona: ZoneId = ZoneId.systemDefault(), conDormir: Boolean = false): List<Elemento> {
+    /**
+     * Lo que va en el reloj ese día, en orden. Los eventos para dormir se ven aparte.
+     * Con [todo] salen también esos eventos, lo que se quitó del reloj y los horarios fijos que ese día no van.
+     */
+    fun elementos(datos: Datos, eventos: List<Evento>, dia: Long, zona: ZoneId = ZoneId.systemDefault(), todo: Boolean = false): List<Elemento> {
         val salida = mutableListOf<Elemento>()
         val cero = LocalDate.ofEpochDay(dia).atStartOfDay()
 
         for (e in eventos) {
-            if (e.todoElDia || e.dormir && !conDormir) continue
+            if (e.todoElDia || e.dormir && !todo) continue
             val a = minutos(cero, e.inicio, zona)
             val b = minutos(cero, e.fin, zona)
             if (a >= MINUTOS_DIA || b <= 0 && a < 0 || b < 0) continue
@@ -62,7 +79,7 @@ object Dia {
         }
 
         for (h in datos.activos) {
-            if (!h.enReloj || h.modo == ModoHorario.LIBRE) continue
+            if (!h.enReloj && !todo || h.modo == ModoHorario.LIBRE) continue
             val estado = Reglas.evaluar(datos, h, dia)
             if (!estado.toca && !estado.cumplido || estado.omitido) continue
             val nota = if (h.tipo == TipoHabito.MEDIBLE && estado.meta > 0) Unidades.cantidad(estado.meta, h.unidad) else ""
@@ -82,6 +99,21 @@ object Dia {
                         hecho = t.hecho || estado.cumplido, refId = h.id, tramo = t.indice, dia = dia, nota = nota,
                     )
                 }
+            }
+        }
+
+        for (f in datos.fijos) {
+            if (f.enReloj == EnReloj.NO && !todo) continue
+            // Lo que empezó ayer y termina hoy, como un turno de noche, también es de este día.
+            for (corrido in -1..0) for (x in Fijos.delDia(datos, f, dia + corrido)) {
+                val fin = x.fin + corrido * MINUTOS_DIA
+                val omitido = Fijos.saltado(f, dia + corrido)
+                if (fin <= 0 || omitido && (!todo || corrido < 0)) continue
+                salida += Elemento(
+                    clave = "f${x.id}-${dia + corrido}", origen = Origen.FIJO, forma = Forma.BLOQUE, titulo = f.nombre,
+                    inicio = (x.inicio + corrido * MINUTOS_DIA).coerceAtLeast(0), fin = fin, color = f.color, dePaleta = true, icono = f.icono,
+                    refId = f.id, dia = dia + corrido, nota = f.lugar, tipo = f.tipo, fondo = f.enReloj == EnReloj.FONDO, omitido = omitido,
+                )
             }
         }
 
@@ -117,10 +149,16 @@ object Dia {
         ChronoUnit.MINUTES.between(cero, LocalDateTime.ofInstant(Instant.ofEpochMilli(ms), zona))
             .coerceIn(-100_000L, 100_000L).toInt()
 
-    /** Lo que está pasando ahora: un bloque sin terminar que ya empezó. */
-    fun enCurso(elementos: List<Elemento>, ahora: Int): Elemento? =
-        elementos.filter { it.forma == Forma.BLOQUE && !it.hecho && it.inicio <= ahora && ahora < it.fin }
-            .maxByOrNull { it.inicio }
+    /**
+     * Lo que está pasando ahora: un bloque sin terminar que ya empezó.
+     * Una zona de fondo, como el trabajo, solo cuenta si no hay nada más antes de que termine.
+     */
+    fun enCurso(elementos: List<Elemento>, ahora: Int): Elemento? {
+        val (fondos, bloques) = elementos.filter { it.forma == Forma.BLOQUE && !it.hecho && it.inicio <= ahora && ahora < it.fin }.partition { it.fondo }
+        bloques.maxByOrNull { it.inicio }?.let { return it }
+        val sigue = siguiente(elementos, ahora)?.inicio ?: Int.MAX_VALUE
+        return fondos.maxByOrNull { it.inicio }?.takeIf { sigue >= it.fin }
+    }
 
     fun siguiente(elementos: List<Elemento>, ahora: Int): Elemento? =
         elementos.firstOrNull { it.forma != Forma.FRANJA && !it.hecho && it.inicio > ahora }
@@ -139,13 +177,26 @@ object Dia {
         return limite - e.fin
     }
 
-    fun momento(elementos: List<Elemento>, ahora: Int): Momento {
+    /**
+     * Lo de hoy que falta y ya no tiene hora por delante: hábitos libres o de una parte del día,
+     * horas que ya pasaron, y tareas de hoy o atrasadas.
+     */
+    fun restantes(datos: Datos, dia: Long, ahora: Int, inicioSemana: Int = 0): Restantes {
+        val habitos = datos.activos.filter { h -> Reglas.cuentaHoy(datos, h, dia, inicioSemana) && !Reglas.evaluar(datos, h, dia).cumplido }
+        val tareas = datos.tareas.filter { !it.hecha && it.dia != null && it.dia <= dia && (it.hora == null || it.dia < dia || it.hora <= ahora) }
+        val conHora = habitos.any { it.modo == ModoHorario.EXACTA || it.modo == ModoHorario.CADA } || tareas.any { it.hora != null }
+        return Restantes(habitos.size + tareas.size, !conHora)
+    }
+
+    fun momento(elementos: List<Elemento>, ahora: Int, faltan: Restantes = Restantes()): Momento {
         enCurso(elementos, ahora)?.let {
             return Momento(ahora, Fechas.conVerbo("Queda", it.fin - ahora), it.titulo, it, enCurso = true)
         }
-        siguiente(elementos, ahora)?.let {
+        // Lo de mañana no importa todavía si hoy quedan pendientes.
+        siguiente(elementos, ahora)?.takeIf { it.inicio < MINUTOS_DIA || faltan.cuantos == 0 }?.let {
             return Momento(ahora, "En ${Fechas.duracion(it.inicio - ahora)}", it.titulo, it, enCurso = false)
         }
+        if (faltan.cuantos > 0) return Momento(ahora, if (faltan.cuantos == 1) "1 pendiente" else "${faltan.cuantos} pendientes", if (faltan.sinHora) "sin hora fija" else "para hoy", null, enCurso = false)
         return Momento(ahora, if (elementos.any { it.inicio < MINUTOS_DIA }) "Nada más por hoy" else "Día libre", "", null, enCurso = false)
     }
 }
