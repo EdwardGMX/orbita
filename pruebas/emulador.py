@@ -148,6 +148,12 @@ def recuperar():
     revisar("Listo, tus datos están de vuelta.", 12)
 
 
+def textos(ruta):
+    abrir(ruta)
+    time.sleep(1.2)
+    return re.findall(r'(?:text|content-desc)="([^"]+)"[^>]*package="com.edwardgmx', d.dump_hierarchy())
+
+
 @paso("actualizar sin perder nada")
 def _():
     """Instala una versión anterior, le pone datos y encima instala la nueva, como lo haría cualquiera."""
@@ -177,12 +183,6 @@ def _():
         faltan = [x for x in t if x not in textos(ruta) and not re.search(r"\d:\d\d|\bmin\b", x)]
         if faltan or not t:
             raise AssertionError(f"cambió algo en {ruta}: {faltan}")
-
-
-def textos(ruta):
-    abrir(ruta)
-    time.sleep(1.2)
-    return re.findall(r'(?:text|content-desc)="([^"]+)"[^>]*package="com.edwardgmx', d.dump_hierarchy())
 
 
 @paso("bienvenida")
@@ -454,7 +454,7 @@ def _():
         tocar("Empieza, 15 minutos más")
     revisar("8:00 am, 45m")
     d(text="dom").click()
-    tocar("Sí toca este día")
+    tocar("Sí toca")
     tocar("Dura, 15 minutos más")
     foto("73_por_dia_cambiado")
     tocar("Listo")

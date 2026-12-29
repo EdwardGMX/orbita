@@ -123,15 +123,15 @@ fun PantallaPorDia(ir: Ir, vm: EditorVM) {
                     val grupo = if (elegido in ENTRE_SEMANA) ENTRE_SEMANA else FIN_DE_SEMANA
                     Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         BotonSuave(
-                            if (mios.isEmpty()) "Sí toca este día" else "Descansar este día",
-                            { vm.ponerDias(listOf(elegido), if (mios.isEmpty()) modelo(horarios) else emptyList()) }, Modifier.weight(1f),
+                            if (mios.isEmpty()) "Sí toca" else "Descansar",
+                            { vm.ponerDias(listOf(elegido), if (mios.isEmpty()) modelo(horarios) else emptyList()) }, Modifier.weight(1f), tam = 15,
                         )
-                        BotonSuave(if (elegido in ENTRE_SEMANA) "Igual de lunes a viernes" else "Igual sábado y domingo", { vm.ponerDias(grupo, mios) }, Modifier.weight(1f))
+                        BotonSuave(if (elegido in ENTRE_SEMANA) "Igual de lun a vie" else "Igual sáb y dom", { vm.ponerDias(grupo, mios) }, Modifier.weight(1f), tam = 15)
                     }
-                    if (mios.isNotEmpty() && mios.size < 6) BotonSuave("Agregar otro horario este día", {
+                    if (mios.isNotEmpty() && mios.size < 6) BotonSuave("Agregar otro horario", {
                         val ultimo = mios.last()
                         vm.ponerDias(listOf(elegido), mios + ultimo.copy(id = 0, inicio = (ultimo.inicio + ultimo.duracion + 120).coerceAtMost(MINUTOS_DIA - 60)))
-                    }, Modifier.fillMaxWidth().padding(top = 8.dp))
+                    }, Modifier.fillMaxWidth().padding(top = 8.dp), tam = 15)
                 }
                 if (Reglas.metaPorHorario(h, horarios) != null) Gris("La meta de cada día es lo que dura ese día.", Modifier.padding(top = 12.dp))
             }
@@ -207,8 +207,8 @@ fun PantallaSueno(ir: Ir) {
                 AjusteTiempo("Me despierto", Fechas.hora(x.fin), 15, { mover(0, it) }, { pregunta = "fin" })
                 Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // La noche del domingo ya es de entre semana, y la del viernes ya es de fin de semana.
-                    BotonSuave("Igual entre semana", { poner(listOf(6, 0, 1, 2, 3), x) }, Modifier.weight(1f))
-                    BotonSuave("Igual viernes y sábado", { poner(listOf(4, 5), x) }, Modifier.weight(1f))
+                    BotonSuave("Igual dom a jue", { poner(listOf(6, 0, 1, 2, 3), x) }, Modifier.weight(1f), tam = 15)
+                    BotonSuave("Igual vie y sáb", { poner(listOf(4, 5), x) }, Modifier.weight(1f), tam = 15)
                 }
             }
             Spacer(Modifier.height(20.dp))

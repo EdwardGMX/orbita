@@ -174,10 +174,11 @@ fun BotonGrande(
     icono: String? = null,
     activo: Boolean = true,
     alto: Dp = 56.dp,
+    tam: Int = 17,
 ) {
     Row(
         modifier.heightIn(min = alto).clip(Orbita.formas.r(20)).background(if (activo) fondo else Orbita.colores.alta)
-            .clickable(enabled = activo, role = Role.Button, onClick = alTocar).padding(horizontal = 16.dp, vertical = 8.dp),
+            .clickable(enabled = activo, role = Role.Button, onClick = alTocar).padding(horizontal = if (tam < 17) 8.dp else 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -186,14 +187,14 @@ fun BotonGrande(
             Icono(icono, tam = 20.dp, color = c)
             Spacer(Modifier.width(10.dp))
         }
-        Texto(texto, tam = 17, peso = FontWeight.Bold, color = c, lineas = 2, alineado = TextAlign.Center)
+        Texto(texto, tam = tam, peso = FontWeight.Bold, color = c, lineas = 2, alineado = TextAlign.Center)
     }
 }
 
 /** Botón de apoyo, ancho completo y sin tanto peso como el principal. */
 @Composable
-fun BotonSuave(texto: String, alTocar: () -> Unit, modifier: Modifier = Modifier, icono: String? = null) =
-    BotonGrande(texto, alTocar, modifier, fondo = Orbita.colores.acentoSuave, tinta = Orbita.colores.acento, icono = icono, alto = 46.dp)
+fun BotonSuave(texto: String, alTocar: () -> Unit, modifier: Modifier = Modifier, icono: String? = null, tam: Int = 17) =
+    BotonGrande(texto, alTocar, modifier, fondo = Orbita.colores.acentoSuave, tinta = Orbita.colores.acento, icono = icono, alto = 46.dp, tam = tam)
 
 /** Opciones que se excluyen entre sí, en una sola barra. */
 @Composable
