@@ -888,6 +888,7 @@ def _():
     revisar("9:00 am a 6:00 pm")
     foto("77_semana")
 
+    cuidar_hora()
     abrir("plan")
     revisar("Queda", 10)
     revisar("Trabajo")
@@ -912,7 +913,8 @@ def _():
     bajar_hasta("Trabajo", arriba=True)
     tocar("Trabajo")
     tocar("Este día sí va")
-    revisar("Queda")
+    cuidar_hora()
+    revisar("Queda", 10)
 
     # Horas distintas cada día.
     abrir("semana")
