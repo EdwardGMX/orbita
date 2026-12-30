@@ -117,3 +117,27 @@ jobs:
           name: capturas-android-${{ matrix.api }}
           path: capturas
           retention-days: 14
+      # Temporal: una copia chica de las capturas en el registro, para revisarlas a ojo.
+      - name: Capturas en el registro
+        if: always()
+        run: |
+          pip install -q pillow
+          python3 - <<'P'
+          import base64, glob, io, os, tarfile
+          from PIL import Image
+          b = io.BytesIO()
+          with tarfile.open(fileobj=b, mode="w") as t:
+              for f in sorted(glob.glob("capturas/*.png") + glob.glob("capturas/previas/previa_reloj*.png")):
+                  n = os.path.basename(f)
+                  previa = n.startswith("previa")
+                  if n[:2] not in ("09", "10", "11", "12", "20", "22", "23", "35", "64", "66", "69", "73", "77", "80", "90") and not n.startswith("falla") and not previa:
+                      continue
+                  i = Image.open(f)
+                  if not previa:
+                      i = i.convert("RGB"); i.thumbnail((600, 1400))
+                  o = io.BytesIO(); i.save(o, "WEBP", quality=88 if previa else 70)
+                  x = tarfile.TarInfo(n[:-3] + "webp"); x.size = o.tell(); o.seek(0); t.addfile(x, o)
+          s = base64.b64encode(b.getvalue()).decode()
+          for k in range(0, len(s), 3000):
+              print("FOTO " + s[k:k + 3000])
+          P
