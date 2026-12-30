@@ -447,7 +447,7 @@ internal fun Escena.cambios() {
             val an = max(brazo * n / tope, 4f)
             l.caja(if (c.puntos > 0) medio + 1 else medio - 1 - an, y + al / 2 - 7, an, 14f, 4 * factor, t.tono(if (c.puntos > 0) 1 else 8))
         }
-        l.texto(if (n == 0) "Igual" else "${if (c.puntos > 0) "+" else "−"}$n pts", w - 18, y, al, 14.5f, if (n == 0) t.gris else t.tinta, fuerte, Lado.DERECHA, numero, 11f)
+        l.texto(if (n == 0) "Igual" else "${if (c.puntos > 0) "+" else "−"}$n ${if (n == 1) "pt" else "pts"}", w - 18, y, al, 14.5f, if (n == 0) t.gris else t.tinta, fuerte, Lado.DERECHA, numero, 11f)
     }
     descripcion = "Contra $contra: " + lista.joinToString { "${it.habito.nombre} ${if (it.puntos == 0) "igual" else if (it.puntos > 0) "subió ${it.puntos}" else "bajó ${-it.puntos}"}" }
 }
