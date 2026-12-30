@@ -72,7 +72,7 @@ import com.edwardgmx.orbita.ui.componentes.BotonIcono
 import com.edwardgmx.orbita.ui.componentes.Confirmar
 import com.edwardgmx.orbita.ui.componentes.DialogoFecha
 import com.edwardgmx.orbita.ui.componentes.DialogoHora
-import com.edwardgmx.orbita.ui.componentes.DialogoNumero
+import com.edwardgmx.orbita.ui.componentes.DialogoDuracion
 import com.edwardgmx.orbita.ui.componentes.Encabezado
 import com.edwardgmx.orbita.ui.componentes.Gris
 import com.edwardgmx.orbita.ui.componentes.Hoja
@@ -310,7 +310,7 @@ private fun EnVivo(d: Datos, h: Habito, tramo: Int, regresiva: Boolean, ahora: L
             }
         }
     }
-    if (otro) DialogoNumero("¿Cuántos minutos?", minutos.toDouble(), "min", "Usar", { minutos = it.toInt().coerceIn(1, 720) }, { otro = false }, nota = "Hasta 12 horas")
+    if (otro) DialogoDuracion("¿Cuánto tiempo?", minutos, { minutos = it }, { otro = false })
     if (descartar) Confirmar("¿Descartar este tiempo?", "No se guardará lo que llevas.", "Descartar", { accion(false) { cronometro.cancelar() } }, { descartar = false })
 }
 

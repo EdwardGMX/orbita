@@ -1,6 +1,8 @@
 package com.edwardgmx.orbita.ui.componentes
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,37 +18,108 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.edwardgmx.orbita.ui.tema.Orbita
 import com.edwardgmx.orbita.ui.tema.placa
 import com.edwardgmx.orbita.ui.tema.tenue
+import kotlin.math.abs
 
-/** Una hora o duración con botones para moverla poco a poco. Tocar el valor permite elegirlo directo. */
+/**
+ * Una hora o duración con botones para moverla poco a poco. El recuadro con el lápiz permite poner la exacta.
+ * Si el nombre no cabe a un lado, por ejemplo con letra grande, se pone arriba.
+ */
 @Composable
-fun AjusteTiempo(nombre: String, valor: String, paso: Int, alMover: (Int) -> Unit, alTocar: () -> Unit, modifier: Modifier = Modifier) {
-    val c = Orbita.colores
-    Row(modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.weight(1f).clip(Orbita.formas.r(12)).clickable(onClickLabel = "Elegir", onClick = alTocar).padding(vertical = 2.dp)) {
-            Gris(nombre)
-            Titulo(valor, 22, lineas = 1)
+fun AjusteTiempo(
+    nombre: String, valor: String, paso: Int, alMover: (Int) -> Unit, alTocar: () -> Unit, modifier: Modifier = Modifier,
+    tono: Color = Orbita.colores.acento, nota: String? = null,
+) {
+    val densidad = LocalDensity.current
+    val anchoValor = 116.dp * densidad.fontScale.coerceAtLeast(1f)
+    val medidor = rememberTextMeasurer()
+    val estilo = Orbita.letras.texto(15, FontWeight.SemiBold)
+    val palabra = remember(nombre, estilo, densidad) { with(densidad) { medidor.measure(nombre.split(' ').maxBy { it.length }, estilo).size.width.toDp() } }
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val arriba = palabra + anchoValor + 116.dp > maxWidth
+        val etiqueta: @Composable (Modifier) -> Unit = { m ->
+            Column(m) {
+                Text(nombre, style = estilo)
+                if (nota != null) Gris(nota, tam = 13)
+            }
         }
-        listOf(-paso to "−$paso", paso to "+$paso").forEach { (n, texto) ->
-            Box(
-                Modifier.size(54.dp, 46.dp).placa(Orbita.formas.r(15), c.alta).clickable(role = Role.Button) { alMover(n) }
-                    .semantics { contentDescription = "$nombre, ${if (n < 0) "$paso minutos menos" else "$paso minutos más"}" },
-                contentAlignment = Alignment.Center,
-            ) { Texto(texto, tam = 15, peso = FontWeight.SemiBold) }
+        val controles: @Composable (Modifier, Modifier) -> Unit = { m, recuadro ->
+            Row(m, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                PasoTiempo(nombre, -paso, alMover)
+                Recuadro(nombre, valor, tono, alTocar, recuadro)
+                PasoTiempo(nombre, paso, alMover)
+            }
+        }
+        if (arriba) Column(Modifier.padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            etiqueta(Modifier)
+            controles(Modifier.fillMaxWidth(), Modifier.weight(1f))
+        } else Row(Modifier.heightIn(min = 52.dp).padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            etiqueta(Modifier.weight(1f).padding(end = 6.dp))
+            controles(Modifier, Modifier.width(anchoValor))
+        }
+    }
+}
+
+@Composable
+private fun PasoTiempo(nombre: String, n: Int, alMover: (Int) -> Unit) = Box(
+    Modifier.size(46.dp, 44.dp).placa(Orbita.formas.r(15), Orbita.colores.alta).clickable(role = Role.Button) { alMover(n) }
+        .semantics { contentDescription = "$nombre, ${abs(n)} minutos ${if (n < 0) "menos" else "más"}" },
+    contentAlignment = Alignment.Center,
+) { Texto(if (n < 0) "−${-n}" else "+$n", tam = 14, peso = FontWeight.SemiBold, lineas = 1) }
+
+/** El valor con su orilla de color y un lápiz, para que se note que se puede cambiar. */
+@Composable
+private fun Recuadro(nombre: String, valor: String, tono: Color, alTocar: () -> Unit, modifier: Modifier) {
+    val forma = Orbita.formas.r(15)
+    Row(
+        modifier.height(44.dp).clip(forma).background(tono.copy(alpha = 0.16f)).border(1.5.dp, tono.copy(alpha = 0.55f), forma)
+            .clickable(role = Role.Button, onClickLabel = "Elegir", onClick = alTocar).semantics { contentDescription = "$nombre, $valor" }.padding(horizontal = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(valor, Modifier.weight(1f, fill = false), style = Orbita.letras.titulo(if (valor.length > 8) 15 else 18), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icono("editar", tam = 13.dp, color = Orbita.colores.gris)
+    }
+}
+
+/** Botón chico para ver el reloj en 12 o en 24 horas. Un toque en cualquier parte lo cambia. */
+@Composable
+fun BotonVista(doce: Boolean, alCambiar: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val c = Orbita.colores
+    val forma = CircleShape
+    Box(
+        modifier.clip(forma).clickable(role = Role.Button) { alCambiar(!doce) }
+            .semantics { contentDescription = if (doce) "Ver el reloj en 24 horas" else "Ver el reloj en 12 horas" }.padding(vertical = 5.dp),
+    ) {
+        Row(Modifier.placa(forma, if (c.vidrio) c.barra else c.superficie).border(1.dp, c.borde, forma).padding(3.dp)) {
+            listOf("12" to doce, "24" to !doce).forEach { (texto, si) ->
+                val fondo by animateColorAsState(if (si) c.acento else c.acento.copy(alpha = 0f), label = "vista")
+                Box(Modifier.size(37.dp, 28.dp).clip(forma).background(fondo), contentAlignment = Alignment.Center) {
+                    // El botón ya se describe completo, así que los números no se leen aparte.
+                    Text(texto, Modifier.clearAndSetSemantics { }, style = Orbita.letras.texto(13, FontWeight.Bold), color = if (si) c.sobreAcento else c.media, maxLines = 1)
+                }
+            }
         }
     }
 }

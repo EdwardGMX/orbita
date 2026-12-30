@@ -114,7 +114,7 @@ object Widgets {
         val escala = min(densidad, sqrt(PUNTOS / (w * h)))
         val dibujo = Bitmap.createBitmap((w * escala).toInt().coerceAtLeast(1), (h * escala).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
         val lienzo = Canvas(dibujo).apply { scale(escala, escala) }
-        val e = Escena(tipo, Lapiz(lienzo, LetrasPintor.de(app, x.aj.letra)), w, h, x, op, colores(app, op, x.aj))
+        val e = Escena(tipo, Lapiz(lienzo, LetrasPintor.de(app, x.aj.letra)), w, h, x, op, colores(app, op, x.aj), id = id)
         e.pintar()
 
         val paquete = app.packageName

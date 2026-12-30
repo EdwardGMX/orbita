@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,7 +51,9 @@ import com.edwardgmx.orbita.datos.Frecuencia
 import com.edwardgmx.orbita.datos.Habito
 import com.edwardgmx.orbita.datos.Horario
 import com.edwardgmx.orbita.datos.ModoHorario
+import com.edwardgmx.orbita.datos.ReglaDia
 import com.edwardgmx.orbita.datos.TipoHabito
+import com.edwardgmx.orbita.dominio.HorasHabito
 import com.edwardgmx.orbita.dominio.Paleta
 import com.edwardgmx.orbita.dominio.Reglas
 import com.edwardgmx.orbita.dominio.Trazos
@@ -79,22 +82,32 @@ import com.edwardgmx.orbita.ui.tema.placa
 
 data class Borrador(val h: Habito, val horarios: List<Horario>)
 
+/** Cómo se reparten las horas exactas: iguales, distintas cada día o cada cierto tiempo. */
+enum class Reparto { IGUAL, POR_DIA, CADA }
+
 /** Guarda el hábito que se está creando o editando mientras se pasa de una pantalla a otra. */
 class EditorVM : ViewModel() {
-    var borrador by mutableStateOf(Borrador(Habito(nombre = ""), emptyList()))
+    private var h by mutableStateOf(Habito(nombre = ""))
+    var horas by mutableStateOf(HorasHabito())
         private set
+    val borrador: Borrador by derivedStateOf { Borrador(h, horas.lista(h.dias)) }
     private var original = borrador
     val esNuevo: Boolean get() = borrador.h.id == 0L
     val hayCambios: Boolean get() = borrador != original
 
-    fun abrir(h: Habito?, horarios: List<Horario>) {
-        iconoAMano = h != null
-        original = Borrador(h ?: Habito(nombre = "", icono = "estrella", color = (0..11).random()), horarios)
-        borrador = original
+    fun abrir(inicial: Habito?, horarios: List<Horario>) {
+        iconoAMano = inicial != null
+        h = inicial ?: Habito(nombre = "", icono = "estrella", color = (0..11).random())
+        horas = HorasHabito.de(horarios)
+        diasAntes = null
+        cada = h.modo == ModoHorario.CADA
+        reglaAMano = inicial != null && veces > 1
+        original = borrador
     }
 
     fun cambiar(f: (Habito) -> Habito) {
-        borrador = borrador.copy(h = f(borrador.h))
+        h = f(h)
+        contar()
     }
 
     /** Mientras no se elija un icono a mano, sigue al nombre que se escribe. */
@@ -107,31 +120,78 @@ class EditorVM : ViewModel() {
         cambiar { it.copy(icono = i) }
     }
 
-    fun ponerHorarios(l: List<Horario>) {
-        borrador = borrador.copy(horarios = l.sortedBy { it.inicio })
-    }
+    // --- Cuándo ---
 
-    val porDia: Boolean get() = borrador.h.modo == ModoHorario.EXACTA && Reglas.porDia(borrador.horarios)
+    /** Si la última vez que tuvo hora exacta era cada cierto tiempo, para regresar a esa pestaña. */
+    private var cada = false
 
-    /** Copia el horario actual a cada día que toca, para cambiarlos por separado; o deja el del primer día en todos. */
-    fun separarDias(si: Boolean) {
-        val (h, l) = borrador
-        if (si == Reglas.porDia(l)) return
-        if (si) {
-            val dias = if (h.frecuencia == Frecuencia.DIAS) h.dias else Habito.TODOS_LOS_DIAS
-            val nuevos = (0..6).filter { (dias shr it) and 1 == 1 }.flatMap { dia -> l.map { it.copy(id = 0, dia = dia) } }
-            borrador = Borrador(h.copy(frecuencia = Frecuencia.DIAS, dias = dias), nuevos.sortedBy { it.inicio })
-        } else {
-            val primero = l.minOf { it.dia }
-            ponerHorarios(l.filter { it.dia == primero }.map { it.copy(id = 0, dia = Horario.CADA_DIA) })
+    /** Los días que tenía un hábito de varias veces por semana, mientras usa horas por día. */
+    private var diasAntes: Int? = null
+
+    /** La regla para la racha se propone sola hasta que se elige una. */
+    private var reglaAMano = false
+
+    val exacta: Boolean get() = h.modo == ModoHorario.EXACTA || h.modo == ModoHorario.CADA
+    val reparto: Reparto get() = if (h.modo == ModoHorario.CADA) Reparto.CADA else if (horas.distintas) Reparto.POR_DIA else Reparto.IGUAL
+
+    /** Cuántas veces toca al día, en el día que más tiene. */
+    val veces: Int
+        get() = when (h.modo) {
+            ModoHorario.EXACTA -> horas.veces(h.dias)
+            ModoHorario.CADA -> Reglas.horasCada(h.cadaDesde, h.cadaHasta, h.cadaMin).size
+            else -> 0
         }
+
+    fun ponerModo(m: ModoHorario) {
+        h = h.copy(modo = if (m == ModoHorario.EXACTA && cada) ModoHorario.CADA else m)
+        acomodar()
     }
 
-    /** Cambia los horarios de uno o varios días de la semana. Un día sin horarios es de descanso. */
-    fun ponerDias(dias: List<Int>, l: List<Horario>) {
-        val nuevos = borrador.horarios.filter { it.dia !in dias } + dias.flatMap { dia -> l.map { it.copy(id = 0, dia = dia) } }
-        if (nuevos.isEmpty()) return
-        borrador = Borrador(borrador.h.copy(frecuencia = Frecuencia.DIAS, dias = nuevos.map { 1 shl it.dia }.distinct().sum()), nuevos.sortedBy { it.inicio })
+    fun repartir(r: Reparto) {
+        cada = r == Reparto.CADA
+        if (!cada) horas = horas.copy(distintas = r == Reparto.POR_DIA)
+        h = h.copy(modo = if (cada) ModoHorario.CADA else ModoHorario.EXACTA)
+        acomodar()
+    }
+
+    /** Con horas por día los días siempre son fijos. Al dejar esa pestaña vuelven las veces por semana, si las había. */
+    private fun acomodar() {
+        if (h.modo == ModoHorario.EXACTA && horas.iguales.isEmpty()) horas = horas.copy(iguales = listOf(HorasHabito.PRIMERA))
+        val porDia = h.modo == ModoHorario.EXACTA && horas.distintas
+        val antes = diasAntes
+        if (porDia && h.frecuencia != Frecuencia.DIAS) {
+            diasAntes = h.dias
+            h = h.copy(frecuencia = Frecuencia.DIAS, dias = Habito.TODOS_LOS_DIAS)
+        } else if (!porDia && antes != null) {
+            diasAntes = null
+            h = h.copy(frecuencia = Frecuencia.VECES_SEMANA, dias = antes)
+        }
+        contar()
+    }
+
+    /** Las horas de un día de la semana, o las iguales si [dia] es null. */
+    fun ponerHoras(dia: Int?, l: List<Horario>) {
+        horas = horas.poner(dia, l)
+        contar()
+    }
+
+    fun copiarATodos(dia: Int) {
+        horas = horas.copiarATodos(dia)
+        contar()
+    }
+
+    /** Pone o quita un día. Siempre queda al menos uno. */
+    fun alternarDia(dia: Int) = cambiar { x -> x.copy(dias = (x.dias xor (1 shl dia)).let { n -> if (n == 0) x.dias else n }) }
+
+    fun ponerRegla(r: ReglaDia, n: Int = h.reglaN) {
+        reglaAMano = true
+        cambiar { it.copy(regla = r, reglaN = n) }
+    }
+
+    private fun contar() {
+        if (reglaAMano) return
+        val n = veces
+        h = if (n > 1) h.copy(regla = HorasHabito.regla(h, n), reglaN = n - 1) else h.copy(regla = original.h.regla, reglaN = original.h.reglaN)
     }
 }
 

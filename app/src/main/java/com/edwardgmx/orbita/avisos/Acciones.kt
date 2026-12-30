@@ -9,6 +9,7 @@ import com.edwardgmx.orbita.datos.hoy
 import com.edwardgmx.orbita.dominio.Reglas
 import com.edwardgmx.orbita.dominio.Unidades
 import com.edwardgmx.orbita.orbita
+import com.edwardgmx.orbita.widgets.OpcionesWidget
 import com.edwardgmx.orbita.widgets.Widgets
 import kotlinx.coroutines.launch
 
@@ -28,6 +29,9 @@ object Acciones {
     fun alternarTarea(ctx: Context, id: Long) = hacer(ctx, "alternar/$id")
     fun iniciar(ctx: Context, habito: Long, tramo: Int = -1) = hacer(ctx, "iniciar/$habito/$tramo")
     fun tiempo(ctx: Context, orden: String) = hacer(ctx, "tiempo/$orden")
+
+    /** El botón de 12 o 24 horas de un widget. Cambia solo ese. */
+    fun cambiarVista(ctx: Context, widget: Int) = hacer(ctx, "vista/$widget")
     fun posponer(ctx: Context, esTarea: Boolean, ref: Long, tramo: Int, dia: Long) =
         hacer(ctx, "posponer/${if (esTarea) 1 else 0}/$ref/$tramo/$dia")
 }
@@ -84,6 +88,11 @@ class AccionReceiver : BroadcastReceiver() {
                 "pausar" -> app.cronometro.pausar()
                 "continuar" -> app.cronometro.continuar()
                 "terminar" -> app.cronometro.terminar()
+            }
+            "vista" -> {
+                val id = p[1].toInt()
+                val op = OpcionesWidget.leer(ctx, id)
+                OpcionesWidget.guardar(ctx, id, op.copy(reloj12 = !(op.reloj12 ?: app.ajustes.valor.reloj12)))
             }
             "posponer" -> {
                 val esTarea = p[1] == "1"

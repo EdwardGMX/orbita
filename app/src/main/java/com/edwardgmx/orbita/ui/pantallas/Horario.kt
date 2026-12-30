@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -252,7 +253,7 @@ private fun Contenido(ir: Ir, vm: HorarioVM) {
                             ) { Texto(Fechas.LETRAS[i], tam = 15, peso = FontWeight.Bold, color = if (si) c.sobreTono else c.tinta) }
                         }
                     }
-                    Ratos(b.comunes) { vm.ponerRatos(null, it) }
+                    Ratos(b.comunes, tono) { vm.ponerRatos(null, it) }
                 } else orden.forEach { i ->
                     val si = i in b.dias
                     val nombre = Fechas.nombreDia(i)
@@ -271,7 +272,7 @@ private fun Contenido(ir: Ir, vm: HorarioVM) {
                         Spacer(Modifier.width(8.dp))
                         Interruptor(si, { vm.alternarDia(i); elegido = if (si) -1 else i }, nombre)
                     }
-                    AnimatedVisibility(si && elegido == i) { Column(Modifier.padding(bottom = 6.dp)) { Ratos(b.ratos(i)) { vm.ponerRatos(i, it) } } }
+                    AnimatedVisibility(si && elegido == i) { Column(Modifier.padding(bottom = 6.dp)) { Ratos(b.ratos(i), tono) { vm.ponerRatos(i, it) } } }
                 }
             }
 
@@ -334,7 +335,7 @@ private fun Campo(texto: String, nombre: String, ejemplo: String, estilo: TextSt
 
 /** Uno o varios ratos del mismo día, con su hora de entrada y de salida. */
 @Composable
-private fun Ratos(l: List<Rato>, alCambiar: (List<Rato>) -> Unit) {
+private fun Ratos(l: List<Rato>, tono: Color, alCambiar: (List<Rato>) -> Unit) {
     var pregunta by remember { mutableStateOf<Pair<Int, Boolean>?>(null) }
     fun cambiar(i: Int, r: Rato) = alCambiar(l.mapIndexed { k, x -> if (k == i) r else x })
     l.forEachIndexed { i, r ->
@@ -342,10 +343,10 @@ private fun Ratos(l: List<Rato>, alCambiar: (List<Rato>) -> Unit) {
             Gris("Rato ${i + 1}", Modifier.weight(1f))
             BotonIcono("cerrar", "Quitar rato ${i + 1}", { alCambiar(l.filterIndexed { k, _ -> k != i }) }, icono = 16.dp, color = Orbita.colores.gris, grosor = 2.4f)
         }
-        AjusteTiempo("Empieza", Fechas.hora(r.inicio), 15, { n -> cambiar(i, r.copy(inicio = Math.floorMod(r.inicio + n, MINUTOS_DIA))) }, { pregunta = i to true })
+        AjusteTiempo("Empieza", Fechas.hora(r.inicio), 15, { n -> cambiar(i, r.copy(inicio = Math.floorMod(r.inicio + n, MINUTOS_DIA))) }, { pregunta = i to true }, tono = tono)
         AjusteTiempo(
-            if (r.fin > MINUTOS_DIA) "Termina, al día siguiente" else "Termina", Fechas.hora(r.fin), 15,
-            { n -> cambiar(i, r.copy(duracion = (r.duracion + n).coerceIn(15, MINUTOS_DIA - 15))) }, { pregunta = i to false },
+            "Termina", Fechas.hora(r.fin), 15, { n -> cambiar(i, r.copy(duracion = (r.duracion + n).coerceIn(15, MINUTOS_DIA - 15))) }, { pregunta = i to false },
+            tono = tono, nota = if (r.fin > MINUTOS_DIA) "al día siguiente" else null,
         )
     }
     if (l.size < 4) BotonSuave("Agregar otro rato", {

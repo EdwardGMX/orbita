@@ -66,7 +66,7 @@ import com.edwardgmx.orbita.ui.componentes.BotonIcono
 import com.edwardgmx.orbita.ui.componentes.Confirmar
 import com.edwardgmx.orbita.ui.componentes.DialogoFecha
 import com.edwardgmx.orbita.ui.componentes.DialogoHora
-import com.edwardgmx.orbita.ui.componentes.DialogoNumero
+import com.edwardgmx.orbita.ui.componentes.DialogoDuracion
 import com.edwardgmx.orbita.ui.componentes.DialogoTexto
 import com.edwardgmx.orbita.ui.componentes.Encabezado
 import com.edwardgmx.orbita.ui.componentes.Etiqueta
@@ -335,7 +335,7 @@ fun RejillaDuracion(elegida: Int, color: Color, sobre: Color, alElegir: (Int) ->
             }
         }
     }
-    if (otra) DialogoNumero("Otra duración", null, "min", "Usar", { alElegir(it.toInt().coerceIn(1, 720)) }, { otra = false }, nota = "Hasta 12 horas")
+    if (otra) DialogoDuracion("Otra duración", elegida.takeIf { it !in DURACIONES }, alElegir, { otra = false })
 }
 
 @Composable

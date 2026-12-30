@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -55,11 +56,13 @@ import com.edwardgmx.orbita.dominio.Reglas
 import com.edwardgmx.orbita.dominio.Sueno
 import com.edwardgmx.orbita.reloj.ColoresReloj
 import com.edwardgmx.orbita.reloj.NivelReloj
+import com.edwardgmx.orbita.orbita
 import com.edwardgmx.orbita.ui.Frases
 import com.edwardgmx.orbita.ui.Ir
 import com.edwardgmx.orbita.ui.LocalAhora
 import com.edwardgmx.orbita.ui.LocalDatos
 import com.edwardgmx.orbita.ui.componentes.BotonIcono
+import com.edwardgmx.orbita.ui.componentes.BotonVista
 import com.edwardgmx.orbita.ui.componentes.Confirmar
 import com.edwardgmx.orbita.ui.componentes.Gris
 import com.edwardgmx.orbita.ui.componentes.Hoja
@@ -88,6 +91,7 @@ fun margenPrincipal(lados: Int = 20): PaddingValues = PaddingValues(
 
 @Composable
 fun PantallaHoy(ir: Ir) {
+    val app = LocalContext.current.orbita
     val d = LocalDatos.current
     val ahora = LocalAhora.current
     val aj = Orbita.ajustes
@@ -125,6 +129,7 @@ fun PantallaHoy(ir: Ir) {
                             relojDeHoy(elementos, ahora.minuto, aj.reloj12, aj.sueno(ahora.dia, eventos), c.oscuro, faltan = faltan), NivelReloj.MEDIO,
                             Modifier.widthIn(max = 300.dp).fillMaxWidth(0.84f).then(if (c.vidrio) Modifier else Modifier.clip(CircleShape)), alTocar = { ir.a("reloj") },
                         )
+                        BotonVista(aj.reloj12, { doce -> app.ajustes.cambiar { it.copy(reloj12 = doce) } }, Modifier.align(Alignment.BottomEnd))
                     }
                 }
                 Seccion.HABITOS -> {

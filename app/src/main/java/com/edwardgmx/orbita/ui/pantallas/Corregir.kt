@@ -50,6 +50,7 @@ import com.edwardgmx.orbita.ui.componentes.BotonIcono
 import com.edwardgmx.orbita.ui.componentes.BotonSuave
 import com.edwardgmx.orbita.ui.componentes.Confirmar
 import com.edwardgmx.orbita.ui.componentes.DialogoHora
+import com.edwardgmx.orbita.ui.componentes.DialogoDuracion
 import com.edwardgmx.orbita.ui.componentes.DialogoNumero
 import com.edwardgmx.orbita.ui.componentes.Encabezado
 import com.edwardgmx.orbita.ui.componentes.Gris
@@ -158,7 +159,7 @@ fun PantallaCorregir(ir: Ir, id: Long, diaPedido: Long?) {
             DialogoHora("¿A qué hora terminaste?", b % MINUTOS_DIA, { m -> cambiar(abierto) { x -> Correcciones.terminar(x, if (m <= (x.inicio ?: 0)) m + MINUTOS_DIA else m) } }, cerrar)
         }
         "cantidad" -> r?.let { DialogoNumero("¿Cuánto fue?", it.valor, h.unidad, "Usar", { v -> cambiar(abierto) { x -> Correcciones.cantidad(x, v) } }, cerrar) }
-        "minutos" -> r?.let { DialogoNumero("¿Cuántos minutos?", it.minutos.toDouble(), "min", "Usar", { v -> cambiar(abierto) { x -> Correcciones.durar(x, v.toInt()) } }, cerrar) }
+        "minutos" -> r?.let { DialogoDuracion("¿Cuánto duró?", it.minutos, { m -> cambiar(abierto) { x -> Correcciones.durar(x, m) } }, cerrar, maximo = MINUTOS_DIA) }
     }
 }
 
@@ -203,11 +204,11 @@ private fun FilaRato(h: Habito, dia: Long, r: Rato, abierto: Boolean, alAbrir: (
         if (abierto && ajustable) Column(Modifier.padding(start = 16.dp, end = 14.dp, bottom = 12.dp)) {
             when {
                 r.deTiempo && inicio != null && fin != null -> {
-                    AjusteTiempo("Empezó", Fechas.hora(inicio), 5, { n -> alCambiar { Correcciones.empezar(it, inicio + n) } }, { alPreguntar("inicio") })
-                    AjusteTiempo("Terminó", Fechas.hora(fin) + if (fin > MINUTOS_DIA) ", al otro día" else "", 5, { n -> alCambiar { Correcciones.terminar(it, fin + n) } }, { alPreguntar("fin") })
+                    AjusteTiempo("Empezó", Fechas.hora(inicio), 5, { n -> alCambiar { Correcciones.empezar(it, inicio + n) } }, { alPreguntar("inicio") }, tono = c.tono(h.color))
+                    AjusteTiempo("Terminó", Fechas.hora(fin), 5, { n -> alCambiar { Correcciones.terminar(it, fin + n) } }, { alPreguntar("fin") }, tono = c.tono(h.color), nota = if (fin > MINUTOS_DIA) "al otro día" else null)
                 }
                 r.deTiempo -> {
-                    AjusteTiempo("Duró", dura, 5, { n -> alCambiar { Correcciones.durar(it, it.minutos + n) } }, { alPreguntar("minutos") })
+                    AjusteTiempo("Duró", dura, 5, { n -> alCambiar { Correcciones.durar(it, it.minutos + n) } }, { alPreguntar("minutos") }, tono = c.tono(h.color))
                     BotonSuave("Ponerle hora", { alCambiar { Correcciones.ponerHora(it, dia) } }, Modifier.fillMaxWidth().padding(top = 6.dp))
                 }
                 else -> Row(verticalAlignment = Alignment.CenterVertically) {

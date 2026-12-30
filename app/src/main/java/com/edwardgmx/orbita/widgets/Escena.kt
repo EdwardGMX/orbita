@@ -32,6 +32,7 @@ import com.edwardgmx.orbita.ui.Frases
 import com.edwardgmx.orbita.dominio.Restantes
 import com.edwardgmx.orbita.ui.componentes.relojDeHoy
 import java.time.LocalDate
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
@@ -65,6 +66,8 @@ class Escena(
     internal val op: OpcionesWidget,
     internal val t: ColoresWidget,
     internal val vista: Boolean = false,
+    /** El número que le puso Android, para los botones que cambian solo este widget. */
+    private val id: Int = 0,
 ) {
     val capas = mutableListOf<Capa>()
 
@@ -174,9 +177,33 @@ class Escena(
 
     // --- Reloj y agenda ---
 
+    private val doce: Boolean get() = op.reloj12 ?: x.aj.reloj12
+
+    /** Lo que se toca es más grande que lo que se ve, para no fallar. */
+    private fun tocarVista(x0: Float, y0: Float, an: Float, al: Float) {
+        if (!vista) toque(x0 - 9, y0 - 9, an + 18, al + 18, if (doce) "Ver en 24 horas" else "Ver en 12 horas") { Acciones.cambiarVista(it, id) }
+    }
+
+    /** Los dos números, con el que se está viendo encendido. */
+    private fun botonVista(x0: Float, y0: Float) {
+        l.caja(x0, y0, 66f, 30f, 15f, t.alta)
+        listOf("12" to doce, "24" to !doce).forEachIndexed { i, (texto, si) ->
+            if (si) l.caja(x0 + 3 + i * 30, y0 + 3, 30f, 24f, 12f, t.acento)
+            l.texto(texto, x0 + 18 + i * 30, y0, 30f, 12.5f, if (si) t.sobreTono else t.tinta, fuerte, Lado.CENTRO)
+        }
+        tocarVista(x0, y0, 66f, 30f)
+    }
+
+    /** Cuando no caben los dos, un círculo con la vista que se tiene. */
+    private fun circuloVista(cx: Float, cy: Float, d: Float) {
+        l.caja(cx - d / 2, cy - d / 2, d, d, d / 2, t.alta)
+        l.texto(if (doce) "12" else "24", cx, cy - d / 2, d, d * 0.44f, t.tinta, fuerte, Lado.CENTRO)
+        tocarVista(cx - d / 2, cy - d / 2, d, d)
+    }
+
     private fun esfera(x0: Float, y0: Float, lado: Float) {
         val nivel = if (lado >= 250) NivelReloj.COMPLETO else if (lado >= 178) NivelReloj.MEDIO else NivelReloj.MINI
-        val e = relojDeHoy(x.elementos, x.minuto, op.reloj12 ?: x.aj.reloj12, x.aj.sueno(x.dia, x.eventos), t.oscuro, sinHora = !vista, faltan = x.faltan)
+        val e = relojDeHoy(x.elementos, x.minuto, doce, x.aj.sueno(x.dia, x.eventos), t.oscuro, sinHora = !vista, faltan = x.faltan)
         PintorReloj(l.letras).pintar(l.c, x0, y0, lado, nivel, e, t.reloj)
         descripcion = "Reloj del día. ${e.centro.medio} ${e.centro.abajo}".trim()
         if (vista) return
@@ -194,6 +221,11 @@ class Escena(
         val lado = min(w, h) - if (min(w, h) > 220) 14 else 12
         esfera((w - lado) / 2, (h - lado) / 2, lado)
         abrir = "reloj"
+        if (min(w, h) < 120) return
+        // En la esquina que deja libre el círculo. Los dos números solo si no tapan las horas de la orilla.
+        val libre = hypot(w / 2 - 76, h / 2 - 40)
+        if (lado >= 250 && libre >= lado * 0.49f) botonVista(w - 76, h - 40)
+        else (lado * 0.18f).coerceIn(23f, 30f).let { d -> circuloVista(w - 7 - d / 2, h - 7 - d / 2, d) }
     }
 
     private val actual: Elemento? by lazy { Dia.momento(x.elementos, x.minuto, x.faltan).elemento }
@@ -214,6 +246,9 @@ class Escena(
         abrir = "reloj"
         val x0 = lado + 24
         val an = w - x0 - 14
+        // Arriba a la derecha. El primer renglón le deja su lugar si llegan a la misma altura.
+        val boton = h >= 110 && w >= 230
+        if (boton) circuloVista(w - 23, 23f, 28f)
         val e = actual
         if (e == null) {
             val alto = l.parrafo(sinNada.first, x0, h / 2 - 34, an, 20f, t.tinta, titulo)
@@ -225,7 +260,7 @@ class Escena(
         val extra = luego?.takeIf { h >= 135 }?.let { "Luego, ${it.titulo} a ${Fechas.conArticulo(it.inicio)}" }
         val altoExtra = if (extra == null) 0f else 21 + l.parrafo(extra, 0f, 0f, an, 13.5f, t.tinta, medir = true)
         var y = (h - 18 - altoTitulo - 20 - altoExtra) / 2
-        l.texto(Frases.falta(e, x.minuto).mayuscula(), x0, y, 18f, 14f, t.reloj.marca(e), fuerte, maximo = an, minimo = 11f)
+        l.texto(Frases.falta(e, x.minuto).mayuscula(), x0, y, 18f, 14f, t.reloj.marca(e), fuerte, maximo = if (boton && y < 40) an - 28 else an, minimo = 11f)
         y += 19 + l.parrafo(e.titulo, x0, y + 19, an, 20f, t.tinta, titulo, lineas)
         l.texto(if (e.duracion > 0) "Dura ${Fechas.duracion(e.duracion)}" else "A ${Fechas.conArticulo(e.inicio)}", x0, y + 1, 18f, 14f, t.gris, maximo = an, minimo = 11f)
         if (extra != null) {

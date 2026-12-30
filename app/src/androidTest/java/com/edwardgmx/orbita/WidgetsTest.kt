@@ -12,6 +12,7 @@ import com.edwardgmx.orbita.datos.Letra
 import com.edwardgmx.orbita.dominio.Ejemplo
 import com.edwardgmx.orbita.reloj.LetrasPintor
 import com.edwardgmx.orbita.tiempo.EstadoTiempo
+import com.edwardgmx.orbita.widgets.Capa
 import com.edwardgmx.orbita.widgets.ColoresWidget
 import com.edwardgmx.orbita.widgets.DatosWidget
 import com.edwardgmx.orbita.widgets.Escena
@@ -60,6 +61,17 @@ class WidgetsTest {
             val (b, e) = dibujar(t, w.toFloat(), h.toFloat(), x, OpcionesWidget(opacidad = 80), t.ordinal % 2 == 0, 1f, vista = false)
             check(e.abrir.isNotEmpty() && e.descripcion.isNotEmpty()) { "$t sin destino" }
             b.recycle()
+        }
+    }
+
+    /** Los tres relojes dejan cambiar entre 12 y 24 horas, y el botón queda completo dentro del widget. */
+    @Test
+    fun losRelojesCambianDeVista() {
+        for (t in listOf(TipoWidget.RELOJ, TipoWidget.RELOJ_CHICO, TipoWidget.RELOJ_SIGUIENTE)) for (doce in listOf(true, false)) {
+            val (w, h) = t.ejemplo()
+            val (_, e) = dibujar(t, w, h, datos(Ejemplo.datos(hoy)), OpcionesWidget(reloj12 = doce), true, 1f, vista = false)
+            val b = e.capas.filterIsInstance<Capa.Toque>().single { it.descripcion == if (doce) "Ver en 24 horas" else "Ver en 12 horas" }
+            check(b.w >= 40 && b.h >= 40 && b.x + b.w <= w && b.y + b.h <= h) { "$t: ${b.x} ${b.y} ${b.w} ${b.h}" }
         }
     }
 

@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +26,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TimePickerDefaults
@@ -36,13 +39,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -52,10 +59,12 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.edwardgmx.orbita.dominio.Duraciones
 import com.edwardgmx.orbita.dominio.Fechas
 import com.edwardgmx.orbita.dominio.Unidades
 import com.edwardgmx.orbita.ui.tema.Orbita
 import com.edwardgmx.orbita.ui.tema.placa
+import kotlinx.coroutines.delay
 
 /** Ventana pequeña para una sola pregunta. */
 @Composable
@@ -174,6 +183,80 @@ fun DialogoNumero(
         )
         BotonesVentana(aceptar, ::guardar, alCerrar, activo = listo)
     }
+}
+
+/**
+ * Una duración en horas y minutos. Las de [rapidas] se eligen de un toque, y con 0 se queda sin duración.
+ * [detalle] agrega algo a lo que dice el total, por ejemplo a qué hora terminaría.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun DialogoDuracion(
+    titulo: String,
+    inicial: Int?,
+    alElegir: (Int) -> Unit,
+    alCerrar: () -> Unit,
+    rapidas: List<Int> = emptyList(),
+    minimo: Int = 1,
+    maximo: Int = Duraciones.MEDIO_DIA,
+    detalle: (Int) -> String = { "" },
+) {
+    var horas by remember { mutableStateOf(TextFieldValue(inicial?.let { "${it / 60}" }.orEmpty())) }
+    var minutos by remember { mutableStateOf(TextFieldValue(inicial?.let { "${it % 60}" }.orEmpty())) }
+    val foco = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (rapidas.isEmpty()) runCatching { foco.requestFocus() } }
+    val vacio = horas.text.isBlank() && minutos.text.isBlank()
+    val total = Duraciones.leer(horas.text, minutos.text)
+    val listo = !vacio && total != null && total in minimo..maximo
+    fun elegir(m: Int) {
+        alElegir(m)
+        alCerrar()
+    }
+    Ventana(alCerrar) {
+        Titulo(titulo, 20)
+        if (rapidas.isNotEmpty()) {
+            FlowRow(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                rapidas.forEach { m -> Ficha(if (m == 0) "Sin duración" else Fechas.duracion(m), m == inicial, { elegir(m) }) }
+            }
+            Etiqueta("O escríbela", Modifier.padding(top = 18.dp))
+        }
+        Row(Modifier.padding(top = if (rapidas.isEmpty()) 14.dp else 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            CampoTiempo(horas, { horas = it }, "h", "Horas", ImeAction.Next, {}, Modifier.weight(1f).focusRequester(foco))
+            CampoTiempo(minutos, { minutos = it }, "min", "Minutos", ImeAction.Done, { if (listo) elegir(total!!) }, Modifier.weight(1f))
+        }
+        Gris(
+            when {
+                vacio || total == null -> "Hasta ${Fechas.duracion(maximo)}"
+                total > maximo -> "Lo máximo son ${Fechas.duracion(maximo)}"
+                total < minimo -> "Lo mínimo es ${Fechas.duracion(minimo)}"
+                total == 0 -> "Sin duración"
+                else -> "Son ${Fechas.duracion(total)}${detalle(total)}"
+            },
+            Modifier.padding(top = 10.dp),
+        )
+        BotonesVentana("Usar", { if (listo) elegir(total!!) }, alCerrar, activo = listo)
+    }
+}
+
+/** Un número con su unidad. Al entrar se selecciona todo, para escribir encima. */
+@Composable
+private fun CampoTiempo(valor: TextFieldValue, alCambiar: (TextFieldValue) -> Unit, unidad: String, nombre: String, tecla: ImeAction, alTerminar: () -> Unit, modifier: Modifier) {
+    var enfocado by remember { mutableStateOf(false) }
+    val actual by rememberUpdatedState(valor)
+    // El toque que da el foco también mueve el cursor, así que se selecciona un instante después.
+    LaunchedEffect(enfocado) {
+        if (enfocado) {
+            delay(60)
+            alCambiar(actual.copy(selection = TextRange(0, actual.text.length)))
+        }
+    }
+    OutlinedTextField(
+        value = valor, onValueChange = { v -> if (v.text.length <= 4 && v.text.all { it.isDigit() || it == '.' || it == ',' }) alCambiar(v) },
+        modifier = modifier.onFocusChanged { enfocado = it.isFocused }.semantics { contentDescription = nombre },
+        placeholder = { Text("0", style = Orbita.letras.titulo(24), color = Orbita.colores.gris) }, suffix = { Gris(unidad, tam = 17) },
+        singleLine = true, shape = Orbita.formas.r(16), colors = coloresCampo(), textStyle = Orbita.letras.titulo(24),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = tecla), keyboardActions = KeyboardActions(onDone = { alTerminar() }),
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

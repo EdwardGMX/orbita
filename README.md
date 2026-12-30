@@ -21,8 +21,8 @@ Para actualizar, descarga el APK nuevo e instálalo encima. Tus datos se conserv
 ## Qué hace
 
 - **Hábitos** de sí o no, medibles (km, litros, minutos, páginas, pesos o la unidad que inventes) o para dejar algo. Cada uno con su icono, color, categoría y meta.
-- **Horarios** para cada hábito: una hora exacta con o sin duración, una parte del día, varios horarios el mismo día, horas distintas cada día de la semana, cada cierto tiempo, o libre.
-- **Reloj del día** en 12 o 24 horas, con lo que dura cada cosa, cuánto falta para lo siguiente y tus ratos libres. Tus horas de sueño pueden cambiar cada noche o salir de un evento «Dormir» de tu calendario.
+- **Horarios** para cada hábito: la misma hora todos los días, horas distintas cada día de la semana, cada cierto tiempo, una parte del día, o libre. Puede tener varias horas al día, con duración en horas y minutos.
+- **Reloj del día** en 12 o 24 horas, que se cambia de un toque también en los widgets, con lo que dura cada cosa, cuánto falta para lo siguiente y tus ratos libres. Tus horas de sueño pueden cambiar cada noche o salir de un evento «Dormir» de tu calendario.
 - **Horarios fijos** para tus clases, tu trabajo o lo que se repita cada semana, con las mismas horas o distintas cada día, fecha en que terminan y pausa para vacaciones. No se marcan ni cuentan para rachas.
 - **Agenda** ordenada alrededor de la hora actual: arriba lo que ya pasó, abajo lo que aún puedes hacer y, al final, lo que no tiene hora. Tú decides cómo se acomoda. También hay una vista de la semana.
 - **Eventos** del calendario del teléfono, incluido Google Calendar. Solo se leen: la app no tiene permiso para crearlos ni cambiarlos.

@@ -215,11 +215,6 @@ fun OpcionesDelWidget(tipo: TipoWidget, op: OpcionesWidget, pista: Color = Orbit
         Etiqueta("Periodo", Modifier.padding(top = 18.dp, bottom = 8.dp))
         Segmentos(listOf("Semana", "Mes", "Año"), (op.periodo ?: tipo.periodo).ordinal, { alCambiar(op.copy(periodo = Periodo.entries[it])) }, Modifier.fillMaxWidth(), pista = pista)
     }
-    if (tipo.esfera) {
-        Etiqueta("Vista del reloj", Modifier.padding(top = 18.dp, bottom = 8.dp))
-        val vistas = listOf(null, true, false)
-        Segmentos(listOf("Como la app", "12 h", "24 h"), vistas.indexOf(op.reloj12), { alCambiar(op.copy(reloj12 = vistas[it])) }, Modifier.fillMaxWidth(), pista = pista)
-    }
     Etiqueta("Tema", Modifier.padding(top = 18.dp, bottom = 8.dp))
     val temas = listOf(null, Tema.OSCURO, Tema.CLARO)
     Segmentos(listOf("Como la app", "Oscuro", "Claro"), temas.indexOf(op.tema).coerceAtLeast(0), { alCambiar(op.copy(tema = temas[it])) }, Modifier.fillMaxWidth(), pista = pista)

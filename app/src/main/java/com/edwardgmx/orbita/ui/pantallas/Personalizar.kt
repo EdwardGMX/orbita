@@ -179,10 +179,7 @@ private fun Opciones(ir: Ir, minuto: Int, porHora: Boolean, alMover: (Int) -> Un
                 Division()
             }
 
-            Etiqueta("Reloj y semana", Modifier.padding(top = 20.dp, bottom = 2.dp))
-            Fila("Vista del reloj") {
-                Segmentos(listOf("12 h", "24 h"), if (aj.reloj12) 0 else 1, { i -> app.ajustes.cambiar { it.copy(reloj12 = i == 0) } }, llenar = false, fuerte = false)
-            }
+            Etiqueta("Semana y vibración", Modifier.padding(top = 20.dp, bottom = 2.dp))
             Fila("La semana empieza en") {
                 Segmentos(listOf("Lunes", "Domingo"), if (aj.inicioSemana == 6) 1 else 0, { i -> app.ajustes.cambiar { it.copy(inicioSemana = if (i == 1) 6 else 0) } }, llenar = false, fuerte = false)
             }

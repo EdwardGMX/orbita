@@ -22,14 +22,12 @@ enum class TipoWidget(
     val pide: Pide = Pide.NADA,
     /** Cambia con la hora, así que se vuelve a dibujar cada minuto mientras la pantalla está encendida. */
     val reloj: Boolean = false,
-    /** Lleva el reloj del día y se puede ver en 12 o 24 horas. */
-    val esfera: Boolean = false,
     /** El periodo con el que empieza, si se puede elegir entre semana, mes y año. */
     val periodo: Periodo? = null,
 ) {
-    RELOJ(WidgetReloj::class.java, "Reloj del día", "Todo tu día, cuánto falta y tu tiempo libre", 4, 4, reloj = true, esfera = true),
-    RELOJ_CHICO(WidgetRelojChico::class.java, "Reloj pequeño", "La hora y tu día alrededor", 2, 2, reloj = true, esfera = true),
-    RELOJ_SIGUIENTE(WidgetRelojSiguiente::class.java, "Reloj con lo siguiente", "El reloj y las dos cosas que vienen", 4, 2, reloj = true, esfera = true),
+    RELOJ(WidgetReloj::class.java, "Reloj del día", "Todo tu día, cuánto falta y tu tiempo libre", 4, 4, reloj = true),
+    RELOJ_CHICO(WidgetRelojChico::class.java, "Reloj pequeño", "La hora y tu día alrededor", 2, 2, reloj = true),
+    RELOJ_SIGUIENTE(WidgetRelojSiguiente::class.java, "Reloj con lo siguiente", "El reloj y las dos cosas que vienen", 4, 2, reloj = true),
     SIGUIENTE(WidgetSiguiente::class.java, "Lo que sigue", "Cuánto falta y cuánto dura", 4, 2, reloj = true),
     AGENDA(WidgetAgenda::class.java, "Agenda", "Eventos, hábitos y tareas en orden", 4, 4, reloj = true),
     AGENDA_HORA(WidgetAgendaHora::class.java, "Agenda con la hora", "Lo que pasó, la hora y lo que falta, para marcarlo aquí", 4, 4, reloj = true),
@@ -75,6 +73,7 @@ data class OpcionesWidget(
     val habito: Long = 0,
     val lista: Long = 0,
     val tema: Tema? = null,
+    /** Cambia con el botón del propio widget. Mientras no se toque, sigue a la app. */
     val reloj12: Boolean? = null,
     val opacidad: Int = 100,
     val periodo: Periodo? = null,

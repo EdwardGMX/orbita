@@ -53,10 +53,10 @@ import com.edwardgmx.orbita.ui.Ir
 import com.edwardgmx.orbita.ui.LocalAhora
 import com.edwardgmx.orbita.ui.LocalDatos
 import com.edwardgmx.orbita.ui.componentes.BotonIcono
+import com.edwardgmx.orbita.ui.componentes.BotonVista
 import com.edwardgmx.orbita.ui.componentes.Encabezado
 import com.edwardgmx.orbita.ui.componentes.Gris
 import com.edwardgmx.orbita.ui.componentes.RelojVista
-import com.edwardgmx.orbita.ui.componentes.Segmentos
 import com.edwardgmx.orbita.ui.componentes.Texto
 import com.edwardgmx.orbita.ui.componentes.Titulo
 import com.edwardgmx.orbita.ui.componentes.Vacio
@@ -96,9 +96,7 @@ fun PantallaReloj(ir: Ir) {
     }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Encabezado("Reloj del día", ir::atras) {
-            Segmentos(listOf("12 h", "24 h"), if (aj.reloj12) 0 else 1, { i -> app.ajustes.cambiar { it.copy(reloj12 = i == 0) } }, llenar = false)
-        }
+        Encabezado("Reloj del día", ir::atras)
         Row(verticalAlignment = Alignment.CenterVertically) {
             BotonIcono("atras", "Día anterior", { corrido-- }, icono = 18.dp, color = c.gris)
             Box(
@@ -107,7 +105,11 @@ fun PantallaReloj(ir: Ir) {
             ) { Gris(if (esHoy) "Hoy, ${Fechas.larga(dia).lowercase()}" else Fechas.larga(dia)) }
             BotonIcono("adelante", "Día siguiente", { corrido++ }, icono = 18.dp, color = c.gris)
         }
-        RelojVista(estado, NivelReloj.COMPLETO, Modifier.widthIn(max = minOf(440, LocalConfiguration.current.screenHeightDp * 3 / 4).dp).fillMaxWidth().padding(horizontal = 10.dp)) { e -> elegida = e?.clave }
+        Box(Modifier.widthIn(max = minOf(440, LocalConfiguration.current.screenHeightDp * 3 / 4).dp).fillMaxWidth().padding(horizontal = 10.dp)) {
+            // El botón va en la esquina que deja libre el círculo, un poco más abajo para no tapar los números.
+            RelojVista(estado, NivelReloj.COMPLETO, Modifier.fillMaxWidth().padding(bottom = 14.dp)) { e -> elegida = e?.clave }
+            BotonVista(aj.reloj12, { doce -> app.ajustes.cambiar { it.copy(reloj12 = doce) } }, Modifier.align(Alignment.BottomEnd).padding(end = 6.dp))
+        }
         Column(Modifier.padding(horizontal = 16.dp).padding(top = 10.dp, bottom = 24.dp)) {
             if (principal != null) {
                 TarjetaSiguiente(
