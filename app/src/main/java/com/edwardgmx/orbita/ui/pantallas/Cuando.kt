@@ -190,7 +190,7 @@ private fun Resumen(vm: EditorVM) {
     }
     val titulo = Frases.dias(h).mayuscula() + when {
         !vm.exacta || porDia -> ""
-        uno != null -> ", ${Fechas.hora(uno.first)}"
+        uno != null -> ", ${Fechas.hora(uno.first).replace(' ', '\u00A0')}"
         else -> ", $veces al día"
     }
     Tarjeta(Modifier.fillMaxWidth(), radio = 26, relleno = PaddingValues(start = 10.dp, end = 14.dp, top = 9.dp, bottom = 9.dp)) {

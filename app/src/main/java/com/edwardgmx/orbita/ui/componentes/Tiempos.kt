@@ -56,7 +56,8 @@ fun AjusteTiempo(
     val anchoValor = 116.dp * densidad.fontScale.coerceAtLeast(1f)
     val medidor = rememberTextMeasurer()
     val estilo = Orbita.letras.texto(15, FontWeight.SemiBold)
-    val palabra = remember(nombre, estilo, densidad) { with(densidad) { medidor.measure(nombre.split(' ').maxBy { it.length }, estilo).size.width.toDp() } }
+    // Se mide al menos como «Empieza», para que en un mismo grupo no queden unos nombres arriba y otros a un lado.
+    val palabra = remember(nombre, estilo, densidad) { with(densidad) { (nombre.split(' ') + "Empieza").maxOf { medidor.measure(it, estilo).size.width }.toDp() } }
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val arriba = palabra + anchoValor + 116.dp > maxWidth
         val etiqueta: @Composable (Modifier) -> Unit = { m ->

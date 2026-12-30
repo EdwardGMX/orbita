@@ -204,6 +204,8 @@ fun DialogoDuracion(
     var horas by remember { mutableStateOf(TextFieldValue(inicial?.let { "${it / 60}" }.orEmpty())) }
     var minutos by remember { mutableStateOf(TextFieldValue(inicial?.let { "${it % 60}" }.orEmpty())) }
     val foco = remember { FocusRequester() }
+    // Si ya eran solo minutos, lo más probable es que se quieran cambiar esos.
+    val enMinutos = inicial != null && inicial in 1..59
     LaunchedEffect(Unit) { if (rapidas.isEmpty()) runCatching { foco.requestFocus() } }
     val vacio = horas.text.isBlank() && minutos.text.isBlank()
     val total = Duraciones.leer(horas.text, minutos.text)
@@ -221,8 +223,8 @@ fun DialogoDuracion(
             Etiqueta("O escríbela", Modifier.padding(top = 18.dp))
         }
         Row(Modifier.padding(top = if (rapidas.isEmpty()) 14.dp else 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            CampoTiempo(horas, { horas = it }, "h", "Horas", ImeAction.Next, {}, Modifier.weight(1f).focusRequester(foco))
-            CampoTiempo(minutos, { minutos = it }, "min", "Minutos", ImeAction.Done, { if (listo) elegir(total!!) }, Modifier.weight(1f))
+            CampoTiempo(horas, { horas = it }, "h", "Horas", ImeAction.Next, {}, Modifier.weight(1f).then(if (enMinutos) Modifier else Modifier.focusRequester(foco)))
+            CampoTiempo(minutos, { minutos = it }, "min", "Minutos", ImeAction.Done, { if (listo) elegir(total!!) }, Modifier.weight(1f).then(if (enMinutos) Modifier.focusRequester(foco) else Modifier))
         }
         Gris(
             when {
