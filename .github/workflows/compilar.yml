@@ -81,7 +81,7 @@ jobs:
       fail-fast: false
       matrix:
         api: [34]
-        version: [nada, barra, estirar, sombras, aros, fondo, recorte, horas-lineas-ahora, tarjetas, lustre-borde, sombras-aros-recorte-fondo]
+        version: [aros-recorte-fondo, sombras-recorte-fondo, sombras-aros-fondo, sombras-aros-recorte, sombras-recorte, sombras-fondo, recorte-fondo, aros-recorte, aros-fondo, sombras-aros, sombras-aros-recorte-fondo]
     env:
       SIN: ${{ matrix.version }}
     steps:
