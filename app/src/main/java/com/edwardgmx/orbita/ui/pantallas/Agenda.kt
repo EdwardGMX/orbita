@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -120,9 +121,9 @@ fun CuadroAhora(x: MomentoAgenda, habitos: List<Elemento>, quedan: Boolean, ahor
     val fondo = when {
         va != null -> Brush.horizontalGradient(0f to capas.cuadro(va, 0.34f), 0.48f to capas.cuadro(va, 0.29f), 1f to capas.cuadro(vs ?: va, 0.32f))
         vs != null -> Brush.horizontalGradient(0.34f to capas.cuadro(vs, 0f), 0.68f to capas.cuadro(vs, 0.17f), 1f to capas.cuadro(vs, 0.34f))
-        else -> Brush.horizontalGradient(listOf(capas.neutra(), capas.neutra()))
+        else -> SolidColor(capas.neutra())
     }
-    Column(Modifier.fillMaxWidth().vidrioLleno(Orbita.formas.r(26), fondo, 0.08f, sombra = true, filo = va?.copy(alpha = 0.55f)).padding(horizontal = 12.dp).padding(top = 9.dp, bottom = if (habitos.isEmpty()) 10.dp else 2.dp)) {
+    Column(Modifier.fillMaxWidth().vidrioLleno(Orbita.formas.r(26), fondo, sombra = true, filo = va?.copy(alpha = 0.55f)).padding(horizontal = 12.dp).padding(top = 9.dp, bottom = if (habitos.isEmpty()) 10.dp else 2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 Modifier.weight(1f).then(if (a != null) Modifier.clip(Orbita.formas.r(15)).clickable { m.abrir(a) } else Modifier.padding(start = 2.dp)),

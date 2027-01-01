@@ -24,11 +24,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -55,10 +57,12 @@ import com.edwardgmx.orbita.ui.Frases
 import com.edwardgmx.orbita.ui.componentes.Icono
 import com.edwardgmx.orbita.ui.componentes.Texto
 import com.edwardgmx.orbita.ui.tema.Capas
+import com.edwardgmx.orbita.ui.tema.FondoHecho
 import com.edwardgmx.orbita.ui.tema.Orbita
 import com.edwardgmx.orbita.ui.tema.recordarCapas
 import com.edwardgmx.orbita.ui.tema.vidrioLleno
 import kotlin.math.abs
+import kotlin.math.sqrt
 
 /** De dónde a dónde va una pieza a lo ancho. */
 private class Ancho(val x: Dp, val w: Dp)
@@ -81,16 +85,17 @@ fun HorarioDelDia(d: DiaAcomodado, medidas: MedidasDia, abierto: Boolean, m: Man
     val manos by rememberUpdatedState(m)
     val total = d.alto
     fun lugar(minuto: Int) = (d.y(minuto) / total).coerceIn(0f, 1f)
-    val fondo = if (com.edwardgmx.orbita.ui.tema.Quitar.es("fondo")) androidx.compose.ui.graphics.SolidColor(capas.parte(ParteDia.TARDE)) else Brush.verticalGradient(
+    val paradas = listOf(
         0f to capas.parte(ParteDia.MANANA), lugar(10 * 60) to capas.parte(ParteDia.MANANA, 0.85f), lugar(14 * 60) to capas.parte(ParteDia.TARDE),
         lugar(18 * 60) to capas.parte(ParteDia.TARDE, 0.9f), lugar(21 * 60) to capas.parte(ParteDia.NOCHE), 1f to capas.parte(ParteDia.NOCHE, 0.8f),
     )
+    val fondo = remember(paradas, c.luz) { FondoHecho.vertical(paradas, c.luz, 0.06f) }
     BoxWithConstraints(
-        Modifier.fillMaxWidth().height(alto).vidrioLleno(Orbita.formas.r(28), fondo, 0.06f, sombra = true)
+        Modifier.fillMaxWidth().height(alto).vidrioLleno(Orbita.formas.r(28), fondo, sombra = true, recortar = false).clipToBounds()
             .pointerInput(Unit) { detectTapGestures { p -> manos.agregar(actual.minutoEn(p.y / density).coerceAtMost(MINUTOS_DIA - 15)) } },
     ) {
         val w = maxWidth
-        if (!com.edwardgmx.orbita.ui.tema.Quitar.es("horas")) Horas(d, izquierda, letra)
+        Horas(d, izquierda, letra)
 
         val anchos = HashMap<String, Ancho>()
         for (p in d.piezas) {
@@ -102,13 +107,13 @@ fun HorarioDelDia(d: DiaAcomodado, medidas: MedidasDia, abierto: Boolean, m: Man
         }
         // El trabajo va debajo de la línea de la hora. Lo demás, encima.
         for (p in d.piezas) if (p.cabeza != null && p.nivel == 0) key("zona-${p.e.clave}") { EnSuLugar(p.y, p.alto, anchos.getValue(p.e.clave)) { Zona(p, capas, m) } }
-        if (!com.edwardgmx.orbita.ui.tema.Quitar.es("ahora")) d.yAhora?.let { LineaAhora(it, m.ahora ?: 0, izquierda, letra) }
-        if (!com.edwardgmx.orbita.ui.tema.Quitar.es("tarjetas")) for (p in d.piezas) key(p.e.clave) {
+        d.yAhora?.let { LineaAhora(it, m.ahora ?: 0, izquierda, letra) }
+        for (p in d.piezas) key(p.e.clave) {
             val a = anchos.getValue(p.e.clave)
             if (p.cabeza != null && p.nivel == 0) EnSuLugar(p.y + p.cabeza, medidas.cabeza, a) { Contenido(p, medidas.cabeza, a.w, letra, m) }
             else EnSuLugar(p.y, p.alto, a) { TarjetaPieza(p, a.w, medidas, letra, capas, m) }
         }
-        if (!com.edwardgmx.orbita.ui.tema.Quitar.es("lineas")) Lineas(d, paso)
+        Lineas(d, paso)
         if (d.corte != null) Antes(d, medidas, abierto, capas, m, alAbrir)
     }
 }
@@ -164,8 +169,18 @@ private fun LineaAhora(y: Float, minuto: Int, izquierda: Dp, letra: Float) {
 private fun Zona(p: Pieza, capas: Capas, m: ManosAgenda) {
     val vivo = vivo(p.e)
     val raya = if (Orbita.colores.oscuro) Color.White.copy(alpha = 0.15f) else Color(0xFF14323C).copy(alpha = 0.12f)
-    Box(Modifier.fillMaxSize().vidrioLleno(Orbita.formas.r(20), Brush.verticalGradient(listOf(capas.zona(vivo), capas.zona(vivo))), 0.1f, filo = vivo.copy(alpha = 0.5f)).then(if (p.e.contiene) Modifier else Modifier.clickable { m.abrir(p.e) })) {
-        Canvas(Modifier.fillMaxSize()) { for (y in p.rayas) drawLine(raya, Offset(0f, y.dp.toPx()), Offset(size.width, y.dp.toPx()), 1.dp.toPx()) }
+    // Puede medir medio día, así que no se recorta: las rayas se acortan en las esquinas y al tocarla no lleva onda.
+    val tocar = if (p.e.contiene) Modifier else Modifier.clickable(interactionSource = null, indication = null) { m.abrir(p.e) }
+    Box(Modifier.fillMaxSize().vidrioLleno(Orbita.formas.r(20), capas.zona(vivo), 0.1f, filo = vivo.copy(alpha = 0.5f), recortar = false).then(tocar)) {
+        Canvas(Modifier.fillMaxSize()) {
+            val r = 20.dp.toPx()
+            for (y in p.rayas) {
+                val h = y.dp.toPx()
+                val dentro = (r - minOf(h, size.height - h)).coerceIn(0f, r)
+                val x = r - sqrt(r * r - dentro * dentro)
+                drawLine(raya, Offset(x, h), Offset(size.width - x, h), 1.dp.toPx())
+            }
+        }
     }
 }
 
@@ -175,7 +190,7 @@ private fun TarjetaPieza(p: Pieza, w: Dp, medidas: MedidasDia, letra: Float, cap
     val pintada = e.origen == Origen.EVENTO || e.origen == Origen.FIJO
     val color = if (pintada) capas.pintada(vivo(e), p.pasada) else capas.neutra(e.hecho || p.pasada && e.origen == Origen.TAREA)
     Box(
-        Modifier.fillMaxSize().vidrioLleno(Orbita.formas.r(if (p.alto < 30) 10 else 15), Brush.verticalGradient(listOf(color, color)), if (e.hecho || p.pasada && pintada) 0.05f else if (pintada) 0.1f else 0.13f)
+        Modifier.fillMaxSize().vidrioLleno(Orbita.formas.r(if (p.alto < 30) 10 else 15), color, if (e.hecho || p.pasada && pintada) 0.05f else if (pintada) 0.1f else 0.13f)
             .clickable { m.abrir(e) },
     ) { Contenido(p, if (p.cabeza != null) medidas.cabeza else p.alto, w, letra, m) }
 }
@@ -271,7 +286,7 @@ private fun Antes(d: DiaAcomodado, medidas: MedidasDia, abierto: Boolean, capas:
     val color = capas.neutra()
     Row(
         Modifier.padding(7.dp).fillMaxWidth().height((if (abierto) medidas.boton - 10 else medidas.franja - 14).dp)
-            .vidrioLleno(Orbita.formas.r(21), Brush.verticalGradient(listOf(color, color)))
+            .vidrioLleno(Orbita.formas.r(21), color)
             .clickable(onClickLabel = if (abierto) "Ocultar lo que ya pasó" else "Ver el día completo") { alAbrir(!abierto) }
             .semantics { stateDescription = if (abierto) "Abierto" else "Cerrado" }.padding(start = 14.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),

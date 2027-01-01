@@ -156,9 +156,7 @@ fun Marco(contenido: @Composable () -> Unit) {
 
 @Composable
 fun AppOrbita(rutaPedida: MutableStateFlow<String?>) = Marco {
-    if (Orbita.ajustes.bienvenida) PantallaBienvenida()
-    else if (com.edwardgmx.orbita.ui.tema.Quitar.es("estirar")) SinEstirar { Pantallas(rutaPedida) }
-    else Pantallas(rutaPedida)
+    if (Orbita.ajustes.bienvenida) PantallaBienvenida() else Pantallas(rutaPedida)
 }
 
 @Composable
@@ -257,8 +255,3 @@ private fun numero(nombre: String, inicial: Long) = navArgument(nombre) {
 }
 
 private fun NavBackStackEntry.largo(nombre: String): Long = arguments?.getLong(nombre) ?: 0
-
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-@Composable
-private fun SinEstirar(contenido: @Composable () -> Unit) =
-    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.LocalOverscrollConfiguration provides null, content = contenido)

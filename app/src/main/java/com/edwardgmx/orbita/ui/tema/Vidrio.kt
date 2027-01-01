@@ -1,6 +1,8 @@
 package com.edwardgmx.orbita.ui.tema
 
+import android.graphics.BitmapShader
 import android.graphics.BlurMaskFilter
+import android.graphics.Matrix
 import android.os.Build
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -33,15 +35,19 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.PaintingStyle
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -169,7 +175,7 @@ fun ConLuz(color: Color? = null, fuerza: Float = 0.5f, minuto: Int? = null, cont
 val puedeDesenfocar = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
 /** Guarda en [capa] lo que se dibuja, además de mostrarlo, para poder desenfocarlo detrás de otra pieza. */
-fun Modifier.copiarEn(capa: GraphicsLayer?): Modifier = if (capa == null || Quitar.es("barra")) this else drawWithContent {
+fun Modifier.copiarEn(capa: GraphicsLayer?): Modifier = if (capa == null) this else drawWithContent {
     capa.record { this@drawWithContent.drawContent() }
     drawLayer(capa)
 }
@@ -178,7 +184,7 @@ fun Modifier.copiarEn(capa: GraphicsLayer?): Modifier = if (capa == null || Quit
 @Composable
 fun Modifier.desenfoque(atras: GraphicsLayer?, forma: Shape): Modifier {
     val luz = Orbita.colores.luz
-    if (atras == null || luz == null || Quitar.es("barra")) return this
+    if (atras == null || luz == null) return this
     val borrosa = rememberGraphicsLayer()
     val pantalla = LocalPantalla.current
     val lugar = remember { mutableStateOf(Offset.Zero) }
@@ -236,56 +242,126 @@ private fun CacheDrawScope.vidrio(forma: Shape, color: Color, luz: Luz, oscuro: 
 }
 
 /**
+ * La sombra de una pieza redondeada, difuminada una sola vez en una imagen chica. Se pinta como un marco:
+ * las esquinas tal cual y los lados estirados, así que cuesta lo mismo en una tarjeta que en el día completo.
+ */
+private class SombraHecha private constructor(private val b: Bitmap, private val margen: Int, private val esquina: Float) {
+    private val origen = android.graphics.Rect()
+    private val destino = android.graphics.RectF()
+    private val pincel = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+
+    fun DrawScope.pintar() = drawIntoCanvas { c ->
+        val lado = b.width
+        // En algo bajito las esquinas se cortan a la mitad, para que no se encimen.
+        val nx = ((margen + minOf(esquina, size.width / 2)) * ESCALA).toInt()
+        val ny = ((margen + minOf(esquina, size.height / 2)) * ESCALA).toInt()
+        fun parte(x: Int, y: Int) {
+            origen.set(de(x, nx, lado), de(y, ny, lado), a(x, nx, lado), a(y, ny, lado))
+            destino.set(borde(x, nx, size.width), borde(y, ny, size.height), borde(x + 1, nx, size.width), borde(y + 1, ny, size.height))
+            if (destino.width() > 0f && destino.height() > 0f) c.nativeCanvas.drawBitmap(b, origen, destino, pincel)
+        }
+        for (y in 0..2) for (x in 0..2) if (x != 1 || y != 1) parte(x, y)
+    }
+
+    private fun de(i: Int, n: Int, lado: Int) = when (i) { 0 -> 0; 1 -> lado / 2 - 1; else -> lado - n }
+    private fun a(i: Int, n: Int, lado: Int) = when (i) { 0 -> n; 1 -> lado / 2 + 1; else -> lado }
+    private fun borde(i: Int, n: Int, largo: Float) = when (i) { 0 -> -margen.toFloat(); 1 -> n / ESCALA - margen; 2 -> largo + margen - n / ESCALA; else -> largo + margen }
+
+    companion object {
+        private const val ESCALA = 0.5f
+        private data class Clave(val radio: Int, val alcance: Int, val color: Int)
+
+        private val recientes = object : LinkedHashMap<Clave, SombraHecha>(16, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Clave, SombraHecha>?) = size > 16
+        }
+
+        @Synchronized
+        fun de(radio: Float, alcance: Float, color: Int): SombraHecha = recientes.getOrPut(Clave(radio.roundToInt(), alcance.roundToInt().coerceAtLeast(1), color)) {
+            val margen = (alcance * 1.9f).roundToInt() + 2
+            val esquina = radio + margen
+            val lado = ((2 * (margen + esquina) + 8) * ESCALA).roundToInt()
+            val b = Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888)
+            val pincel = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = color
+                maskFilter = BlurMaskFilter(alcance * ESCALA, BlurMaskFilter.Blur.NORMAL)
+            }
+            val m = margen * ESCALA
+            Canvas(b).drawRoundRect(m, m, lado - m, lado - m, radio * ESCALA, radio * ESCALA, pincel)
+            SombraHecha(b, margen, esquina)
+        }
+    }
+}
+
+/** Un fondo ya mezclado en una imagen chica, que solo se estira. Para lo muy grande, donde cada capa de más se nota. */
+class FondoHecho private constructor(private val b: Bitmap) : ShaderBrush() {
+    override fun createShader(size: Size): Shader = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+        setLocalMatrix(Matrix().apply { setScale(size.width / b.width, size.height / b.height) })
+    }
+
+    companion object {
+        /** De arriba a abajo por cada color de [paradas], y un poco más claro del lado de la luz. */
+        fun vertical(paradas: List<Pair<Float, Color>>, luz: Luz?, brillo: Float): FondoHecho {
+            val w = 16
+            val h = 256
+            val puntos = IntArray(w * h)
+            val largo = luz?.let { it.x * it.x + it.y * it.y } ?: 0f
+            for (y in 0 until h) {
+                val t = y / (h - 1f)
+                val i = paradas.indexOfLast { it.first <= t }.coerceAtLeast(0)
+                val (t0, c0) = paradas[i]
+                val (t1, c1) = paradas.getOrElse(i + 1) { paradas[i] }
+                val base = lerp(c0, c1, if (t1 > t0) ((t - t0) / (t1 - t0)).coerceIn(0f, 1f) else 0f)
+                for (x in 0 until w) {
+                    val u = 2 * x / (w - 1f) - 1
+                    val v = 2 * t - 1
+                    val lustre = if (luz == null || largo < 0.0001f) 0f else brillo * (0.5f + (u * luz.x + v * luz.y) / (2 * largo)).coerceIn(0f, 1f)
+                    puntos[y * w + x] = Color.White.copy(alpha = lustre).compositeOver(base).aEntero()
+                }
+            }
+            return FondoHecho(Bitmap.createBitmap(puntos, w, h, Bitmap.Config.ARGB_8888))
+        }
+    }
+}
+
+/**
  * Vidrio que no deja ver lo de atrás: la misma orilla con luz y la misma sombra, pero con un color lleno.
  * [brillo] es cuánto se aclara del lado de la luz, y [filo] una orilla de color además de la de luz.
  */
 @Composable
-fun Modifier.vidrioLleno(forma: Shape, relleno: Brush, brillo: Float = 0.12f, sombra: Boolean = false, filo: Color? = null): Modifier {
+fun Modifier.vidrioLleno(forma: Shape, color: Color, brillo: Float = 0.12f, filo: Color? = null, recortar: Boolean = true): Modifier {
+    val luz = Orbita.colores.luz ?: return vidrioLleno(forma, SolidColor(color), filo = filo, recortar = recortar)
+    // El brillo va mezclado en el mismo color para pintar una sola vez.
+    return lleno(forma, filo, sombra = false, recortar) { haciaLaLuz(luz, size, Color.White.copy(alpha = brillo).compositeOver(color), color) }
+}
+
+/** Igual, pero con un relleno ya hecho. Con [recortar] apagado, lo de adentro puede salirse por las esquinas. */
+@Composable
+fun Modifier.vidrioLleno(forma: Shape, relleno: Brush, sombra: Boolean = false, filo: Color? = null, recortar: Boolean = true): Modifier {
+    if (Orbita.colores.luz == null) return (if (recortar) clip(forma).background(relleno) else background(relleno, forma)).border(1.dp, filo ?: Orbita.colores.linea, forma)
+    return lleno(forma, filo, sombra, recortar) { relleno }
+}
+
+@Composable
+private fun Modifier.lleno(forma: Shape, filo: Color?, sombra: Boolean, recortar: Boolean, pincel: CacheDrawScope.() -> Brush): Modifier {
     val c = Orbita.colores
-    val luz = c.luz ?: return clip(forma).background(relleno).border(1.dp, filo ?: c.linea, forma)
+    val luz = c.luz ?: return this
     return drawWithCache {
         val contorno = forma.createOutline(size, layoutDirection, this)
         val camino = Path().apply { addOutline(contorno) }
+        val relleno = pincel()
         val grosor = 1.2.dp.toPx()
         val linea = orilla(contorno, size, grosor / 2)
         val borde = orillaDeLuz(luz, size, c.oscuro, lleno = false)
-        val lustre = haciaLaLuz(luz, size, Color.White.copy(alpha = brillo), Color.White.copy(alpha = 0f))
-        // Lo muy alto, como el día completo, lleva la sombra en aros: desenfocarlo entero pesa demasiado y además cambia de alto al abrirse.
-        val enAros = size.height > 400.dp.toPx()
-        val negro = Color.Black.copy(alpha = if (c.oscuro) 0.26f else 0.1f)
-        val pincel = if (!conSombras || enAros || Quitar.es("sombras")) null else Paint().apply {
-            val capa = asFrameworkPaint()
-            capa.isAntiAlias = true
-            capa.color = negro.aEntero()
-            capa.maskFilter = BlurMaskFilter((if (sombra) 12 else 6).dp.toPx(), BlurMaskFilter.Blur.NORMAL)
-        }
-        val dy = (if (sombra) 6 else 3).dp.toPx()
         val radio = ((contorno as? Outline.Rounded)?.roundRect?.topLeftCornerRadius ?: CornerRadius.Zero).x
+        val hecha = SombraHecha.de(radio, (if (sombra) 12 else 6).dp.toPx(), Color.Black.copy(alpha = if (c.oscuro) 0.26f else 0.1f).aEntero())
+        val dy = (if (sombra) 6 else 3).dp.toPx()
         onDrawBehind {
-            if (pincel != null) clipPath(camino, ClipOp.Difference) {
-                translate(-luz.x * dy, -luz.y * dy) { drawIntoCanvas { it.drawPath(camino, pincel) } }
-            }
-            if (enAros && !Quitar.es("aros")) translate(-luz.x * dy, -luz.y * dy) { aros(radio, negro, (if (sombra) 12 else 6).dp.toPx()) }
+            translate(-luz.x * dy, -luz.y * dy) { with(hecha) { pintar() } }
             drawPath(camino, relleno)
-            if (!Quitar.es("lustre")) drawPath(camino, lustre)
             if (filo != null) drawPath(linea, filo, style = Stroke(grosor))
-            if (!(enAros && Quitar.es("borde"))) drawPath(linea, borde, style = Stroke(grosor))
+            drawPath(linea, borde, style = Stroke(grosor))
         }
-    }.then(if (sombra && Quitar.es("recorte")) Modifier else Modifier.clip(forma))
-}
-
-/** Una sombra difusa hecha con aros cada vez más tenues hacia afuera. */
-private fun DrawScope.aros(radio: Float, color: Color, alcance: Float) {
-    val grueso = alcance / 6
-    for (i in -3 until 6) {
-        val fuera = (i + 0.5f) * grueso
-        // Por dentro llega a su fuerza completa y por fuera se apaga.
-        val t = ((6 - i - 0.5f) / 9f).coerceIn(0f, 1f)
-        drawRoundRect(
-            color.tenue(t * t * (3 - 2 * t)), Offset(-fuera, -fuera), Size(size.width + 2 * fuera, size.height + 2 * fuera),
-            CornerRadius((radio + fuera).coerceAtLeast(0f)), Stroke(grueso),
-        )
-    }
+    }.then(if (recortar) Modifier.clip(forma) else Modifier)
 }
 
 private fun haciaLaLuz(luz: Luz, tam: Size, cerca: Color, lejos: Color): Brush {
