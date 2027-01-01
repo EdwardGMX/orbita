@@ -96,6 +96,9 @@ object Acomodo {
     private const val RECIENTE = 30
     private const val NIVELES = 3
 
+    /** Lo que se aparta para un hábito que no dice cuánto dura. */
+    private const val SIN_DURACION = 30
+
     private class Nodo(val e: Elemento, val a: Int, val b: Int, var padre: Nodo?, val suelta: Boolean = false) {
         val hijos = mutableListOf<Nodo>()
         val dura: Int get() = b - a
@@ -129,7 +132,7 @@ object Acomodo {
 
         val nodos = arbol(fijas.filter { !it.deAyer || it.fin > desde }, desde, hasta)
         val sinHueco = mutableListOf<Elemento>()
-        nodos += sueltos(franjas, nodos, ahora, desde, hasta, m, dura, hechoA, sinHueco)
+        nodos += sueltos(franjas, nodos, ahora, desde, hasta, dura, hechoA, sinHueco)
 
         val corte = ahora?.let { corte(nodos, it, desde) }
         val t0 = if (minimizado && corte != null) corte else desde
@@ -186,22 +189,16 @@ object Acomodo {
 
     /** Busca lugar para los hábitos que no tienen hora exacta. Lo que no cabe se anota en [sinHueco]. */
     private fun sueltos(
-        franjas: List<Elemento>, nodos: List<Nodo>, ahora: Int?, desde: Int, hasta: Int, m: MedidasDia,
+        franjas: List<Elemento>, nodos: List<Nodo>, ahora: Int?, desde: Int, hasta: Int,
         dura: (Elemento) -> Int, hechoA: (Elemento) -> Int?, sinHueco: MutableList<Elemento>,
     ): List<Nodo> {
-        fun ocupa(x: Nodo) = Rato(x.a, max(x.b, x.a + m.cortos))
+        fun ocupa(x: Nodo) = Rato(x.a, max(x.b, x.a + AIRE))
         val raices = nodos.filter { it.padre == null }
         val zonas = raices.filter { it.e.contiene }
         val solas = raices.filter { !it.e.contiene }.map(::ocupa)
         val afuera = (solas + zonas.map { Rato(it.a, it.b) }).toMutableList()
         // Dentro del trabajo también hay lugar, entre una cosa y otra.
-        val adentro = (solas + zonas.flatMap { z ->
-            val suyos = z.hijos.map(::ocupa)
-            val alto = ceil(m.cabeza / m.hora * 60).toInt()
-            var t = z.a
-            repeat(suyos.size) { suyos.filter { it.a < t + alto && it.b > t }.maxOfOrNull { it.b }?.let { t = it } }
-            suyos + Rato(t, if (ahora != null && ahora in t + 1 until t + alto) ahora else t + alto)
-        }).toMutableList()
+        val adentro = (solas + zonas.flatMap { z -> z.hijos.map(::ocupa) + Rato(z.a, z.a + AIRE) }).toMutableList()
 
         val salida = mutableListOf<Nodo>()
         fun poner(e: Elemento, a: Int, largo: Int) {
@@ -211,7 +208,8 @@ object Acomodo {
             afuera += r
             adentro += r
         }
-        fun largo(e: Elemento) = max(m.cortos, dura(e).coerceIn(0, 240))
+        // Basta con que quepa lo que dura. Si en la pantalla queda apretado, ese rato se estira.
+        fun largo(e: Elemento) = dura(e).let { if (it <= 0) SIN_DURACION else it.coerceIn(AIRE, 240) }
 
         val (hechos, faltan) = franjas.partition { it.hecho }
         for (e in hechos.sortedBy { hechoA(it) ?: it.inicio }) {

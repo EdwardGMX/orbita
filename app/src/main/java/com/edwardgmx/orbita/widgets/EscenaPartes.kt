@@ -54,6 +54,17 @@ internal fun Escena.mananaTardeNoche() {
             l.texto("Nada", x0 + an / 2, techo, min(libre, 40f), 13f, t.gris, lado = Lado.CENTRO)
             return@forEachIndexed
         }
+        if (libre >= 110) {
+            // Con lugar de sobra cada uno lleva su nombre.
+            val alto = (libre / p.sueltos.size).coerceIn(36f, 44f)
+            p.sueltos.take((libre / alto).toInt().coerceAtLeast(1)).forEachIndexed { k, e ->
+                val y = techo + k * alto
+                suelto(e, x0 + 10, y + alto / 2, 20f)
+                l.texto(e.titulo, x0 + 25, y, alto, 13f, if (e.hecho) t.gris else t.tinta, fuerte, maximo = an - 25, minimo = 10.5f)
+                toque(x0 - 4, y, an + 8, alto, if (e.hecho) "Desmarcar ${e.titulo}" else "Marcar ${e.titulo}", marcar(e))
+            }
+            return@forEachIndexed
+        }
         val lado = min(46f, libre)
         val porFila = (an / 40).toInt().coerceIn(1, 4)
         val filas = (libre / lado).toInt().coerceAtLeast(1)

@@ -70,6 +70,8 @@ object Dia {
             val a = minutos(cero, e.inicio, zona)
             val b = minutos(cero, e.fin, zona)
             if (a >= MINUTOS_DIA || b <= 0 && a < 0 || b < 0) continue
+            // En la agenda no hace falta ver lo que se durmió anoche.
+            if (todo && b <= MINUTOS_DIA / 2 && Suenos.esDormir(e)) continue
             val inicio = a.coerceAtLeast(0)
             val fin = maxOf(b, inicio)
             salida += Elemento(
