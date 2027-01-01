@@ -170,13 +170,17 @@ fun PantallaPlan(ir: Ir) {
             val (momento, habitos) = remember(van, minuto, horario.sinHueco) {
                 MomentoAgenda.de(van, minuto) to Agenda.paraAhora(van, minuto).filter { it !in horario.sinHueco }.take(6)
             }
-            CuadroAhora(momento, habitos, minuto, manos)
+            CuadroAhora(momento, habitos, van.any { it.origen == Origen.HABITO && !it.hecho }, minuto, manos)
         }
         if (horario.sinHueco.isNotEmpty()) item("sin hueco") {
-            SeccionAgenda(if (esHoy) "Sin hueco hoy" else "Sin hueco ese día", horario.sinHueco.count { !it.hecho }, horario.sinHueco, manos)
+            var abierta by rememberSaveable { mutableStateOf(true) }
+            SeccionAgenda(if (esHoy) "Sin hueco hoy" else "Sin hueco ese día", horario.sinHueco.count { !it.hecho }, horario.sinHueco, manos, abierta, { abierta = it })
         }
         if (sueltos.lista.isNotEmpty() && aj.agendaSinHora != LugarSinHora.OCULTAR) item("sin hora") {
-            SeccionAgenda(if (esHoy) "Hoy, sin hora" else "Sin hora", sueltos.pendientes, sueltos.lista.map { it.elemento }, manos, sueltos.mas)
+            SeccionAgenda(
+                if (esHoy) "Hoy, sin hora" else "Sin hora", sueltos.pendientes, sueltos.lista.map { it.elemento }, manos,
+                !aj.agendaSinHoraCerrada, { si -> app.ajustes.cambiar { it.copy(agendaSinHoraCerrada = !si) } }, sueltos.mas,
+            )
         }
         if (van.isNotEmpty()) item("horario") { HorarioDelDia(horario, medidas, abierto, manos) { abierto = it } }
         items(omitidos, key = { it.clave }) { e -> FilaOmitido(e, manos) }

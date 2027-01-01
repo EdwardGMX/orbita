@@ -36,6 +36,8 @@ data class Ajustes(
     val secciones: List<Seccion> = listOf(Seccion.RELOJ, Seccion.HABITOS, Seccion.SIGUIENTE, Seccion.TAREAS),
     val ocultas: Set<Seccion> = setOf(Seccion.SIGUIENTE, Seccion.TAREAS),
     val agendaSinHora: LugarSinHora = LugarSinHora.DESPUES,
+    /** La tarjeta de lo que no tiene hora se queda como se dejó. */
+    val agendaSinHoraCerrada: Boolean = false,
     val reloj12: Boolean = false,
     /** En el reloj, cada hábito de una parte del día con su propia línea, o todos en una. */
     val lineasSeparadas: Boolean = true,

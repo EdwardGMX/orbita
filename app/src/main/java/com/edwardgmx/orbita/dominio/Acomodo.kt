@@ -137,7 +137,7 @@ object Acomodo {
         val corte = ahora?.let { corte(nodos, it, desde) }
         val t0 = if (minimizado && corte != null) corte else desde
         val arriba = if (corte == null) 8f else if (minimizado) m.franja else m.boton
-        fun paso(x: Nodo) = t0 > desde && (x.b <= t0 || x.dura == 0 && x.a < t0)
+        fun paso(x: Nodo) = t0 > desde && (x.b <= t0 || x.a < t0 && (x.dura == 0 || !x.suelta && ahora != null && x.b <= ahora))
         val quedan = nodos.filterNot(::paso)
         // Si algo sigue a la vista y lo que lo contenía ya no, pasa a ir afuera.
         quedan.forEach { if (it.padre?.let(::paso) == true) it.padre = null }
@@ -242,17 +242,17 @@ object Acomodo {
         return null
     }
 
-    /** Desde dónde se ve el día sin lo que ya pasó. Nada que siga en curso se corta, salvo el trabajo. */
+    /** Desde dónde se ve el día sin lo que ya pasó. Lo que sigue en curso se ve desde que empezó, salvo el trabajo. */
     private fun corte(nodos: List<Nodo>, ahora: Int, desde: Int): Int? {
         var c = ahora - RECIENTE
         val cosas = nodos.filter { !it.e.contiene && it.padre?.e?.contiene != false }
         while (true) {
-            val x = cosas.filter { it.a < c && it.b > c }.minByOrNull { it.a } ?: break
+            val x = cosas.filter { it.a < c && it.b > c && (it.suelta || it.b > ahora) }.minByOrNull { it.a } ?: break
             val p = x.padre
             // Se dejan unos minutos para que quepa el título del trabajo.
             c = if (p != null && x.a > p.a) max(p.a, x.a - 10) else x.a
         }
-        val oculta = cosas.any { it.b <= c && it.a < c }
+        val oculta = cosas.any { it.a < c && (it.b <= c || !it.suelta && it.b <= ahora) }
         return c.takeIf { it > desde && (oculta || it - desde >= 60) }
     }
 

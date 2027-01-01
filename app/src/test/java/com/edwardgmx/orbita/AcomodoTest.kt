@@ -139,6 +139,15 @@ class AcomodoTest {
     }
 
     @Test
+    fun `lo que acaba de terminar ya no estorba`() {
+        val d = armar(clases + habitos, 10.1, minimizado = true)
+        assertEquals(h(10.1) - 30, d.corte)
+        assertTrue(d.antes.any { it.titulo == "Física" } && d.piezas.none { it.e.titulo == "Física" })
+        // Lo que sigue en curso se ve desde que empezó.
+        assertEquals(h(8.5), armar(clases + habitos, 9.9, minimizado = true).corte)
+    }
+
+    @Test
     fun `temprano no hay nada que ocultar y otro dia se ve completo`() {
         assertNull(armar(clases + habitos.drop(2), 6.5, minimizado = true).corte)
         val otro = armar(clases + habitos, null, minimizado = true)

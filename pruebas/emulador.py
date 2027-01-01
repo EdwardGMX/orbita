@@ -902,6 +902,17 @@ def _():
     foto("69_widget_claro")
 
 
+def ver_plan_con(texto):
+    """Abre la agenda a la hora de la prueba, aunque el teléfono la haya cambiado justo antes."""
+    for _ in range(3):
+        cuidar_hora()
+        sh(f"am force-stop {APP}")
+        abrir("plan")
+        if hay(texto, 6):
+            return
+    revisar(texto)
+
+
 DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 
 
@@ -944,9 +955,7 @@ def _():
     revisar("9:00 am a 6:00 pm")
     foto("77_semana")
 
-    cuidar_hora()
-    abrir("plan")
-    revisar("Queda", 10)
+    ver_plan_con("Queda")
     revisar("Trabajo")
     foto("78_agenda_trabajo")
     d.swipe_ext("up", scale=0.7)
@@ -968,8 +977,7 @@ def _():
     foto("78_sin_trabajo")
     tocar("Este día no va")
     tocar("Este día sí va")
-    cuidar_hora()
-    revisar("Queda", 10)
+    ver_plan_con("Queda")
 
     # Horas distintas cada día.
     abrir("semana")
@@ -1204,6 +1212,19 @@ def _():
     poner_hora("1400", "05")
     sh(f"am force-stop {APP}")
     abrir("plan")
+    # Lo que no tiene hora se queda como se deja.
+    tocar("Hoy, sin hora", 10)
+    time.sleep(0.6)
+    abrir("hoy")
+    abrir("plan")
+    time.sleep(1)
+    if hay("Comprar material", 1):
+        raise AssertionError("la tarjeta debía seguir cerrada")
+    foto("91_partes_cerrada")
+    d.swipe_ext("up", scale=0.5)
+    foto("91_partes_cerrada_abajo")
+    d.swipe_ext("down", scale=0.9)
+    tocar("Hoy, sin hora")
     # Marcar desde el cuadro de la hora, y quitarlo.
     tocar("Marcar Caminar, de este momento", 10)
     revisar("Desmarcar Caminar, de este momento")

@@ -24,10 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -35,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -110,10 +107,10 @@ private fun Cuadro(e: Elemento, tam: Dp, radio: Int, modifier: Modifier = Modifi
     modifier.size(tam).clip(Orbita.formas.r(radio)).background(colorDe(e)), contentAlignment = Alignment.Center,
 ) { Icono(e.icono, tam = tam * 0.56f, color = sobreColor(e)) }
 
-/** La hora, qué se está haciendo y qué sigue. Abajo, los hábitos que se pueden hacer ahora. */
+/** La hora, qué se está haciendo y qué sigue. Abajo, los hábitos que se pueden hacer ahora. [quedan] dice si falta algún hábito de hoy. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun CuadroAhora(x: MomentoAgenda, habitos: List<Elemento>, ahora: Int, m: ManosAgenda) {
+fun CuadroAhora(x: MomentoAgenda, habitos: List<Elemento>, quedan: Boolean, ahora: Int, m: ManosAgenda) {
     val c = Orbita.colores
     val capas = recordarCapas()
     val a = x.actual
@@ -128,7 +125,7 @@ fun CuadroAhora(x: MomentoAgenda, habitos: List<Elemento>, ahora: Int, m: ManosA
     Column(Modifier.fillMaxWidth().vidrioLleno(Orbita.formas.r(26), fondo, 0.08f, sombra = true, filo = va?.copy(alpha = 0.55f)).padding(horizontal = 12.dp).padding(top = 9.dp, bottom = if (habitos.isEmpty()) 10.dp else 2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
-                Modifier.weight(1f).clip(Orbita.formas.r(15)).then(if (a != null) Modifier.clickable { m.abrir(a) } else Modifier),
+                Modifier.weight(1f).then(if (a != null) Modifier.clip(Orbita.formas.r(15)).clickable { m.abrir(a) } else Modifier.padding(start = 2.dp)),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (a != null) Box(Modifier.padding(end = 2.dp, bottom = 2.dp)) {
@@ -138,12 +135,12 @@ fun CuadroAhora(x: MomentoAgenda, habitos: List<Elemento>, ahora: Int, m: ManosA
                 }
                 Column(Modifier.weight(1f)) {
                     Titulo(Fechas.hora(ahora), 25, lineas = 1)
-                    Texto(a?.titulo ?: if (s == null) "Nada más por hoy" else "Libre", tam = 15, peso = FontWeight.Bold, lineas = 1)
+                    Texto(a?.titulo ?: if (s == null && !quedan) "Nada más por hoy" else "Libre", tam = 15, peso = FontWeight.Bold, lineas = 1)
                     if (a != null) Texto(Fechas.conVerbo("Queda", a.fin - ahora, breve = true), tam = 13, peso = FontWeight.Medium, lineas = 1)
                 }
             }
-            if (s != null) Row(Modifier.clip(Orbita.formas.r(13)).clickable { m.abrir(s) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Column(Modifier.widthIn(max = 124.dp), horizontalAlignment = Alignment.End) {
+            if (s != null) Row(Modifier.clip(Orbita.formas.r(13)).clickable { m.abrir(s) }.padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.widthIn(max = 124.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.3f)), horizontalAlignment = Alignment.End) {
                     Texto("Sigue", Modifier.heightIn(min = 27.dp).padding(top = 6.dp), tam = 13, peso = FontWeight.Medium, lineas = 1)
                     Texto(s.titulo, tam = 15, peso = FontWeight.Bold, lineas = 1)
                     Texto("En ${Fechas.breve(x.sigueA - ahora)}", tam = 13, peso = FontWeight.Medium, lineas = 1)
@@ -168,12 +165,11 @@ fun CuadroAhora(x: MomentoAgenda, habitos: List<Elemento>, ahora: Int, m: ManosA
 
 /** Una tarjeta con varias cosas para marcar. Se abre y se cierra tocando su título. */
 @Composable
-fun SeccionAgenda(titulo: String, pendientes: Int, lista: List<Elemento>, m: ManosAgenda, mas: Int = 0) {
-    var abierta by rememberSaveable(titulo) { mutableStateOf(true) }
+fun SeccionAgenda(titulo: String, pendientes: Int, lista: List<Elemento>, m: ManosAgenda, abierta: Boolean, alAbrir: (Boolean) -> Unit, mas: Int = 0) {
     val c = Orbita.colores
     Column(Modifier.fillMaxWidth().placa(Orbita.formas.r(24), c.superficie, sombra = true)) {
         Row(
-            Modifier.fillMaxWidth().clickable(onClickLabel = if (abierta) "Cerrar" else "Abrir") { abierta = !abierta }.semantics { stateDescription = if (abierta) "Abierto" else "Cerrado" }
+            Modifier.fillMaxWidth().clickable(onClickLabel = if (abierta) "Cerrar" else "Abrir") { alAbrir(!abierta) }.semantics { stateDescription = if (abierta) "Abierto" else "Cerrado" }
                 .heightIn(min = 48.dp).padding(start = 14.dp, end = 16.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),
         ) {
