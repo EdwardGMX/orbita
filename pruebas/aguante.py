@@ -196,6 +196,9 @@ def textos(ruta):
 APK = sys.argv[3]
 adb("uninstall", APP)
 print("instalar:", adb("install", APK)[-60:], flush=True)
+SIN = os.environ.get("SIN", "nada")
+sh(f"setprop debug.orbita.sin {SIN}")
+print("sin:", sh("getprop debug.orbita.sin"), flush=True)
 abrir()
 tocar("Empezar", 20)
 tocar("Continuar")
@@ -220,7 +223,7 @@ def memoria():
 print("inicio:", memoria(), flush=True)
 inicio = time.time()
 n = 0
-while time.time() - inicio < 1500:
+while time.time() - inicio < 480:
     n += 1
     for hora in ("0820", "1400", "1930"):
         sh(f"date 0105{hora}2027.00")
@@ -240,6 +243,6 @@ while time.time() - inicio < 1500:
         d.dump_hierarchy()
         for _ in range(4):
             d.swipe_ext("down", scale=0.9)
-    if n % 3 == 1:
+    if True:
         print(f"vuelta {n}, {time.time() - inicio:.0f} s:", memoria(), flush=True)
 print(f"AGUANTO {n} vueltas:", memoria(), flush=True)

@@ -169,7 +169,7 @@ fun ConLuz(color: Color? = null, fuerza: Float = 0.5f, minuto: Int? = null, cont
 val puedeDesenfocar = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
 /** Guarda en [capa] lo que se dibuja, además de mostrarlo, para poder desenfocarlo detrás de otra pieza. */
-fun Modifier.copiarEn(capa: GraphicsLayer?): Modifier = if (capa == null) this else drawWithContent {
+fun Modifier.copiarEn(capa: GraphicsLayer?): Modifier = if (capa == null || Quitar.es("barra")) this else drawWithContent {
     capa.record { this@drawWithContent.drawContent() }
     drawLayer(capa)
 }
@@ -178,7 +178,7 @@ fun Modifier.copiarEn(capa: GraphicsLayer?): Modifier = if (capa == null) this e
 @Composable
 fun Modifier.desenfoque(atras: GraphicsLayer?, forma: Shape): Modifier {
     val luz = Orbita.colores.luz
-    if (atras == null || luz == null) return this
+    if (atras == null || luz == null || Quitar.es("barra")) return this
     val borrosa = rememberGraphicsLayer()
     val pantalla = LocalPantalla.current
     val lugar = remember { mutableStateOf(Offset.Zero) }
@@ -253,7 +253,7 @@ fun Modifier.vidrioLleno(forma: Shape, relleno: Brush, brillo: Float = 0.12f, so
         // Lo muy alto, como el día completo, lleva la sombra en aros: desenfocarlo entero pesa demasiado y además cambia de alto al abrirse.
         val enAros = size.height > 400.dp.toPx()
         val negro = Color.Black.copy(alpha = if (c.oscuro) 0.26f else 0.1f)
-        val pincel = if (!conSombras || enAros) null else Paint().apply {
+        val pincel = if (!conSombras || enAros || Quitar.es("sombras")) null else Paint().apply {
             val capa = asFrameworkPaint()
             capa.isAntiAlias = true
             capa.color = negro.aEntero()
@@ -265,13 +265,13 @@ fun Modifier.vidrioLleno(forma: Shape, relleno: Brush, brillo: Float = 0.12f, so
             if (pincel != null) clipPath(camino, ClipOp.Difference) {
                 translate(-luz.x * dy, -luz.y * dy) { drawIntoCanvas { it.drawPath(camino, pincel) } }
             }
-            if (enAros) translate(-luz.x * dy, -luz.y * dy) { aros(radio, negro, (if (sombra) 12 else 6).dp.toPx()) }
+            if (enAros && !Quitar.es("aros")) translate(-luz.x * dy, -luz.y * dy) { aros(radio, negro, (if (sombra) 12 else 6).dp.toPx()) }
             drawPath(camino, relleno)
-            drawPath(camino, lustre)
+            if (!Quitar.es("lustre")) drawPath(camino, lustre)
             if (filo != null) drawPath(linea, filo, style = Stroke(grosor))
-            drawPath(linea, borde, style = Stroke(grosor))
+            if (!(enAros && Quitar.es("borde"))) drawPath(linea, borde, style = Stroke(grosor))
         }
-    }.clip(forma)
+    }.then(if (sombra && Quitar.es("recorte")) Modifier else Modifier.clip(forma))
 }
 
 /** Una sombra difusa hecha con aros cada vez más tenues hacia afuera. */

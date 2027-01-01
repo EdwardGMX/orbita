@@ -80,8 +80,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [34, 36]
-        version: [publicada, nueva, arreglada]
+        api: [34]
+        version: [nada, barra, estirar, sombras, aros, fondo, recorte, horas-lineas-ahora, tarjetas, lustre-borde, sombras-aros-recorte-fondo]
+    env:
+      SIN: ${{ matrix.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -93,8 +95,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp "$(ls salida/*release.apk | head -1)" probar.apk
-          if [ ${{ matrix.version }} = publicada ]; then curl -fsSL -o probar.apk https://github.com/${{ github.repository }}/releases/download/v1.0.44/orbita.apk; fi
-          if [ ${{ matrix.version }} = nueva ]; then gh run download 53103013607 -n orbita -D otra && cp "$(ls otra/*release.apk | head -1)" probar.apk; fi
           ls -l probar.apk
       - run: pip install uiautomator2
       - name: Permitir la aceleración del emulador
