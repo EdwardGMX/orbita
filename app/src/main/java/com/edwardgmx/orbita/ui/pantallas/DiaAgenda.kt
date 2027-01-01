@@ -91,7 +91,7 @@ fun HorarioDelDia(d: DiaAcomodado, medidas: MedidasDia, abierto: Boolean, m: Man
     )
     val fondo = remember(paradas, c.luz) { FondoHecho.vertical(paradas, c.luz, 0.06f) }
     BoxWithConstraints(
-        Modifier.fillMaxWidth().height(alto).vidrioLleno(Orbita.formas.r(28), if (com.edwardgmx.orbita.ui.tema.Quitar.es("fondo")) androidx.compose.ui.graphics.SolidColor(capas.parte(ParteDia.TARDE)) else fondo, sombra = true, recortar = false).then(if (com.edwardgmx.orbita.ui.tema.Quitar.es("limites")) Modifier else Modifier.clipToBounds())
+        Modifier.fillMaxWidth().height(alto).vidrioLleno(Orbita.formas.r(28), fondo, sombra = true, recortar = false).clipToBounds()
             .pointerInput(Unit) { detectTapGestures { p -> manos.agregar(actual.minutoEn(p.y / density).coerceAtMost(MINUTOS_DIA - 15)) } },
     ) {
         val w = maxWidth

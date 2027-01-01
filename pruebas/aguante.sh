@@ -14,6 +14,7 @@ if [ "$(adb shell getprop persist.sys.locale | tr -d '\r')" != es-MX ]; then
   sleep 8
 fi
 adb shell "date $(date +%m%d)1434$(date +%Y).00"
+if [ "$GPU" = skiavk ]; then adb shell setprop debug.hwui.renderer skiavk; fi
 echo "idioma $(adb shell getprop persist.sys.locale), hora $(adb shell date)"
 adb shell settings put system time_12_24 12
 adb shell settings put global window_animation_scale 0
@@ -37,6 +38,7 @@ adb shell "content query --uri content://com.android.calendar/events --projectio
 
 mkdir -p app/build && cp salida/orbita-*.json app/build/
 adb logcat -c
+adb shell dumpsys SurfaceFlinger | grep -iE "GLES:|vendor" | head -3
 Q=$(ps -eo pid,comm,rss --sort=-rss | grep -i qemu | head -1 | awk '{print $1}')
 ps -o args= -p $Q | cut -c1-400
 cat > /tmp/g.gdb <<'G'
@@ -56,6 +58,7 @@ echo "termino con $?"
 timeout 20 adb devices
 timeout 20 adb logcat -d -b crash | tail -40
 sleep 5
+adb shell dumpsys gfxinfo com.edwardgmx.orbita | grep -iE "pipeline|renderer" | head
 echo "== DEPURADOR"
 grep -vE "^\[New|^\[Thread|^Reading|^warning|debuginfod|^$" /tmp/gdb.txt | head -260 | cut -c1-260
 echo "== FIN"

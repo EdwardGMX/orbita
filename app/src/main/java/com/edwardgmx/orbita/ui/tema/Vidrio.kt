@@ -356,10 +356,10 @@ private fun Modifier.lleno(forma: Shape, filo: Color?, sombra: Boolean, recortar
         val hecha = SombraHecha.de(radio, (if (sombra) 12 else 6).dp.toPx(), Color.Black.copy(alpha = if (c.oscuro) 0.26f else 0.1f).aEntero())
         val dy = (if (sombra) 6 else 3).dp.toPx()
         onDrawBehind {
-            if (!Quitar.es("sombras")) translate(-luz.x * dy, -luz.y * dy) { with(hecha) { pintar() } }
+            translate(-luz.x * dy, -luz.y * dy) { with(hecha) { pintar() } }
             drawPath(camino, relleno)
             if (filo != null) drawPath(linea, filo, style = Stroke(grosor))
-            if (!(sombra && Quitar.es("borde"))) drawPath(linea, borde, style = Stroke(grosor))
+            drawPath(linea, borde, style = Stroke(grosor))
         }
     }.then(if (recortar) Modifier.clip(forma) else Modifier)
 }
