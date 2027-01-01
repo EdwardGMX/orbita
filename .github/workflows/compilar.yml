@@ -69,32 +69,34 @@ jobs:
             --title "Órbita 1.0.$GITHUB_RUN_NUMBER" \
             --notes "Descarga **orbita.apk** en tu teléfono y ábrelo para instalarlo. Si ya tienes Órbita, instálalo encima: tus datos se conservan."
 
-  emulador:
+  aguante:
     needs: compilar
     if: github.ref == 'refs/heads/desarrollo'
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - api: 34
-            pasos: ""
-          - api: 28
-            pasos: "actualizar sin perder nada,humo,respaldo: recuperar,horas distintas por día,corregir un día,estilos,horarios fijos,agenda por partes del día,recorrer todo"
-          - api: 36
-            pasos: "actualizar sin perder nada,bienvenida,respaldo: recuperar,horas distintas por día,sueño por día,corregir un día,mediciones,avances,estilos,widgets en la pantalla de inicio,12 y 24 horas desde un widget,widgets que se tocan,horarios fijos,widgets de la agenda,agenda por partes del día,recordatorio de una tarea,recordatorio de un horario,fin de la cuenta regresiva,recorrer todo"
-    env:
-      PASOS: ${{ matrix.pasos }}
+        api: [34, 36]
+        version: [publicada, nueva, arreglada]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: orbita
           path: salida
+      - name: Traer la versión que toca
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp "$(ls salida/*release.apk | head -1)" probar.apk
+          if [ ${{ matrix.version }} = publicada ]; then curl -fsSL -o probar.apk https://github.com/${{ github.repository }}/releases/download/v1.0.44/orbita.apk; fi
+          if [ ${{ matrix.version }} = nueva ]; then gh run download 53103013607 -n orbita -D otra && cp "$(ls otra/*release.apk | head -1)" probar.apk; fi
+          ls -l probar.apk
       - run: pip install uiautomator2
-      - name: Traer una versión anterior, para probar que al actualizar no se pierde nada
-        run: curl -fsSL -o anterior.apk https://github.com/${{ github.repository }}/releases/download/v1.0.17/orbita.apk
       - name: Permitir la aceleración del emulador
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -109,35 +111,7 @@ jobs:
           cores: 4
           ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -timezone America/Mexico_City
-          script: bash pruebas/preparar.sh
-      - name: Guardar las capturas
+          script: timeout 2100 bash pruebas/aguante.sh
+      - name: Lo que dice el sistema
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: capturas-android-${{ matrix.api }}
-          path: capturas
-          retention-days: 14
-      # Temporal: una copia chica de las capturas en el registro, para revisarlas a ojo.
-      - name: Capturas en el registro
-        if: always()
-        run: |
-          pip install -q pillow
-          python3 - <<'P'
-          import base64, glob, io, os, tarfile
-          from PIL import Image
-          b = io.BytesIO()
-          with tarfile.open(fileobj=b, mode="w") as t:
-              for f in sorted(glob.glob("capturas/*.png") + glob.glob("capturas/previas/*.png")):
-                  n = os.path.basename(f)
-                  previa = n.startswith("previa")
-                  if n[:2] not in ("25", "26", "27", "66", "73", "78", "79", "80", "83", "91", "92", "93", "94") and not n.startswith("falla") and not previa:
-                      continue
-                  i = Image.open(f)
-                  if not previa:
-                      i = i.convert("RGB"); i.thumbnail((600, 1400))
-                  o = io.BytesIO(); i.save(o, "WEBP", quality=88 if previa else 70)
-                  x = tarfile.TarInfo(n[:-3] + "webp"); x.size = o.tell(); o.seek(0); t.addfile(x, o)
-          s = base64.b64encode(b.getvalue()).decode()
-          for k in range(0, len(s), 3000):
-              print("FOTO " + s[k:k + 3000])
-          P
+        run: sudo dmesg | grep -iE "qemu|segfault|oom|killed|trap" | tail -30; free -m

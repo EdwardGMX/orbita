@@ -250,23 +250,42 @@ fun Modifier.vidrioLleno(forma: Shape, relleno: Brush, brillo: Float = 0.12f, so
         val linea = orilla(contorno, size, grosor / 2)
         val borde = orillaDeLuz(luz, size, c.oscuro, lleno = false)
         val lustre = haciaLaLuz(luz, size, Color.White.copy(alpha = brillo), Color.White.copy(alpha = 0f))
-        val pincel = if (!conSombras) null else Paint().apply {
+        // Lo muy alto, como el día completo, lleva la sombra en aros: desenfocarlo entero pesa demasiado y además cambia de alto al abrirse.
+        val enAros = size.height > 400.dp.toPx()
+        val negro = Color.Black.copy(alpha = if (c.oscuro) 0.26f else 0.1f)
+        val pincel = if (!conSombras || enAros) null else Paint().apply {
             val capa = asFrameworkPaint()
             capa.isAntiAlias = true
-            capa.color = Color.Black.copy(alpha = if (c.oscuro) 0.26f else 0.1f).aEntero()
+            capa.color = negro.aEntero()
             capa.maskFilter = BlurMaskFilter((if (sombra) 12 else 6).dp.toPx(), BlurMaskFilter.Blur.NORMAL)
         }
         val dy = (if (sombra) 6 else 3).dp.toPx()
+        val radio = ((contorno as? Outline.Rounded)?.roundRect?.topLeftCornerRadius ?: CornerRadius.Zero).x
         onDrawBehind {
             if (pincel != null) clipPath(camino, ClipOp.Difference) {
                 translate(-luz.x * dy, -luz.y * dy) { drawIntoCanvas { it.drawPath(camino, pincel) } }
             }
+            if (enAros) translate(-luz.x * dy, -luz.y * dy) { aros(radio, negro, (if (sombra) 12 else 6).dp.toPx()) }
             drawPath(camino, relleno)
             drawPath(camino, lustre)
             if (filo != null) drawPath(linea, filo, style = Stroke(grosor))
             drawPath(linea, borde, style = Stroke(grosor))
         }
     }.clip(forma)
+}
+
+/** Una sombra difusa hecha con aros cada vez más tenues hacia afuera. */
+private fun DrawScope.aros(radio: Float, color: Color, alcance: Float) {
+    val grueso = alcance / 6
+    for (i in -3 until 6) {
+        val fuera = (i + 0.5f) * grueso
+        // Por dentro llega a su fuerza completa y por fuera se apaga.
+        val t = ((6 - i - 0.5f) / 9f).coerceIn(0f, 1f)
+        drawRoundRect(
+            color.tenue(t * t * (3 - 2 * t)), Offset(-fuera, -fuera), Size(size.width + 2 * fuera, size.height + 2 * fuera),
+            CornerRadius((radio + fuera).coerceAtLeast(0f)), Stroke(grueso),
+        )
+    }
 }
 
 private fun haciaLaLuz(luz: Luz, tam: Size, cerca: Color, lejos: Color): Brush {
