@@ -359,7 +359,7 @@ private fun Modifier.lleno(forma: Shape, filo: Color?, sombra: Boolean, recortar
             translate(-luz.x * dy, -luz.y * dy) { with(hecha) { pintar() } }
             drawPath(camino, relleno)
             if (filo != null) drawPath(linea, filo, style = Stroke(grosor))
-            drawPath(linea, borde, style = Stroke(grosor))
+            if (size.height > 200.dp.toPx()) orillaLarga(radio, borde, grosor) else drawPath(linea, borde, style = Stroke(grosor))
         }
     }.then(if (recortar) Modifier.clip(forma) else Modifier)
 }
@@ -374,6 +374,24 @@ private fun orillaDeLuz(luz: Luz, tam: Size, oscuro: Boolean, lleno: Boolean): B
     val cerca = Color.White.copy(alpha = if (!oscuro) 0.95f else if (lleno) 0.55f else 0.42f)
     val lejos = Color.White.copy(alpha = if (!oscuro) 0.5f else 0.08f)
     return haciaLaLuz(luz, tam, cerca, lejos)
+}
+
+/** La misma orilla en partes: dos tapas y dos lados rectos, para no pasar por todo lo que hay en medio. */
+private fun DrawScope.orillaLarga(radio: Float, pincel: Brush, grosor: Float) {
+    val m = grosor / 2
+    val r = (radio - m).coerceAtLeast(0f)
+    val derecha = size.width - m
+    val abajo = size.height - m
+    val trazo = Stroke(grosor)
+    val esquina = Size(2 * r, 2 * r)
+    drawArc(pincel, 180f, 90f, false, Offset(m, m), esquina, style = trazo)
+    drawArc(pincel, 270f, 90f, false, Offset(derecha - 2 * r, m), esquina, style = trazo)
+    drawArc(pincel, 0f, 90f, false, Offset(derecha - 2 * r, abajo - 2 * r), esquina, style = trazo)
+    drawArc(pincel, 90f, 90f, false, Offset(m, abajo - 2 * r), esquina, style = trazo)
+    drawLine(pincel, Offset(m + r, m), Offset(derecha - r, m), grosor)
+    drawLine(pincel, Offset(m + r, abajo), Offset(derecha - r, abajo), grosor)
+    drawLine(pincel, Offset(m, m + r), Offset(m, abajo - r), grosor)
+    drawLine(pincel, Offset(derecha, m + r), Offset(derecha, abajo - r), grosor)
 }
 
 /** La línea del borde, metida medio grosor para que no se corte. */
