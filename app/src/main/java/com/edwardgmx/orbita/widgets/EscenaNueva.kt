@@ -1,10 +1,11 @@
 package com.edwardgmx.orbita.widgets
 
+import android.app.PendingIntent
+import android.content.Context
 import com.edwardgmx.orbita.avisos.Acciones
 import com.edwardgmx.orbita.avisos.abrirEn
 import com.edwardgmx.orbita.datos.Habito
 import com.edwardgmx.orbita.datos.ModoHorario
-import com.edwardgmx.orbita.datos.TipoFijo
 import com.edwardgmx.orbita.dominio.Agenda
 import com.edwardgmx.orbita.dominio.Carril
 import com.edwardgmx.orbita.dominio.Elemento
@@ -14,17 +15,14 @@ import com.edwardgmx.orbita.dominio.Fijos
 import com.edwardgmx.orbita.dominio.Forma
 import com.edwardgmx.orbita.dominio.Mediciones
 import com.edwardgmx.orbita.dominio.MINUTOS_DIA
-import com.edwardgmx.orbita.dominio.OpcionesAgenda
 import com.edwardgmx.orbita.dominio.Origen
 import com.edwardgmx.orbita.dominio.Paleta
 import com.edwardgmx.orbita.dominio.Periodo
 import com.edwardgmx.orbita.dominio.Reglas
-import com.edwardgmx.orbita.dominio.Renglon
 import com.edwardgmx.orbita.dominio.carriles
 import com.edwardgmx.orbita.dominio.mayuscula
 import com.edwardgmx.orbita.reloj.ColoresReloj
 import com.edwardgmx.orbita.ui.Frases
-import com.edwardgmx.orbita.ui.pantallas.notaDe
 import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.max
@@ -32,129 +30,12 @@ import kotlin.math.min
 
 // Los widgets de la agenda, los horarios fijos y los avances. Usan las piezas de Escena.
 
-// --- Agenda con la hora ---
+// --- Lo que no tiene hora ---
 
-/** Un renglón de la agenda, y el trabajo en el que está metido. */
-private class Linea(val r: Renglon, val zona: Elemento?)
-
-private fun aplanar(l: List<Renglon>, zona: Elemento? = null): List<Linea> =
-    l.flatMap { r -> if (r is Renglon.Zona) listOf(Linea(r, r.e)) + aplanar(r.dentro, r.e) else listOf(Linea(r, zona)) }
-
-private fun alto(r: Renglon, fila: Float): Float = when (r) {
-    is Renglon.Encabezado -> 28f
-    is Renglon.Cosa -> fila
-    is Renglon.Juntos -> 26f
-    is Renglon.Zona -> 42f
-    is Renglon.Ahora -> 28f
-    is Renglon.MasTareas -> 0f
-}
-
-/** Antes de la hora solo cabe lo más útil: el trabajo en curso, lo último que faltó y el resumen de lo hecho. */
-private fun recortar(l: List<Linea>, antes: Int): List<Linea> {
-    val k = l.indexOfFirst { it.r is Renglon.Ahora }
-    if (k <= antes) return l
-    val previos = l.take(k)
-    val orden = previos.filter { it.r is Renglon.Zona } + previos.filter { (it.r as? Renglon.Cosa)?.aunPuedes == true }.reversed() +
-        previos.filter { it.r is Renglon.Juntos }.reversed() + previos.filter { it.r is Renglon.Cosa && !it.r.aunPuedes }.reversed()
-    val quedan = orden.take(antes).toSet()
-    return previos.filter { it in quedan } + l.drop(k)
-}
-
-internal fun Escena.agendaConHora() {
-    val conHora = Agenda.conHora(x.datos, x.eventos, x.dia, x.dia, inicioSemana)
-    val sueltos = Agenda.sueltos(x.datos, x.dia, x.dia, inicioSemana)
-    abrir = "plan"
-    if (conHora.isEmpty() && sueltos.lista.isEmpty()) {
-        aviso("calendario", "Nada para hoy", "Toca para ver tu plan")
-        return
-    }
-    tarjeta()
-    val conTitulo = h >= 230
-    val hoy = LocalDate.ofEpochDay(x.dia)
-    val fecha = "${Fechas.nombreDia(Fechas.diaSemana(x.dia)).mayuscula()} ${hoy.dayOfMonth}"
-    if (conTitulo) {
-        l.texto(fecha, 18f, 13f, 36f, 20f, t.tinta, titulo, maximo = w - 90, minimo = 14f)
-        boton("mas", w - 14 - 36, 13f, 36f, t.acento, t.sobreTono, "Agregar") { abrirEn(it, "agregar") }
-    }
-    val y0 = if (conTitulo) 54f else 10f
-    val lineas = recortar(aplanar(Agenda.armar(conHora, sueltos, x.minuto, OpcionesAgenda(x.aj.agendaPasado, x.aj.agendaJuntar, x.aj.agendaSinHora))), if (h >= 330) 3 else if (h >= 200) 2 else 1)
-
-    // Cuántos caben, sin dejar un título solo al final y con lugar para decir cuántos faltan.
-    fun faltan(n: Int) = lineas.drop(n).count { it.r is Renglon.Cosa } + sueltos.mas
-    fun cuantos(fila: Float): Int {
-        var n = 0
-        var y = y0
-        while (n < lineas.size && y + alto(lineas[n].r, fila) <= h - 10) y += alto(lineas[n++].r, fila)
-        if (faltan(n) > 0) while (n > 1 && y + 18 > h - 6) y -= alto(lineas[--n].r, fila)
-        while (n > 1 && lineas[n - 1].r is Renglon.Encabezado) n--
-        return n
-    }
-    // Un poco más juntos solo si así cabe algo más.
-    val fila = if (cuantos(42f) > cuantos(46f)) 42f else 46f
-    val caben = cuantos(fila)
-    val visibles = lineas.take(caben)
-
-    // El trabajo lleva un fondo que abarca todo lo que pasa adentro.
-    var arriba = y0
-    var i = 0
-    while (i < visibles.size) {
-        val zona = visibles[i].zona
-        var fin = arriba
-        var j = i
-        while (j < visibles.size && visibles[j].zona?.clave == zona?.clave) fin += alto(visibles[j++].r, fila)
-        if (zona != null) l.caja(8f, arriba + 1, w - 16, fin - arriba - 2, 18 * factor, Paleta.conAlfa(colorDe(zona), if (t.oscuro) 0.17f else 0.13f))
-        arriba = fin
-        i = j
-    }
-    var y = y0
-    for (r in visibles.map { it.r }) {
-        renglon(r, y, fila)
-        y += alto(r, fila)
-    }
-    val resto = faltan(caben)
-    if (resto > 0 && caben > 0) l.texto(if (resto == 1) "y 1 cosa más" else "y $resto cosas más", w / 2, y, 18f, 12.5f, t.gris, lado = Lado.CENTRO, maximo = w - 30)
-    val pendientes = visibles.count { it.r is Renglon.Cosa && !it.r.e.hecho && !it.r.pasado }
-    descripcion = "Agenda de hoy a ${Fechas.conArticulo(x.minuto)}, $pendientes cosas a la vista"
-}
-
-private fun Escena.colorDe(e: Elemento): Int = when {
+internal fun Escena.colorDe(e: Elemento): Int = when {
     e.origen == Origen.TAREA -> t.tinta
     e.dePaleta -> t.tono(e.color)
     else -> ColoresReloj.OSCURO.bloque(e)
-}
-
-private fun Escena.renglon(r: Renglon, y: Float, fila: Float) {
-    val margen = 16f
-    when (r) {
-        is Renglon.Encabezado -> {
-            val an = l.texto(r.nota, w - 18, y + 4, 22f, 12.5f, t.gris, lado = Lado.DERECHA, maximo = w * 0.45f, minimo = 11f)
-            l.texto(r.texto, 18f, y + 4, 22f, 15f, t.tinta, titulo, maximo = w - 46 - an, minimo = 12f)
-        }
-        is Renglon.Juntos -> {
-            val an = l.texto(r.titulo, 18f, y, 26f, 13f, t.gris, fuerte, maximo = w * 0.45f, minimo = 11f)
-            l.texto(r.resumen, w - 18, y, 26f, 13f, t.gris, lado = Lado.DERECHA, maximo = w - 48 - an, minimo = 11f)
-        }
-        is Renglon.Ahora -> {
-            val cy = y + 14
-            val hora = l.texto(Fechas.hora(r.minuto), margen, y, 28f, 13.5f, t.tinta, fuerte)
-            val libre = if (r.ocupado || r.libre == null || r.libre < 5) "" else if (r.zona == null) Fechas.libre(r.libre) else "${Fechas.duracion(r.libre)} sin ${if (r.zona.tipo == TipoFijo.TRABAJO) "juntas" else "nada"}"
-            val an = if (w < 220) 0f else l.texto(libre, w - 18, y, 28f, 13f, t.acento, fuerte, Lado.DERECHA, w * 0.4f, 11f)
-            val x0 = margen + hora + 10
-            l.caja(x0 - 2, cy - 5, 10f, 10f, 5f, t.tinta)
-            l.caja(x0, cy - 1.25f, w - 18 - an - (if (an > 0) 8 else 0) - x0, 2.5f, 1.2f, t.tinta)
-        }
-        is Renglon.Zona -> {
-            val lado = 30f
-            cuadro(r.e, margen + 2, y + 6, lado, false)
-            val falta = if (r.e.fin > x.minuto) Frases.falta(r.e, x.minuto).mayuscula() else ""
-            val an = l.texto(falta, w - 20, y, 42f, 13f, t.tinta, fuerte, Lado.DERECHA, w * 0.4f, 11f)
-            val x0 = margen + lado + 12
-            l.texto(r.e.titulo, x0, y + 3, 20f, 16f, t.tinta, titulo, maximo = w - x0 - an - 30, minimo = 12f)
-            l.texto(Fechas.rango(r.e.inicio, r.e.fin), x0, y + 22, 16f, 12.5f, t.gris, maximo = w - x0 - an - 30, minimo = 10.5f)
-        }
-        is Renglon.Cosa -> cosa(r, y, fila)
-        is Renglon.MasTareas -> Unit
-    }
 }
 
 private fun Escena.cuadro(e: Elemento, x0: Float, y0: Float, lado: Float, apagado: Boolean) {
@@ -164,37 +45,34 @@ private fun Escena.cuadro(e: Elemento, x0: Float, y0: Float, lado: Float, apagad
     l.icono(e.icono, x0 + lado / 2, y0 + lado / 2, lado * 0.54f, if (suave) color else if (e.origen == Origen.TAREA) t.fondoPleno else if (e.dePaleta) t.sobreTono else 0xFF101415.toInt(), 2.1f)
 }
 
-/** Algo de la agenda: su hora, su icono, qué es, y su botón si se puede marcar. */
-private fun Escena.cosa(r: Renglon.Cosa, y: Float, al: Float) {
-    val e = r.e
-    val apagado = r.pasado && !r.aunPuedes || e.omitido
+/** Algo sin hora: su icono, qué es, y su botón para marcarlo. */
+private fun Escena.cosa(e: Elemento, y: Float, al: Float) {
     val cy = y + al / 2
-    var x0 = 16f
-    if (r.conHora && w >= 230) {
-        l.texto(if (e.forma == Forma.FRANJA) Frases.parteCorta(e.inicio, e.fin) else Fechas.hora(e.inicio), x0 + 54, y, al, 12.5f, t.gris, lado = Lado.DERECHA, maximo = 54f, minimo = 10.5f)
-        x0 += 63
-    }
     val lado = min(32f, al - 12)
-    cuadro(e, x0, cy - lado / 2, lado, apagado)
-    val conBoton = e.origen == Origen.HABITO || e.origen == Origen.TAREA
+    cuadro(e, 16f, cy - lado / 2, lado, false)
     val bx = w - 16 - 34
-    val derecha = if (conBoton || r.pasado || e.omitido || !r.conHora || e.fin <= x.minuto) "" else Frases.falta(e, x.minuto)
-    val an = if (derecha.isEmpty()) 0f else l.texto(derecha, w - 18, y, al, 12.5f, t.tinta, fuerte, Lado.DERECHA, w * 0.3f, 10.5f)
-    val x1 = x0 + lado + 10
-    val maximo = (if (conBoton) bx - 8 else w - 26 - an) - x1
-    l.texto(e.titulo, x1, cy - 18.5f, 20f, 15f, if (apagado) t.gris else t.tinta, fuerte, maximo = maximo, minimo = 12f)
-    l.texto(notaDe(r), x1, cy + 0.5f, 17f, 12.5f, t.gris, maximo = maximo, minimo = 11f)
-    val ruta = if (e.origen == Origen.HABITO) "habito/${e.refId}" else if (e.origen == Origen.TAREA) "tarea?id=${e.refId}" else "plan"
-    toque(0f, y, if (conBoton) bx - 4 else w, al, e.titulo) { abrirEn(it, ruta) }
-    if (!conBoton) return
+    val x1 = 16 + lado + 10
+    val nota = e.nota.ifEmpty { if (e.hecho) "Hecho" else if (e.origen == Origen.TAREA) "Tarea" else "Hábito" }
+    l.texto(e.titulo, x1, cy - 18.5f, 20f, 15f, t.tinta, fuerte, maximo = bx - 8 - x1, minimo = 12f)
+    l.texto(nota, x1, cy + 0.5f, 17f, 12.5f, t.gris, maximo = bx - 8 - x1, minimo = 11f)
+    toque(0f, y, bx - 4, al, e.titulo) { abrirEn(it, if (e.origen == Origen.TAREA) "tarea?id=${e.refId}" else "habito/${e.refId}") }
+    botonMarca(e, bx, cy - 17, 34f)
+}
+
+/** El botón que marca, suma o desmarca algo del día. */
+internal fun Escena.botonMarca(e: Elemento, x0: Float, y0: Float, lado: Float) {
     val libre = x.datos.habito(e.refId)?.takeIf { e.origen == Origen.HABITO && it.modo == ModoHorario.LIBRE }
-    val suma = libre != null && Reglas.evaluar(x.datos, libre, x.dia).suma
+    val suma = !e.hecho && libre != null && Reglas.evaluar(x.datos, libre, x.dia).suma
     val tono = if (e.dePaleta) t.tono(e.color) else t.acento
     boton(
-        if (suma) "mas" else "marca", bx, cy - 17, 34f, if (e.hecho) tono else t.alta, if (e.hecho) t.sobreTono else t.tinta,
-        if (e.hecho) "Desmarcar ${e.titulo}" else if (suma) "Sumar a ${e.titulo}" else "Marcar ${e.titulo}",
-    ) { if (e.origen == Origen.TAREA) Acciones.alternarTarea(it, e.refId) else Acciones.enAgenda(it, e.refId, x.dia, e.tramo) }
+        if (suma) "mas" else "marca", x0, y0, lado, if (e.hecho) tono else t.alta, if (e.hecho) t.sobreTono else t.tinta,
+        if (e.hecho) "Desmarcar ${e.titulo}" else if (suma) "Sumar a ${e.titulo}" else "Marcar ${e.titulo}", intento = marcar(e),
+    )
 }
+
+/** Marca algo del día, o le quita la marca. */
+internal fun Escena.marcar(e: Elemento): (Context) -> PendingIntent =
+    { if (e.origen == Origen.TAREA) Acciones.alternarTarea(it, e.refId) else Acciones.enAgenda(it, e.refId, x.dia, e.tramo) }
 
 internal fun Escena.sinHora() {
     abrir = "plan"
@@ -213,7 +91,7 @@ internal fun Escena.sinHora() {
     val lista = if (s.lista.size <= caben) s.lista else s.lista.sortedBy { if (it.pendiente) 0 else if (!it.elemento.hecho) 1 else 2 }
     val visibles = lista.take(caben)
     val paso = min((h - y0 - 8) / visibles.size, 56f).coerceAtLeast(al)
-    visibles.forEachIndexed { i, s -> cosa(Renglon.Cosa(s.elemento, conHora = false), y0 + i * paso, paso) }
+    visibles.forEachIndexed { i, s -> cosa(s.elemento, y0 + i * paso, paso) }
 }
 
 // --- Clases y trabajo ---

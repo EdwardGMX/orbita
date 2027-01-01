@@ -126,7 +126,7 @@ fun PantallaHoy(ir: Ir) {
                 Seccion.RELOJ -> ancho("reloj") {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         RelojVista(
-                            relojDeHoy(elementos, ahora.minuto, aj.reloj12, aj.sueno(ahora.dia, eventos), c.oscuro, faltan = faltan), NivelReloj.MEDIO,
+                            relojDeHoy(elementos, ahora.minuto, aj.reloj12, aj.sueno(ahora.dia, eventos), c.oscuro, faltan = faltan, unaLinea = !aj.lineasSeparadas), NivelReloj.MEDIO,
                             Modifier.widthIn(max = 300.dp).fillMaxWidth(0.84f).then(if (c.vidrio) Modifier else Modifier.clip(CircleShape)), alTocar = { ir.a("reloj") },
                         )
                         BotonVista(aj.reloj12, { doce -> app.ajustes.cambiar { it.copy(reloj12 = doce) } }, Modifier.align(Alignment.BottomEnd))

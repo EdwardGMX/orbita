@@ -1,7 +1,6 @@
 package com.edwardgmx.orbita.datos
 
 import android.content.Context
-import com.edwardgmx.orbita.dominio.LugarPasado
 import com.edwardgmx.orbita.dominio.LugarSinHora
 import com.edwardgmx.orbita.dominio.Noche
 import com.edwardgmx.orbita.dominio.Sueno
@@ -36,11 +35,10 @@ data class Ajustes(
     val luz: LuzAmbiental = LuzAmbiental.HORA,
     val secciones: List<Seccion> = listOf(Seccion.RELOJ, Seccion.HABITOS, Seccion.SIGUIENTE, Seccion.TAREAS),
     val ocultas: Set<Seccion> = setOf(Seccion.SIGUIENTE, Seccion.TAREAS),
-    val agendaPasado: LugarPasado = LugarPasado.ARRIBA,
-    /** Juntar en una sola fila lo que ya pasó y no tiene nada pendiente. */
-    val agendaJuntar: Boolean = true,
     val agendaSinHora: LugarSinHora = LugarSinHora.DESPUES,
     val reloj12: Boolean = false,
+    /** En el reloj, cada hábito de una parte del día con su propia línea, o todos en una. */
+    val lineasSeparadas: Boolean = true,
     val suenoActivo: Boolean = true,
     val suenoInicio: Int = 23 * 60,
     val suenoFin: Int = 7 * 60,

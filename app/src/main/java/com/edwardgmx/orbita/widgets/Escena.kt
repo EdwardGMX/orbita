@@ -20,6 +20,7 @@ import com.edwardgmx.orbita.dominio.Forma
 import com.edwardgmx.orbita.dominio.MINUTOS_DIA
 import com.edwardgmx.orbita.dominio.Origen
 import com.edwardgmx.orbita.dominio.Paleta
+import com.edwardgmx.orbita.dominio.ParteDia
 import com.edwardgmx.orbita.dominio.Periodo
 import com.edwardgmx.orbita.dominio.Reglas
 import com.edwardgmx.orbita.dominio.Unidades
@@ -93,6 +94,7 @@ class Escena(
         TipoWidget.SIGUIENTE -> siguiente()
         TipoWidget.AGENDA -> agenda()
         TipoWidget.AGENDA_HORA -> agendaConHora()
+        TipoWidget.PARTES -> mananaTardeNoche()
         TipoWidget.SIN_HORA -> sinHora()
         TipoWidget.HORARIO -> horarioDeLaSemana()
         TipoWidget.PROXIMA -> proximaClase()
@@ -201,17 +203,23 @@ class Escena(
         tocarVista(cx - d / 2, cy - d / 2, d, d)
     }
 
-    private fun esfera(x0: Float, y0: Float, lado: Float) {
-        val nivel = if (lado >= 250) NivelReloj.COMPLETO else if (lado >= 178) NivelReloj.MEDIO else NivelReloj.MINI
-        val e = relojDeHoy(x.elementos, x.minuto, doce, x.aj.sueno(x.dia, x.eventos), t.oscuro, sinHora = !vista, faltan = x.faltan)
+    /** Con [soloHora] el reloj lleva iconos aunque sea chico, y lo que sigue se dice a un lado. */
+    private fun esfera(x0: Float, y0: Float, lado: Float, soloHora: Boolean = false) {
+        val nivel = if (lado >= 250) NivelReloj.COMPLETO else if (lado >= if (soloHora) 130 else 178) NivelReloj.MEDIO else NivelReloj.MINI
+        val e = relojDeHoy(
+            x.elementos, x.minuto, doce, x.aj.sueno(x.dia, x.eventos), t.oscuro, sinHora = !vista, faltan = x.faltan,
+            unaLinea = !(op.lineasSeparadas ?: x.aj.lineasSeparadas), soloHora = soloHora,
+        )
         PintorReloj(l.letras).pintar(l.c, x0, y0, lado, nivel, e, t.reloj)
         descripcion = "Reloj del día. ${e.centro.medio} ${e.centro.abajo}".trim()
         if (vista) return
         val u = lado / 360
-        val (cy, tam) = when (nivel) {
-            NivelReloj.COMPLETO -> 165.5f to 40f
-            NivelReloj.MEDIO -> 164.5f to 47f
-            NivelReloj.MINI -> 180f to 58f
+        val conLineas = PintorReloj.conLineas(e)
+        val (cy, tam) = when {
+            nivel == NivelReloj.MINI -> 180f to 58f
+            soloHora -> 180f to if (conLineas) 50f else 55f
+            nivel == NivelReloj.COMPLETO -> if (conLineas) 166f to 38f else 165.5f to 40f
+            else -> if (conLineas) 166f to 42f else 164.5f to 47f
         }
         capas += Capa.Hora(x0 + 180 * u, y0 + cy * u, tam * u, t.tinta)
     }
@@ -242,7 +250,7 @@ class Escena(
     private fun relojYSiguiente() {
         tarjeta()
         val lado = min(h - 18, w * 0.48f)
-        esfera(9f, (h - lado) / 2, lado)
+        esfera(9f, (h - lado) / 2, lado, soloHora = true)
         abrir = "reloj"
         val x0 = lado + 24
         val an = w - x0 - 14
@@ -250,6 +258,22 @@ class Escena(
         val boton = h >= 110 && w >= 230
         if (boton) circuloVista(w - 23, 23f, 28f)
         val e = actual
+        val rato = if (h >= 100 && w >= 230) deEsteRato() else emptyList()
+        val parte = ParteDia.de(x.minuto)
+        if (e == null && rato.any { !it.hecho }) {
+            // Ya no sigue nada con hora: se ven los hábitos que todavía se pueden hacer.
+            val al = 44f
+            val caben = ((h - 46) / al).toInt().coerceIn(1, rato.size)
+            val y0 = (h - 28 - caben * al) / 2
+            l.texto(parte.nombre, x0, y0, 24f, 18f, parte.letra(t.oscuro), titulo, maximo = an - 30)
+            rato.take(caben).forEachIndexed { i, hb ->
+                val y = y0 + 28 + i * al
+                suelto(hb, x0 + 11, y + al / 2, 22f)
+                l.texto(hb.titulo, x0 + 33, y, al, 15f, if (hb.hecho) t.gris else t.tinta, fuerte, maximo = an - 33, minimo = 11.5f)
+                toque(x0 - 4, y, an + 8, al, if (hb.hecho) "Desmarcar ${hb.titulo}" else "Marcar ${hb.titulo}", marcar(hb))
+            }
+            return
+        }
         if (e == null) {
             val alto = l.parrafo(sinNada.first, x0, h / 2 - 34, an, 20f, t.tinta, titulo)
             l.texto(sinNada.second, x0, h / 2 - 28 + alto, 18f, 14f, t.gris, maximo = an, minimo = 11f)
@@ -257,12 +281,24 @@ class Escena(
         }
         val lineas = if (h >= 150) 2 else 1
         val altoTitulo = l.parrafo(e.titulo, 0f, 0f, an, 20f, t.tinta, titulo, lineas, medir = true)
-        val extra = luego?.takeIf { h >= 135 }?.let { "Luego, ${it.titulo} a ${Fechas.conArticulo(it.inicio)}" }
-        val altoExtra = if (extra == null) 0f else 21 + l.parrafo(extra, 0f, 0f, an, 13.5f, t.tinta, medir = true)
+        val conRato = rato.isNotEmpty() && h >= 135
+        val extra = luego?.takeIf { h >= 135 && !conRato }?.let { "Luego, ${it.titulo} a ${Fechas.conArticulo(it.inicio)}" }
+        val altoExtra = if (conRato) 50f else if (extra == null) 0f else 21 + l.parrafo(extra, 0f, 0f, an, 13.5f, t.tinta, medir = true)
         var y = (h - 18 - altoTitulo - 20 - altoExtra) / 2
         l.texto(Frases.falta(e, x.minuto).mayuscula(), x0, y, 18f, 14f, t.reloj.marca(e), fuerte, maximo = if (boton && y < 40) an - 28 else an, minimo = 11f)
         y += 19 + l.parrafo(e.titulo, x0, y + 19, an, 20f, t.tinta, titulo, lineas)
         l.texto(if (e.duracion > 0) "Dura ${Fechas.duracion(e.duracion)}" else "A ${Fechas.conArticulo(e.inicio)}", x0, y + 1, 18f, 14f, t.gris, maximo = an, minimo = 11f)
+        if (conRato) {
+            val caben = ((an - 48) / 38).toInt().coerceIn(1, 4)
+            val lista = rato.take(caben)
+            val celda = min(44f, (an - 48) / lista.size)
+            l.texto(parte.nombre, x0, y + 26, 40f, 14f, parte.letra(t.oscuro), fuerte, maximo = an - celda * lista.size - 4, minimo = 11f)
+            lista.forEachIndexed { i, hb ->
+                val cx = w - 14 - celda * (lista.size - i - 0.5f)
+                suelto(hb, cx, y + 46, 24f)
+                toque(cx - celda / 2, y + 24, celda, 44f, if (hb.hecho) "Desmarcar ${hb.titulo}" else "Marcar ${hb.titulo}", marcar(hb))
+            }
+        }
         if (extra != null) {
             l.caja(x0, y + 29, an, 1f, 0f, t.linea)
             l.parrafo(extra, x0, y + 39, an, 13.5f, t.tinta)
@@ -337,7 +373,12 @@ class Escena(
     private fun marca(e: Elemento, cx: Float, cy: Float) {
         val color = if (e.origen == Origen.SUENO) (if (t.oscuro) 0xFF55636A.toInt() else 0xFFAEBBB6.toInt()) else t.reloj.marca(e)
         when {
-            e.forma == Forma.FRANJA -> l.caja(cx - 2.5f, cy - 18, 5f, 36f, 3f, color)
+            e.forma == Forma.FRANJA -> {
+                // Una línea con su icono en medio, como en el reloj.
+                l.caja(cx - 2, cy - 20, 4f, 8f, 2f, color)
+                l.icono(e.icono, cx, cy, 17f, color, 2.2f)
+                l.caja(cx - 2, cy + 12, 4f, 8f, 2f, color)
+            }
             e.forma == Forma.BLOQUE -> l.caja(cx - 7, cy - 18, 14f, 36f, 7 * factor, color)
             else -> l.borde(cx - 9, cy - 9, 18f, 18f, if (e.origen == Origen.TAREA) 5f else 9f, 2.5f, color)
         }

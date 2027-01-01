@@ -72,11 +72,13 @@ import com.edwardgmx.orbita.widgets.Widgets
 import com.edwardgmx.orbita.widgets.ejemplo
 import com.edwardgmx.orbita.widgets.fijarWidget
 import com.edwardgmx.orbita.datos.Estilo
+import com.edwardgmx.orbita.datos.ModoHorario
 
 /** Lo guardado, o datos de muestra si todavía no hay con qué llenar el widget. */
 private fun conMuestra(tipo: TipoWidget, op: OpcionesWidget, d: Datos, hoy: Long): Datos = when {
     tipo == TipoWidget.HORARIO || tipo == TipoWidget.PROXIMA -> if (Fijos.proximo(d, hoy, 0) == null) Ejemplo.conHorarios(d) else d
     d.activos.none(tipo::sirve) -> Ejemplo.datos(hoy)
+    tipo == TipoWidget.PARTES -> if (d.activos.none { it.modo == ModoHorario.PARTE }) Ejemplo.conPartes(Ejemplo.datos(hoy), hoy) else d
     tipo == TipoWidget.EN_QUE -> if (Estadisticas.limites(op.periodo ?: Periodo.SEMANA, hoy).let { (a, b) -> Estadisticas.tiempos(d, a, b) }.isEmpty()) Ejemplo.datos(hoy) else d
     tipo == TipoWidget.CAMBIOS -> if (Estadisticas.cambios(d, op.periodo ?: Periodo.MES, hoy).isEmpty()) Ejemplo.datos(hoy) else d
     else -> d
@@ -108,7 +110,7 @@ fun MuestraWidget(tipo: TipoWidget, op: OpcionesWidget, modifier: Modifier = Mod
 }
 
 private val GRUPOS = listOf(
-    "Reloj y agenda" to listOf(TipoWidget.RELOJ, TipoWidget.RELOJ_CHICO, TipoWidget.AVANCE, TipoWidget.RELOJ_SIGUIENTE, TipoWidget.SIGUIENTE, TipoWidget.AGENDA_HORA, TipoWidget.AGENDA, TipoWidget.SIN_HORA),
+    "Reloj y agenda" to listOf(TipoWidget.RELOJ, TipoWidget.RELOJ_CHICO, TipoWidget.AVANCE, TipoWidget.RELOJ_SIGUIENTE, TipoWidget.SIGUIENTE, TipoWidget.AGENDA_HORA, TipoWidget.PARTES, TipoWidget.AGENDA, TipoWidget.SIN_HORA),
     "Clases y trabajo" to listOf(TipoWidget.HORARIO, TipoWidget.PROXIMA),
     "Todos tus hábitos" to listOf(TipoWidget.LISTA, TipoWidget.SEMANA, TipoWidget.CONSTANCIA, TipoWidget.AVANCES, TipoWidget.CAMBIOS),
     "Un hábito" to listOf(TipoWidget.SI_NO, TipoWidget.MEDIBLE, TipoWidget.RAPIDO, TipoWidget.TARJETA, TipoWidget.MES, TipoWidget.MEDICION, TipoWidget.RACHA),
@@ -214,6 +216,11 @@ fun OpcionesDelWidget(tipo: TipoWidget, op: OpcionesWidget, pista: Color = Orbit
     if (tipo.periodo != null) {
         Etiqueta("Periodo", Modifier.padding(top = 18.dp, bottom = 8.dp))
         Segmentos(listOf("Semana", "Mes", "Año"), (op.periodo ?: tipo.periodo).ordinal, { alCambiar(op.copy(periodo = Periodo.entries[it])) }, Modifier.fillMaxWidth(), pista = pista)
+    }
+    if (tipo.conEsfera) {
+        Etiqueta("Hábitos sin hora exacta", Modifier.padding(top = 18.dp, bottom = 8.dp))
+        val lineas = listOf(null, false, true)
+        Segmentos(listOf("Como la app", "Una línea", "Separadas"), lineas.indexOf(op.lineasSeparadas).coerceAtLeast(0), { alCambiar(op.copy(lineasSeparadas = lineas[it])) }, Modifier.fillMaxWidth(), pista = pista)
     }
     Etiqueta("Tema", Modifier.padding(top = 18.dp, bottom = 8.dp))
     val temas = listOf(null, Tema.OSCURO, Tema.CLARO)

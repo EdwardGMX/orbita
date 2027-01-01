@@ -12,7 +12,7 @@ import kotlinx.serialization.encodeToString
 /** Qué hay que elegir para que el widget tenga sentido. */
 enum class Pide { NADA, HABITO, HABITO_OPCIONAL, LISTA }
 
-/** Los 28 widgets. El tamaño está en celdas de la pantalla de inicio. */
+/** Los 29 widgets. El tamaño está en celdas de la pantalla de inicio. */
 enum class TipoWidget(
     val clase: Class<out BaseWidget>,
     val nombre: String,
@@ -31,6 +31,7 @@ enum class TipoWidget(
     SIGUIENTE(WidgetSiguiente::class.java, "Lo que sigue", "Cuánto falta y cuánto dura", 4, 2, reloj = true),
     AGENDA(WidgetAgenda::class.java, "Agenda", "Eventos, hábitos y tareas en orden", 4, 4, reloj = true),
     AGENDA_HORA(WidgetAgendaHora::class.java, "Agenda con la hora", "Lo que pasó, la hora y lo que falta, para marcarlo aquí", 4, 4, reloj = true),
+    PARTES(WidgetPartes::class.java, "Mañana, tarde y noche", "Tus hábitos de cada parte del día, a un toque", 4, 2, reloj = true),
     SIN_HORA(WidgetSinHora::class.java, "Hoy, sin hora", "Hábitos y tareas para cuando puedas", 4, 3),
     HORARIO(WidgetHorario::class.java, "Horario de la semana", "Tus clases y tu trabajo de un vistazo", 4, 4, reloj = true),
     PROXIMA(WidgetProxima::class.java, "Próxima clase", "O tu trabajo: cuánto falta y dónde es", 2, 2, reloj = true),
@@ -54,6 +55,9 @@ enum class TipoWidget(
     AGREGAR(WidgetAgregar::class.java, "Agregar rápido", "Hábito, tarea o tiempo", 4, 1),
     TAREAS(WidgetTareas::class.java, "Tareas", "Tus pendientes, se completan aquí mismo", 4, 3, Pide.LISTA);
 
+    /** Si dibuja el reloj del día. */
+    val conEsfera: Boolean get() = this == RELOJ || this == RELOJ_CHICO || this == RELOJ_SIGUIENTE
+
     /** Si este hábito se puede usar en el widget. */
     fun sirve(h: Habito): Boolean = !h.archivado && when (this) {
         SI_NO -> h.tipo != TipoHabito.MEDIBLE
@@ -75,6 +79,8 @@ data class OpcionesWidget(
     val tema: Tema? = null,
     /** Cambia con el botón del propio widget. Mientras no se toque, sigue a la app. */
     val reloj12: Boolean? = null,
+    /** En los de reloj: una línea para cada hábito sin hora exacta, o todos en una. */
+    val lineasSeparadas: Boolean? = null,
     val opacidad: Int = 100,
     val periodo: Periodo? = null,
 ) {

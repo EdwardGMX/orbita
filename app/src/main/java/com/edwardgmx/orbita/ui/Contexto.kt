@@ -24,6 +24,7 @@ import com.edwardgmx.orbita.datos.minutoActual
 import com.edwardgmx.orbita.dominio.Elemento
 import com.edwardgmx.orbita.dominio.Fechas
 import com.edwardgmx.orbita.dominio.MINUTOS_DIA
+import com.edwardgmx.orbita.dominio.ParteDia
 import com.edwardgmx.orbita.dominio.mayuscula
 import com.edwardgmx.orbita.dominio.Reglas
 import com.edwardgmx.orbita.dominio.Unidades
@@ -132,11 +133,7 @@ object Frases {
 
     data class Parte(val nombre: String, val frase: String, val inicio: Int, val fin: Int)
 
-    val PARTES = listOf(
-        Parte("Mañana", "En la mañana", 6 * 60, 12 * 60),
-        Parte("Tarde", "En la tarde", 12 * 60, 20 * 60),
-        Parte("Noche", "En la noche", 20 * 60, 23 * 60),
-    )
+    val PARTES = ParteDia.entries.map { Parte(it.nombre, it.frase, it.inicio, it.fin) }
 
     /** 5 km, 4 días por semana */
     fun resumen(h: Habito, horarios: List<Horario> = emptyList()): String {

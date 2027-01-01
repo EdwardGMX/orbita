@@ -57,6 +57,23 @@ object Ejemplo {
         return d.copy(fijos = fijos, horasFijas = horas.groupBy { it.fijoId })
     }
 
+    /** Los mismos datos con hábitos para la mañana, la tarde y la noche, que no tienen hora exacta. */
+    fun conPartes(d: Datos, hoy: Long): Datos {
+        val creado = hoy - 70
+        fun parte(id: Long, nombre: String, icono: String, color: Int, minutos: Double, desde: Int, hasta: Int) =
+            Habito(id, nombre, TipoHabito.MEDIBLE, "min", minutos, 5.0, icono, color, modo = ModoHorario.PARTE, parteInicio = desde * 60, parteFin = hasta * 60, orden = 10 + id.toInt(), creado = creado)
+        val nuevos = listOf(
+            parte(21, "Meditar", "flor", 0, 10.0, 6, 12), parte(22, "Vocabulario", "idiomas", 5, 10.0, 6, 12),
+            parte(23, "Caminar", "pasos", 3, 45.0, 12, 20), parte(24, "Repasar", "lapiz", 2, 60.0, 12, 20),
+        ) + Habito(25, "Tocar guitarra", icono = "guitarra", color = 4, modo = ModoHorario.EXACTA, orden = 40, creado = creado)
+        val cero = LocalDate.ofEpochDay(hoy).atTime(6, 50).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        return d.copy(
+            habitos = d.habitos.filter { it.id == 2L || it.id == 5L } + nuevos,
+            horarios = mapOf(25L to listOf(Horario(25, 25, 18 * 60, 60))),
+            registros = d.registros.filterKeys { it == 2L || it == 5L } + (22L to mapOf(hoy to listOf(Registro(9001, 22, hoy, 10.0, meta = 10.0, momento = cero)))),
+        )
+    }
+
     /** Dos meses de datos inventados, siempre iguales para el mismo día. */
     fun datos(hoy: Long): Datos {
         val inicio = hoy - 70

@@ -41,6 +41,8 @@ data class Elemento(
     val fondo: Boolean = false,
     /** Un horario fijo que ese día no va. Solo se ve en la agenda. */
     val omitido: Boolean = false,
+    /** Empezó el día anterior, como un turno de noche. */
+    val deAyer: Boolean = false,
 ) {
     val duracion: Int get() = fin - inicio
 
@@ -74,7 +76,7 @@ object Dia {
                 clave = "e${e.id}-${e.inicio}", origen = Origen.EVENTO,
                 forma = if (fin > inicio) Forma.BLOQUE else Forma.PUNTO,
                 titulo = e.titulo.ifBlank { "Sin título" }, inicio = inicio, fin = fin,
-                color = e.color, icono = Iconografia.paraEvento(e.titulo), refId = e.id, dia = dia, nota = e.lugar,
+                color = e.color, icono = Iconografia.paraEvento(e.titulo), refId = e.id, dia = dia, nota = e.lugar, deAyer = a < 0,
             )
         }
 
@@ -112,7 +114,7 @@ object Dia {
                 salida += Elemento(
                     clave = "f${x.id}-${dia + corrido}", origen = Origen.FIJO, forma = Forma.BLOQUE, titulo = f.nombre,
                     inicio = (x.inicio + corrido * MINUTOS_DIA).coerceAtLeast(0), fin = fin, color = f.color, dePaleta = true, icono = f.icono,
-                    refId = f.id, dia = dia + corrido, nota = f.lugar, tipo = f.tipo, fondo = f.enReloj == EnReloj.FONDO, omitido = omitido,
+                    refId = f.id, dia = dia + corrido, nota = f.lugar, tipo = f.tipo, fondo = f.enReloj == EnReloj.FONDO, omitido = omitido, deAyer = corrido < 0,
                 )
             }
         }

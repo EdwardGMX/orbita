@@ -127,6 +127,17 @@
                 android:resource="@xml/w_agenda_hora" />
         </receiver>
         <receiver
+            android:name=".widgets.WidgetPartes"
+            android:exported="false"
+            android:label="@string/w_partes">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_partes" />
+        </receiver>
+        <receiver
             android:name=".widgets.WidgetSinHora"
             android:exported="false"
             android:label="@string/w_sin_hora">

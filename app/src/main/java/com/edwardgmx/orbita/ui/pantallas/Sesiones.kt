@@ -98,7 +98,7 @@ fun PantallaSesiones(ir: Ir, id: Long, diaPedido: Long?) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             RelojVista(
                 EstadoReloj(
-                    ahora = if (esHoy) ahora.minuto else null, elementos = elementos, centro = centro, sueno = Orbita.ajustes.sueno(dia, eventos),
+                    ahora = if (esHoy) ahora.minuto else null, elementos = elementos, centro = centro, sueno = Orbita.ajustes.sueno(dia, eventos), unaLinea = !Orbita.ajustes.lineasSeparadas,
                     destacados = mios.map { it.clave }.toSet().ifEmpty { setOf("ninguno") },
                     numeros = if (e.tramos.any { it.duracion > 0 }) mios.associate { it.clave to "${orden[it.tramo] ?: ""}" } else emptyMap(),
                 ),

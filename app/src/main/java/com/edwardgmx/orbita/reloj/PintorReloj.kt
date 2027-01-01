@@ -23,6 +23,7 @@ import com.edwardgmx.orbita.dominio.Luz
 import com.edwardgmx.orbita.dominio.MINUTOS_DIA
 import com.edwardgmx.orbita.dominio.Origen
 import com.edwardgmx.orbita.dominio.Paleta
+import com.edwardgmx.orbita.dominio.ParteDia
 import com.edwardgmx.orbita.dominio.Sueno
 import com.edwardgmx.orbita.dominio.Trazos
 import com.edwardgmx.orbita.dominio.Vidrio
@@ -56,6 +57,10 @@ data class EstadoReloj(
     val elegido: String? = null,
     /** Los widgets ponen la hora con un reloj del sistema para que nunca se atrase. */
     val sinHora: Boolean = false,
+    /** Los hábitos de una parte del día van todos en una línea, en lugar de una para cada uno. */
+    val unaLinea: Boolean = false,
+    /** Al centro solo la hora, para cuando lo demás se dice a un lado. */
+    val soloHora: Boolean = false,
 ) {
     /** En la vista de 12 horas, el primer minuto que se ve: una hora antes de la actual. */
     val desde12: Int get() = if (ahora == null) 7 * 60 else ((ahora / 60 - 1) * 60).coerceAtLeast(0)
@@ -85,6 +90,9 @@ data class ColoresReloj(
         oscuro -> reforzar(Paleta.pastel(e.color))
         else -> reforzar(Paleta.mezclar(Paleta.pastel(e.color), 0xFF000000.toInt(), 0.45f))
     }
+
+    /** El color de la mañana, la tarde o la noche. */
+    fun deParte(p: ParteDia): Int = reforzar(p.color(oscuro))
 
     private fun reforzar(color: Int): Int = if (refuerzo > 0f) Paleta.mezclar(color, tinta, refuerzo) else color
 
@@ -152,13 +160,18 @@ class PintorReloj(private val letras: LetrasPintor) {
         val dx = x / lado * 360 - 180
         val dy = y / lado * 360 - 180
         val r = hypot(dx, dy)
-        val m = Medidas.de(nivel)
-        if (r < m.radio - m.ancho / 2 - 14 || r > m.radio + m.ancho / 2 + 22) return null
+        val m = Medidas.de(nivel, e)
+        val orilla = m.radio + m.ancho / 2
+        if (r < m.radio - m.ancho / 2 - 14 || r > max(orilla + 22, if (m.lineas != null) 182f else 0f)) return null
         val grados = ((atan2(dx.toDouble(), -dy.toDouble()) * 180 / PI).toFloat() + 360) % 360
         val desde = if (e.modo12) e.desde12 else 0
         var minuto = if (e.modo12) grados * 2 else (grados * 4 + 720) % MINUTOS_DIA
         while (minuto < desde) minuto += if (e.modo12) 720 else MINUTOS_DIA
         val margen = if (e.modo12) 14 else 28
+        if (m.lineas != null && r > orilla + 1) {
+            val l = m.lineas.lista.filter { minuto >= it.a - 6 && minuto <= it.b + 6 }.minByOrNull { abs(it.radio - r) }
+            if (l != null) return l.cosas.minByOrNull { abs(it.minuto - minuto) }?.e
+        }
         fun distancia(i: Elemento): Float = when {
             minuto < i.inicio -> i.inicio - minuto
             minuto > i.fin -> minuto - i.fin
@@ -171,16 +184,84 @@ class PintorReloj(private val letras: LetrasPintor) {
             ?: e.elementos.firstOrNull { it.forma == Forma.FRANJA && minuto >= it.inicio && minuto <= it.fin }
     }
 
-    private class Medidas(val radio: Float, val ancho: Float, val anchoBloque: Float, val franja: Float, val orbita: Boolean) {
+    /** Lo que mide la pista y lo que la rodea. Con hábitos de una parte del día se hace lugar afuera para sus líneas. */
+    private class Medidas(
+        val radio: Float, val ancho: Float, val anchoBloque: Float, val nucleo: Float, val arco: Float, val numeros: Float,
+        /** La hora va en su propio círculo, por fuera de la pista. */
+        val orbita: Boolean, val lineas: Lineas? = null,
+    ) {
         companion object {
-            private val completo = Medidas(127f, 54f, 48f, 157f, false)
-            private val medio = Medidas(134f, 34f, 26f, 165f, true)
-            fun de(n: NivelReloj) = if (n == NivelReloj.COMPLETO) completo else medio
+            private val completo = Medidas(127f, 54f, 48f, 63f, 92f, 171f, false)
+            private val medio = Medidas(134f, 34f, 26f, 85f, 92f, 100f, true)
+
+            fun de(n: NivelReloj, e: EstadoReloj): Medidas {
+                val l = Lineas.de(n, e) ?: return if (n == NivelReloj.COMPLETO) completo else medio
+                val dentro = when (n) { NivelReloj.COMPLETO -> 90f; NivelReloj.MEDIO -> 104f; NivelReloj.MINI -> 122f }
+                val ancho = l.fondo - dentro
+                return Medidas(
+                    dentro + ancho / 2, ancho, ancho * 0.9f, when (n) { NivelReloj.COMPLETO -> 60f; NivelReloj.MEDIO -> 78f; NivelReloj.MINI -> 92f },
+                    83f, if (n == NivelReloj.COMPLETO) 172f else 91f, false, l,
+                )
+            }
+        }
+    }
+
+    /** Un hábito en su línea, con el minuto donde va su icono. */
+    private class EnLinea(val e: Elemento, val minuto: Float)
+
+    /** El rato en que se puede hacer algo, sin una hora exacta. [parte] es null si es un rango propio. */
+    private class Linea(val cosas: List<EnLinea>, val a: Float, val b: Float, val radio: Float, val parte: ParteDia?)
+
+    /** Las líneas de afuera, de la primera a la más cercana a la pista. [fondo] es hasta dónde puede llegar la pista. */
+    private class Lineas(val lista: List<Linea>, val icono: Float, val fondo: Float) {
+        companion object {
+            fun de(n: NivelReloj, e: EstadoReloj): Lineas? {
+                val desde = if (e.modo12) e.desde12 else 0
+                val hasta = desde + if (e.modo12) 720 else MINUTOS_DIA
+                val franjas = e.elementos.filter { it.forma == Forma.FRANJA && it.inicio < hasta - 12 && it.fin > desde + 12 }
+                if (franjas.isEmpty()) return null
+                val grupos = (if (e.unaLinea) franjas.groupBy { it.inicio to it.fin }.values else franjas.map { listOf(it) }).toList()
+                val lugares = carriles(grupos.map { it.first() })
+                val total = lugares.values.maxOf { it.indice } + 1
+                val completo = n == NivelReloj.COMPLETO
+                val mini = n == NivelReloj.MINI
+                fun medida(l: FloatArray, maximo: Float) = if (total <= l.size) l[total - 1] else maximo / (total - 1)
+                val paso = if (completo) medida(floatArrayOf(11f, 10f, 9f, 8f), 26f) else if (mini) medida(floatArrayOf(9f, 9f, 8f), 20f) else medida(floatArrayOf(18f, 18f, 15f, 12f), 38f)
+                val icono = if (mini) 5f else if (completo) (paso * 1.45f).coerceAtLeast(10.5f) else (paso * 1.4f).coerceAtLeast(16f)
+                val primera = (if (completo) 164f else if (mini) 176f else 179f) - icono / 2
+                val porMinuto = if (e.modo12) 0.5f else 0.25f
+
+                // Los iconos se reparten a lo largo, sin encimarse con los de las líneas de junto.
+                val puestos = mutableListOf<Pair<Float, Float>>()
+                fun lejos(minuto: Float, r: Float): Boolean = puestos.none { (x, r2) ->
+                    val giro = (minuto - x) * porMinuto * PI / 180
+                    val d2 = r * r + r2 * r2 - 2 * r * r2 * cos(giro)
+                    d2 < (icono + 3) * (icono + 3)
+                }
+                val lista = grupos.sortedBy { lugares.getValue(it.first().clave).indice }.map { g ->
+                    val x = g.first()
+                    val a = max(x.inicio, desde) + 6f
+                    val b = min(x.fin, hasta) - 6f
+                    val r = primera - lugares.getValue(x.clave).indice * paso
+                    val iguales = if (e.unaLinea) g else franjas.filter { it.inicio == x.inicio && it.fin == x.fin }
+                    Linea(
+                        g.map { h ->
+                            val lugar = (iguales.indexOf(h) + 1f) / (iguales.size + 1)
+                            val otros = if (e.unaLinea) listOf(lugar) else listOf(lugar, 0.5f, 0.35f, 0.65f, 0.22f, 0.78f, 0.12f, 0.88f)
+                            val minuto = otros.map { a + (b - a) * it }.firstOrNull { lejos(it, r) } ?: (a + (b - a) * lugar)
+                            puestos += minuto to r
+                            EnLinea(h, minuto)
+                        },
+                        a, b, r, ParteDia.exacta(x),
+                    )
+                }
+                return Lineas(lista, icono, primera - (total - 1) * paso - icono / 2 - if (mini) 3 else 2)
+            }
         }
     }
 
     private inner class Trazado(val c: Canvas, val nivel: NivelReloj, val e: EstadoReloj, val t: ColoresReloj) {
-        val m = Medidas.de(nivel)
+        val m = Medidas.de(nivel, e)
         val completo = nivel == NivelReloj.COMPLETO
         val mini = nivel == NivelReloj.MINI
         val desde = if (e.modo12) e.desde12 else 0
@@ -246,7 +327,7 @@ class PintorReloj(private val letras: LetrasPintor) {
             circulo(m.radio + m.ancho / 2 + 2, v.disco, v)
             relleno.color = Paleta.conAlfa(0x000000, if (t.oscuro) 0.3f else 0.12f)
             relleno.maskFilter = BlurMaskFilter(9f, BlurMaskFilter.Blur.NORMAL)
-            val r = if (completo) 63f else 85f
+            val r = m.nucleo
             c.save()
             c.clipPath(Path().apply { addCircle(180f, 180f, r, Path.Direction.CW) }.let { hueco -> Path().apply { addCircle(180f, 180f, r + 30, Path.Direction.CW); op(hueco, Path.Op.DIFFERENCE) } })
             if (sombras) c.drawCircle(180f - v.luz.x * 4, 180f - v.luz.y * 4, r, relleno)
@@ -275,12 +356,14 @@ class PintorReloj(private val letras: LetrasPintor) {
 
         fun pista() {
             if (m.orbita) arco(0f, 360f / gradosPorMinuto, 165f, 1.5f, t.linea)
-            e.ahora?.let { ahora ->
+            // Lo que va del día. Con líneas afuera solo cabe en el reloj grande.
+            if (e.ahora != null && (completo || m.orbita)) {
                 val inicio = when {
                     e.modo12 -> desde
-                    else -> e.sueno.despertar(ahora) ?: 0
+                    else -> e.sueno.despertar(e.ahora) ?: 0
                 }
-                arco(inicio.toFloat(), ahora.toFloat(), if (completo) 96f else 165f, if (t.vidrio != null) 3f else 2.5f, if (t.oscuro && t.vidrio != null) t.vidrio.brillo else t.tinta, redondo = true)
+                val r = if (!completo) 165f else if (m.lineas != null) m.arco else 96f
+                arco(inicio.toFloat(), e.ahora.toFloat(), r, if (t.vidrio != null) 3f else 2.5f, if (t.oscuro && t.vidrio != null) t.vidrio.brillo else t.tinta, redondo = true)
             }
             arco(0f, 360f / gradosPorMinuto, m.radio, m.ancho, t.pista)
             for (n in e.sueno.noches) arco(max(n.inicio, desde).toFloat(), min(n.fin, hasta).toFloat(), m.radio, m.ancho, t.noche)
@@ -299,9 +382,9 @@ class PintorReloj(private val letras: LetrasPintor) {
             }
         }
 
-        /** El primer lugar libre a lo largo de una zona o franja, para poner su icono. */
-        fun hueco(i: Elemento, a: Float, b: Float, corrido: Float = 0f): Float? =
-            floatArrayOf(0.5f, 0.35f, 0.65f, 0.2f, 0.8f).map { a + (b - a) * (it + corrido).coerceAtMost(0.95f) }.firstOrNull { x ->
+        /** El primer lugar libre a lo largo de una zona, para poner su icono. */
+        fun hueco(i: Elemento, a: Float, b: Float): Float? =
+            floatArrayOf(0.5f, 0.35f, 0.65f, 0.2f, 0.8f).map { a + (b - a) * it }.firstOrNull { x ->
                 val espacio = 9 / (m.radio * PI.toFloat() / 180) / gradosPorMinuto
                 visibles.none { it.clave != i.clave && it.forma != Forma.FRANJA && !it.fondo && it.inicio - espacio < x && x < it.fin + espacio } &&
                     (e.ahora == null || abs(e.ahora - x) > espacio)
@@ -346,11 +429,13 @@ class PintorReloj(private val letras: LetrasPintor) {
                 val w = pluma.measureText(s)
                 val th = rad(medio)
                 val largo = abs(w * cos(th)) + abs(10 * sin(th))
-                val cabeTexto = largo <= giro * 137 - 2
-                val cabeIcono = giro * 112 >= 14
+                val rt = if (m.lineas != null) m.radio + m.ancho * 0.24f else 136f
+                val ri = if (m.lineas != null) m.radio - m.ancho * 0.2f else 112f
+                val cabeTexto = largo <= giro * rt - 2
+                val cabeIcono = giro * ri >= 14 && m.ancho >= 42
                 if (cabeTexto && cabeIcono) {
-                    texto(s, px(medio, 136f), py(medio, 136f), 12f, TINTA, letras.fuerte)
-                    IconosPintor.pintar(c, i.icono, px(medio, 112f), py(medio, 112f), 15f, TINTA, 2.2f, alfa)
+                    texto(s, px(medio, rt), py(medio, rt), 12f, TINTA, letras.fuerte)
+                    IconosPintor.pintar(c, i.icono, px(medio, ri), py(medio, ri), 15f, TINTA, 2.2f, alfa)
                 } else if (giro * r >= 9) {
                     IconosPintor.pintar(c, i.icono, px(medio, r), py(medio, r), min(15f, giro * r), TINTA, 2.2f, alfa)
                 }
@@ -360,23 +445,39 @@ class PintorReloj(private val letras: LetrasPintor) {
             if (tam >= 9) IconosPintor.pintar(c, i.icono, px(medio, r), py(medio, r), tam, TINTA, 2.2f, alfa)
         }
 
+        /** Los hábitos sin hora exacta: una línea delgada con el icono en medio, tenue en lo que ya pasó. */
         fun franjas() {
-            val lista = visibles.filter { it.forma == Forma.FRANJA }
-            val lugares = carriles(lista)
-            val ancho = if (mini) 9f else if (completo) 5f else 7f
-            for (i in lista) {
-                val lugar = lugares[i.clave] ?: Carril(0, 1)
-                val grosor = ancho / lugar.total
-                val r = m.franja + ancho / 2 - grosor * (lugar.indice + 0.5f)
-                val a = max(i.inicio, desde) + 6f
-                val b = min(i.fin, hasta) - 6f
-                val color = t.marca(i)
-                val tenue = if (i.hecho) 0.45f else if (e.destacados.isEmpty()) 1f else alfa(i)
-                arco(a, b, r, if (lugar.total > 1) grosor * 0.8f else grosor, color, tenue, redondo = true)
-                if (mini) continue
-                // El icono va en el primer hueco libre a lo largo de la franja.
-                val sitio = hueco(i, a, b, lugar.indice * 0.12f) ?: continue
-                IconosPintor.pintar(c, i.icono, px(sitio, m.radio), py(sitio, m.radio), 17f, color, 2f, tenue)
+            val lineas = m.lineas ?: return
+            val grosor = if (completo) (if (e.unaLinea) 3.2f else 2.6f) else if (mini) 5f else if (e.unaLinea) 4.5f else 4.2f
+            for (l in lineas.lista) {
+                val x = l.cosas.first().e
+                val color = if (e.unaLinea && l.parte != null) t.deParte(l.parte) else t.marca(x)
+                val lista = l.cosas.sortedBy { it.minuto }
+                val hecho = l.cosas.all { it.e.hecho }
+                val fuerza = if (e.destacados.isEmpty()) (if (hecho) 0.38f else 1f) else if (l.cosas.any { it.e.clave in e.destacados }) 1f else 0.25f
+                val hueco = (lineas.icono / 2 + if (completo) 4 else 5) / (l.radio * PI.toFloat() / 180) / gradosPorMinuto
+                val conIconos = !mini && l.b - l.a > 2 * hueco * lista.size
+                val g = if (l.cosas.any { it.e.clave == e.elegido }) grosor + 1.6f else grosor
+                fun tramo(a: Float, b: Float) {
+                    if (b - a < 2) return
+                    val ahora = e.ahora?.toFloat() ?: -1f
+                    if (ahora <= a) arco(a, b, l.radio, g, color, fuerza, redondo = true)
+                    else if (ahora >= b) arco(a, b, l.radio, g, color, min(fuerza, 0.38f), redondo = true)
+                    else {
+                        arco(a, ahora, l.radio, g, color, min(fuerza, 0.38f), redondo = true)
+                        arco(ahora, b, l.radio, g, color, fuerza, redondo = true)
+                    }
+                }
+                var a = l.a
+                if (conIconos) for (i in lista) {
+                    tramo(a, i.minuto - hueco)
+                    a = i.minuto + hueco
+                    IconosPintor.pintar(
+                        c, if (i.e.hecho) "marca" else i.e.icono, px(i.minuto, l.radio), py(i.minuto, l.radio), lineas.icono * 1.08f, t.marca(i.e),
+                        if (i.e.hecho) 3.2f else 2.3f, if (e.destacados.isEmpty()) 1f else fuerza,
+                    )
+                }
+                tramo(a, l.b)
             }
         }
 
@@ -412,6 +513,8 @@ class PintorReloj(private val letras: LetrasPintor) {
         }
 
         fun horas() {
+            // En el pequeño las líneas ocupan el lugar de los números.
+            if (mini && m.lineas != null) return
             val total = if (e.modo12) 12 else 24
             val paso = when {
                 completo -> 1
@@ -428,8 +531,8 @@ class PintorReloj(private val letras: LetrasPintor) {
                 }
                 val fuerte = h % (total / 4) == 0
                 texto(
-                    "$n", px(min, if (completo) 171f else 100f), py(min, if (completo) 171f else 100f),
-                    if (mini) 26f else if (completo && !e.modo12) 14f else 16f, if (fuerte) t.tinta else t.gris, letras.titulo,
+                    "$n", px(min, m.numeros), py(min, m.numeros),
+                    if (mini) 26f else if (completo && !e.modo12 || m.lineas != null) 14f else 16f, if (fuerte) t.tinta else t.gris, letras.titulo,
                 )
             }
         }
@@ -451,7 +554,7 @@ class PintorReloj(private val letras: LetrasPintor) {
             for ((inicio, fin, i) in hitos) {
                 if (primero && i != null && inicio <= ahora) {
                     // En curso: el arco muestra lo que le queda.
-                    arco(ahora.toFloat(), min(fin, hasta).toFloat(), 92f, 4f, t.marca(i), redondo = true)
+                    arco(ahora.toFloat(), min(fin, hasta).toFloat(), m.arco, 4f, t.marca(i), redondo = true)
                     libreDesde = fin
                     primero = false
                     continue
@@ -461,9 +564,9 @@ class PintorReloj(private val letras: LetrasPintor) {
                 if (libre >= (if (e.modo12) 20 else 30) && (primero || fondos.none { it.inicio < medio && medio < it.fin })) {
                     val color = if (primero && i != null) t.marca(i) else t.gris
                     val sep = 1.2f / gradosPorMinuto
-                    if (primero && i != null) arco(libreDesde.toFloat(), inicio - sep, 92f, 4f, color, redondo = true)
-                    else arco(libreDesde + sep, inicio - sep, 92f, 1.5f, color, redondo = true, puntos = true)
-                    texto(Fechas.duracionCorta(libre), px(medio, 76f), py(medio, 76f), 12.5f, color, letras.fuerte)
+                    if (primero && i != null) arco(libreDesde.toFloat(), inicio - sep, m.arco, 4f, color, redondo = true)
+                    else arco(libreDesde + sep, inicio - sep, m.arco, 1.5f, color, redondo = true, puntos = true)
+                    texto(Fechas.duracionCorta(libre), px(medio, m.arco - if (m.lineas != null) 13 else 16), py(medio, m.arco - if (m.lineas != null) 13 else 16), 12.5f, color, letras.fuerte)
                 }
                 primero = false
                 libreDesde = max(libreDesde, fin)
@@ -478,10 +581,10 @@ class PintorReloj(private val letras: LetrasPintor) {
             trazo.strokeWidth = 3f
             trazo.strokeCap = Paint.Cap.ROUND
             trazo.pathEffect = null
-            val a = if (completo) 92f else 116f
-            val b = if (completo) 156f else 160f
+            val a = if (m.lineas != null) (if (completo) m.arco else m.radio - m.ancho / 2) else if (completo) 92f else 116f
+            val b = if (m.lineas != null) m.radio + m.ancho / 2 else if (completo) 156f else 160f
             c.drawLine(px(ahora, a), py(ahora, a), px(ahora, b), py(ahora, b), trazo)
-            val r = if (completo) m.radio else 165f
+            val r = if (m.orbita) 165f else m.radio
             if (t.vidrio != null) {
                 val x = px(ahora, r)
                 val y = py(ahora, r)
@@ -506,16 +609,25 @@ class PintorReloj(private val letras: LetrasPintor) {
                 if (!e.sinHora) texto(e.centro.arriba, 180f, 180f, 62f, t.tinta, letras.titulo, maximo = 160f, minimo = 30f)
                 return
             }
-            val y = if (completo) floatArrayOf(180f, 200f, 218f) else floatArrayOf(182f, 206f, 228f)
+            // Con líneas afuera el centro es un poco más chico.
+            val k = if (m.lineas == null) 1f else if (completo) 0.95f else 0.9f
+            if (e.soloHora) {
+                if (!e.sinHora) texto(e.centro.arriba, 180f, 180f, 60f * k, t.tinta, letras.titulo, maximo = 150f * k, minimo = 30f)
+                return
+            }
+            val y = (if (completo) floatArrayOf(180f, 200f, 218f) else floatArrayOf(182f, 206f, 228f)).map { 180 + (it - 180) * k }
             val sube = if (e.centro.medio.isEmpty() && e.centro.abajo.isEmpty()) 16f else 0f
-            if (!e.sinHora) texto(e.centro.arriba, 180f, y[0] + sube, if (completo) 42f else 50f, t.tinta, letras.titulo, false, if (completo) 112f else 150f, 22f)
-            val chico = if (completo) 14f else 17f
-            texto(e.centro.medio, 180f, y[1], chico, t.gris, letras.cuerpo, false, if (completo) 116f else 160f, chico - 3)
-            texto(e.centro.abajo, 180f, y[2], chico, e.centro.color ?: t.tinta, letras.fuerte, false, if (completo) 104f else 146f, chico - 3)
+            if (!e.sinHora) texto(e.centro.arriba, 180f, y[0] + sube, (if (completo) 42f else 50f) * k, t.tinta, letras.titulo, false, (if (completo) 112f else 150f) * k, 22f)
+            val chico = (if (completo) 14f else 17f) * if (completo) 1f else k
+            texto(e.centro.medio, 180f, y[1], chico, t.gris, letras.cuerpo, false, (if (completo) 116f else 160f) * k, chico - 3)
+            texto(e.centro.abajo, 180f, y[2], chico, e.centro.color ?: t.tinta, letras.fuerte, false, (if (completo) 104f else 146f) * k * if (m.lineas != null) 0.92f else 1f, chico - 3)
         }
     }
 
-    private companion object {
-        const val TINTA = 0xFF101415.toInt()
+    companion object {
+        private const val TINTA = 0xFF101415.toInt()
+
+        /** Si el reloj lleva líneas afuera, que le quitan un poco de lugar al centro. */
+        fun conLineas(e: EstadoReloj): Boolean = Lineas.de(NivelReloj.MEDIO, e) != null
     }
 }

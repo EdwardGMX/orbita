@@ -3,6 +3,7 @@ package com.edwardgmx.orbita.ui.pantallas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -53,6 +54,8 @@ import com.edwardgmx.orbita.ui.Ir
 import com.edwardgmx.orbita.ui.LocalAhora
 import com.edwardgmx.orbita.ui.LocalDatos
 import com.edwardgmx.orbita.ui.componentes.BotonIcono
+import com.edwardgmx.orbita.ui.componentes.Icono
+import com.edwardgmx.orbita.ui.componentes.Segmentos
 import com.edwardgmx.orbita.ui.componentes.BotonVista
 import com.edwardgmx.orbita.ui.componentes.Encabezado
 import com.edwardgmx.orbita.ui.componentes.Gris
@@ -86,11 +89,11 @@ fun PantallaReloj(ir: Ir) {
     val pendientes = if (esHoy) Dia.pendientes(elementos, ahora.minuto) else elementos.filter { it.inicio < MINUTOS_DIA }
     val principal = elementos.firstOrNull { it.clave == elegida }
         ?: if (esHoy) Dia.enCurso(elementos, ahora.minuto) ?: Dia.siguiente(elementos, ahora.minuto) else null
-    val estado = if (esHoy) relojDeHoy(elementos, ahora.minuto, aj.reloj12, sueno, c.oscuro, elegido = elegida, faltan = faltan)
+    val estado = if (esHoy) relojDeHoy(elementos, ahora.minuto, aj.reloj12, sueno, c.oscuro, elegido = elegida, faltan = faltan, unaLinea = !aj.lineasSeparadas)
     else {
         val n = elementos.count { it.inicio < MINUTOS_DIA && it.forma != Forma.FRANJA }
         EstadoReloj(
-            ahora = null, elementos = elementos, modo12 = aj.reloj12, sueno = sueno, elegido = elegida,
+            ahora = null, elementos = elementos, modo12 = aj.reloj12, sueno = sueno, elegido = elegida, unaLinea = !aj.lineasSeparadas,
             centro = Centro(Fechas.muyCorta(dia), if (n == 0) "Día libre" else if (n == 1) "1 cosa con hora" else "$n cosas con hora"),
         )
     }
@@ -110,7 +113,12 @@ fun PantallaReloj(ir: Ir) {
             RelojVista(estado, NivelReloj.COMPLETO, Modifier.fillMaxWidth().padding(bottom = 14.dp)) { e -> elegida = e?.clave }
             BotonVista(aj.reloj12, { doce -> app.ajustes.cambiar { it.copy(reloj12 = doce) } }, Modifier.align(Alignment.BottomEnd).padding(end = 6.dp))
         }
+        val conFranjas = elementos.any { it.forma == Forma.FRANJA }
         Column(Modifier.padding(horizontal = 16.dp).padding(top = 10.dp, bottom = 24.dp)) {
+            if (conFranjas) Segmentos(
+                listOf("Una línea", "Líneas separadas"), if (aj.lineasSeparadas) 1 else 0, { i -> app.ajustes.cambiar { it.copy(lineasSeparadas = i == 1) } },
+                Modifier.fillMaxWidth().padding(bottom = 10.dp), fuerte = false,
+            )
             if (principal != null) {
                 TarjetaSiguiente(
                     principal, elementos, sueno, if (esHoy) ahora.minuto else -1,
@@ -127,7 +135,31 @@ fun PantallaReloj(ir: Ir) {
                 else abrirElemento(e, d.habito(e.refId)?.let { Reglas.evaluar(d, it, dia).varios } == true, d, ir)
             } }
             if (resto.isEmpty() && (dormir == null || principal == null)) lista() else Seccion(0.dp, relleno = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) { lista() }
+            if (conFranjas) Claves()
         }
+    }
+}
+
+/** Cómo distinguir en el reloj lo que tiene una hora exacta de lo que se puede hacer a cierta parte del día. */
+@Composable
+private fun Claves() {
+    val c = Orbita.colores
+    Seccion(14.dp, relleno = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
+        @Composable
+        fun clave(texto: String, dibujo: @Composable () -> Unit) = Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.width(62.dp), contentAlignment = Alignment.Center) { dibujo() }
+            Texto(texto, tam = 15, peso = FontWeight.SemiBold)
+        }
+
+        @Composable
+        fun linea(icono: String, color: Color, tenue: Float) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Box(Modifier.size(17.dp, 3.dp).clip(RoundedCornerShape(2.dp)).background(color.copy(alpha = tenue)))
+            Icono(icono, tam = 17.dp, color = color, grosor = if (tenue < 1f) 3f else 2.2f)
+            Box(Modifier.size(17.dp, 3.dp).clip(RoundedCornerShape(2.dp)).background(color.copy(alpha = tenue)))
+        }
+        clave("Con hora exacta") { Box(Modifier.size(40.dp, 26.dp).clip(RoundedCornerShape(6.dp)).background(c.tono(0)), contentAlignment = Alignment.Center) { Icono("codigo", tam = 17.dp, color = c.sobreTono, grosor = 2.2f) } }
+        clave("En la mañana, tarde o noche") { linea("pesa", c.tono(3), 1f) }
+        clave("Ya hecho") { linea("marca", c.tono(5), 0.4f) }
     }
 }
 
@@ -203,6 +235,16 @@ fun FilaElemento(e: Elemento, color: Color, ahora: Int?, modifier: Modifier = Mo
 /** La misma forma que tiene en el reloj: bloque, punto, cuadrito o franja. */
 @Composable
 fun Marca(e: Elemento, color: Color) {
+    if (e.forma == Forma.FRANJA && e.origen == Origen.HABITO && e.icono.isNotEmpty()) {
+        // Una línea con el icono en medio, igual que en el reloj.
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            val raya = Modifier.size(4.dp, 8.dp).clip(RoundedCornerShape(2.dp)).background(color.tenue(if (e.hecho) 0.45f else 1f))
+            Box(raya)
+            Icono(if (e.hecho) "marca" else e.icono, tam = 17.dp, color = color, grosor = if (e.hecho) 3f else 2.2f)
+            Box(raya)
+        }
+        return
+    }
     val punto = e.forma == Forma.PUNTO
     val forma = when {
         punto && e.origen == Origen.TAREA -> RoundedCornerShape(5.dp)

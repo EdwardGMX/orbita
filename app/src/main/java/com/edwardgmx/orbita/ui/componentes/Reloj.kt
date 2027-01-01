@@ -54,11 +54,11 @@ fun RelojVista(
 }
 
 /** El reloj de hoy con la hora, lo que sigue y cuánto falta. */
-fun relojDeHoy(elementos: List<Elemento>, ahora: Int, modo12: Boolean, sueno: Sueno, oscuro: Boolean, sinHora: Boolean = false, elegido: String? = null, faltan: Restantes = Restantes()): EstadoReloj {
+fun relojDeHoy(elementos: List<Elemento>, ahora: Int, modo12: Boolean, sueno: Sueno, oscuro: Boolean, sinHora: Boolean = false, elegido: String? = null, faltan: Restantes = Restantes(), unaLinea: Boolean = false, soloHora: Boolean = false): EstadoReloj {
     val m = Dia.momento(elementos, ahora, faltan)
     val marca = m.elemento?.let { ColoresReloj.de(oscuro).marca(it) }
     return EstadoReloj(
-        ahora = ahora, elementos = elementos, modo12 = modo12, sueno = sueno, sinHora = sinHora, elegido = elegido,
+        ahora = ahora, elementos = elementos, modo12 = modo12, sueno = sueno, sinHora = sinHora, elegido = elegido, unaLinea = unaLinea, soloHora = soloHora,
         centro = Centro(Fechas.horaSola(ahora), m.linea, m.titulo, marca),
     )
 }

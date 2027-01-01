@@ -162,8 +162,8 @@ def paso(nombre):
     return deco
 
 
-def recuperar():
-    adb("push", "app/build/orbita-ejemplo.json", "/sdcard/Download/orbita-ejemplo.json")
+def recuperar(archivo="orbita-ejemplo.json"):
+    adb("push", f"app/build/{archivo}", f"/sdcard/Download/{archivo}")
     sh("content call --uri content://media/ --method scan_volume --arg external_primary")
     abrir("respaldo")
     tocar("Elegir archivo")
@@ -172,13 +172,13 @@ def recuperar():
         abrir("respaldo")
         tocar("Elegir archivo")
         time.sleep(4)
-    if not hay("orbita-ejemplo.json", 4):
+    if not hay(archivo, 4):
         menu = d(descriptionMatches="(?i)(mostrar ra.ces|show roots)")
         if menu.exists:
             menu.click()
             time.sleep(0.8)
         d(textMatches="(?i)(descargas|downloads)").click()
-    tocar("orbita-ejemplo.json", 10)
+    tocar(archivo, 10)
     revisar("¿Usar este respaldo?", 10)
     foto("18_confirmar_respaldo")
     tocar("Usar respaldo")
@@ -397,9 +397,12 @@ def _():
     d.swipe_ext("up", scale=0.7)
     foto("27_plan_abajo")
     d.swipe_ext("down", scale=0.9)
-    tocar("Antes de las")
-    time.sleep(0.6)
-    foto("27_plan_abierto")
+    if hay("Antes", 3):
+        bajar_hasta("Antes")
+        tocar("Antes")
+        time.sleep(0.8)
+        revisar("Ocultar lo que ya pasó")
+        foto("27_plan_abierto")
     abrir("semana")
     revisar("Arma tu semana")
     foto("27_semana_vacia")
@@ -555,11 +558,13 @@ def _():
     martes = time.localtime(time.time() + (1 - time.localtime().tm_wday) * 86400)
     d(text=str(martes.tm_mday)).click()
     time.sleep(1)
-    if time.localtime().tm_wday == 1:
-        # Si hoy es martes, lo que ya se hizo está junto en una fila.
-        tocar("Antes de las")
-        time.sleep(0.6)
-    revisar("8:00 am")
+    if time.localtime().tm_wday == 1 and hay("Antes", 3):
+        # Si hoy es martes, lo que ya pasó está junto en una fila.
+        bajar_hasta("Antes")
+        tocar("Antes")
+        time.sleep(0.8)
+    bajar_hasta("Inglés")
+    revisar("8:00 a 8:45 am")
     foto("73_plan_martes")
 
 
@@ -1002,22 +1007,18 @@ def _():
     tocar("Guardar")
     revisar("Taller", 10)
 
-    # La agenda se puede acomodar de otra forma.
+    # Lo que no tiene hora se puede quitar de la agenda.
     abrir("agenda")
-    revisar("Lo que ya pasó", 10)
+    revisar("Cómo se acomoda", 10)
     foto("79_opciones")
-    tocar("Al final")
-    bajar_hasta("Junto a la línea")
-    tocar("Junto a la línea")
-    d.swipe_ext("down", scale=0.9)
-    foto("79_opciones_otras")
+    tocar("Lo que no tiene hora")
     abrir("plan")
     time.sleep(1)
     foto("79_agenda_otra")
+    if hay("Hoy, sin hora", 1):
+        raise AssertionError("sigue a la vista lo que no tiene hora")
     abrir("agenda")
-    tocar("Arriba")
-    bajar_hasta("Después")
-    tocar("Después")
+    tocar("Lo que no tiene hora")
     abrir("personalizar")
     tocar("Claro")
     for i, ruta in enumerate(["plan", "semana", "agenda", "horario?id=1", "reloj"]):
@@ -1045,7 +1046,7 @@ def _():
     bajar_hasta("Periodo")
     tocar("Mes")
     foto("83_opciones_periodo")
-    for nombre in ["Agenda con la hora", "Hoy, sin hora", "Horario de la semana"]:
+    for nombre in ["Agenda con la hora", "Mañana, tarde y noche", "Hoy, sin hora", "Horario de la semana"]:
         poner_widget(nombre)
     en_inicio("Agenda de hoy")
     foto("83_inicio_agenda")
@@ -1181,6 +1182,83 @@ def _():
     foto("82_acostado_hoy")
     d.set_orientation("n")
     time.sleep(1)
+
+
+@paso("agenda por partes del día")
+def _():
+    recuperar("orbita-partes.json")
+    # A distintas horas, los hábitos sin hora exacta se mueven con la línea.
+    for hora in ("0820", "1000", "1400", "1540", "1930"):
+        poner_hora(hora, "05")
+        cuidar_hora()
+        sh(f"am force-stop {APP}")
+        abrir("plan")
+        revisar("Caminar", 10)
+        foto(f"91_partes_{hora}")
+        if hay("Antes", 2):
+            bajar_hasta("Antes")
+            tocar("Antes")
+            time.sleep(0.8)
+            foto(f"91_partes_{hora}_todo")
+        d.swipe_ext("up", scale=0.8)
+        foto(f"91_partes_{hora}_abajo")
+    poner_hora("1400", "05")
+    sh(f"am force-stop {APP}")
+    abrir("plan")
+    # Marcar desde el cuadro de la hora, y quitarlo.
+    tocar("Marcar Caminar, de este momento", 10)
+    revisar("Desmarcar Caminar, de este momento")
+    foto("91_partes_marcado")
+    tocar("Desmarcar Caminar, de este momento")
+    revisar("Marcar Caminar, de este momento")
+    for ruta in ("reloj", "hoy"):
+        abrir(ruta)
+        time.sleep(0.8)
+        foto(f"92_lineas_{ruta}")
+    abrir("reloj")
+    tocar("Una línea")
+    time.sleep(0.6)
+    foto("92_una_linea_reloj")
+    d.swipe_ext("up", scale=0.8)
+    foto("92_una_linea_claves")
+    abrir("hoy")
+    foto("92_una_linea_hoy")
+    abrir("reloj")
+    tocar("Ver el reloj en 12 horas")
+    tocar("Líneas separadas")
+    time.sleep(0.6)
+    foto("92_lineas_12")
+    tocar("Ver el reloj en 24 horas")
+    abrir("personalizar")
+    tocar("Claro")
+    for i, ruta in enumerate(["plan", "reloj", "hoy"]):
+        abrir(ruta)
+        foto(f"93_claro_{i}")
+    abrir("personalizar")
+    bajar_hasta("Sólido", arriba=True)
+    tocar("Sólido")
+    for i, ruta in enumerate(["plan", "reloj"]):
+        abrir(ruta)
+        foto(f"93_claro_solido_{i}")
+    abrir("personalizar")
+    tocar("Oscuro")
+    for i, ruta in enumerate(["plan", "reloj"]):
+        abrir(ruta)
+        foto(f"93_solido_{i}")
+    abrir("personalizar")
+    bajar_hasta("Vidrio", arriba=True)
+    tocar("Vidrio")
+    # Con letra grande nada se debe encimar.
+    sh("settings put system font_scale 1.3")
+    time.sleep(3)
+    abrir("plan")
+    revisar("Caminar", 15)
+    foto("94_letra_grande")
+    d.swipe_ext("up", scale=0.7)
+    foto("94_letra_grande_abajo")
+    sh("settings put system font_scale 1.0")
+    time.sleep(2)
+    recuperar()
 
 
 @paso("recorrer todo")

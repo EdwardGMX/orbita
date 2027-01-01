@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -42,11 +43,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.edwardgmx.orbita.datos.Habito
 import com.edwardgmx.orbita.datos.ModoHorario
+import com.edwardgmx.orbita.dominio.Acomodo
 import com.edwardgmx.orbita.dominio.Agenda
 import com.edwardgmx.orbita.dominio.Dia
 import com.edwardgmx.orbita.dominio.Elemento
 import com.edwardgmx.orbita.dominio.Fechas
-import com.edwardgmx.orbita.dominio.OpcionesAgenda
+import com.edwardgmx.orbita.dominio.LugarSinHora
+import com.edwardgmx.orbita.dominio.MedidasDia
+import com.edwardgmx.orbita.dominio.MomentoAgenda
 import com.edwardgmx.orbita.dominio.Origen
 import com.edwardgmx.orbita.dominio.Paleta
 import com.edwardgmx.orbita.dominio.Reglas
@@ -102,16 +106,21 @@ fun PantallaPlan(ir: Ir) {
     var fijo by remember { mutableStateOf<Elemento?>(null) }
     val eventos = recordarEventos(dia, dia)
     val completos = remember(eventos, dia) { Dia.todoElDia(eventos, dia) }
-    val renglones = remember(d, eventos, dia, ahora, aj.agendaPasado, aj.agendaJuntar, aj.agendaSinHora, aj.inicioSemana) {
-        val conHora = Agenda.conHora(d, eventos, dia, ahora.dia, aj.inicioSemana)
-        val sueltos = Agenda.sueltos(d, dia, ahora.dia, aj.inicioSemana)
-        if (conHora.isEmpty() && sueltos.lista.isEmpty()) emptyList()
-        else Agenda.armar(conHora, sueltos, ahora.minuto.takeIf { dia == ahora.dia }, OpcionesAgenda(aj.agendaPasado, aj.agendaJuntar, aj.agendaSinHora))
+    val esHoy = dia == ahora.dia
+    val minuto = ahora.minuto.takeIf { esHoy }
+    val medidas = MedidasDia.conLetra(LocalDensity.current.fontScale)
+    // Al entrar, lo que ya pasó siempre está junto.
+    var abierto by remember(dia) { mutableStateOf(false) }
+    val conHora = remember(d, eventos, dia, ahora.dia, aj.inicioSemana) { Agenda.conHora(d, eventos, dia, ahora.dia, aj.inicioSemana) }
+    val sueltos = remember(d, dia, ahora.dia, aj.inicioSemana) { Agenda.sueltos(d, dia, ahora.dia, aj.inicioSemana) }
+    val horario = remember(d, conHora, minuto, abierto, medidas) {
+        Acomodo.armar(conHora, minuto, !abierto, medidas, dura = { Agenda.dura(d, it) }, hechoA = { Agenda.hechoA(d, it) })
     }
+    val (omitidos, van) = remember(conHora) { conHora.partition { it.omitido } }
 
     fun libre(e: Elemento) = e.origen == Origen.HABITO && d.habito(e.refId)?.modo == ModoHorario.LIBRE
     val manos = ManosAgenda(
-        ahora = ahora.minuto.takeIf { dia == ahora.dia },
+        ahora = minuto,
         abrir = { e ->
             when (e.origen) {
                 Origen.EVENTO -> evento = e
@@ -129,11 +138,11 @@ fun PantallaPlan(ir: Ir) {
                 else foto.habito(e.refId)?.let { h -> if (!repo.marcarEnAgenda(h, dia, e.tramo)) quitarTiempo = h }
             }
         },
-        agregar = { minuto -> ir.tarea(dia = dia, hora = (minuto + 4) / 5 * 5) },
+        agregar = { m -> ir.tarea(dia = dia, hora = (m + 7) / 15 * 15) },
         verTareas = { ir.principal("tareas") },
     )
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = margenPrincipal(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = margenPrincipal(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { CabezaPlan(0, ir) }
         item { Semana(dia, ahora.dia, aj.inicioSemana) { dia = it } }
         if (!aj.calendario || !app.calendario.permitido()) item {
@@ -157,13 +166,26 @@ fun PantallaPlan(ir: Ir) {
                 }
             }
         }
-        if (renglones.isEmpty() && completos.isEmpty()) item {
+        if (minuto != null && conHora.isNotEmpty()) item("ahora") {
+            val (momento, habitos) = remember(van, minuto, horario.sinHueco) {
+                MomentoAgenda.de(van, minuto) to Agenda.paraAhora(van, minuto).filter { it !in horario.sinHueco }.take(6)
+            }
+            CuadroAhora(momento, habitos, minuto, manos)
+        }
+        if (horario.sinHueco.isNotEmpty()) item("sin hueco") {
+            SeccionAgenda(if (esHoy) "Sin hueco hoy" else "Sin hueco ese día", horario.sinHueco.count { !it.hecho }, horario.sinHueco, manos)
+        }
+        if (sueltos.lista.isNotEmpty() && aj.agendaSinHora != LugarSinHora.OCULTAR) item("sin hora") {
+            SeccionAgenda(if (esHoy) "Hoy, sin hora" else "Sin hora", sueltos.pendientes, sueltos.lista.map { it.elemento }, manos, sueltos.mas)
+        }
+        if (van.isNotEmpty()) item("horario") { HorarioDelDia(horario, medidas, abierto, manos) { abierto = it } }
+        items(omitidos, key = { it.clave }) { e -> FilaOmitido(e, manos) }
+        if (van.isEmpty() && completos.isEmpty()) item {
             Vacio(
-                "calendario", if (dia == ahora.dia) "Nada para hoy" else "Día libre", "Agrega una tarea, un hábito, o tu horario de clases o de trabajo.",
+                "calendario", if (sueltos.lista.isNotEmpty()) "Nada con hora" else if (esHoy) "Nada para hoy" else "Día libre", "Agrega una tarea, un hábito, o tu horario de clases o de trabajo.",
                 accion = "Agregar horario", alTocar = { ir.horario() },
             )
         }
-        items(renglones, key = ::claveDe) { r -> RenglonAgenda(r, manos, Modifier.animateItem()) }
     }
     evento?.let { e -> HojaEvento(e) { evento = null } }
     fijo?.let { e -> HojaFijo(e, ir) { fijo = null } }

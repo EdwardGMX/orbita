@@ -18,11 +18,8 @@ import com.edwardgmx.orbita.dominio.Avisos
 import com.edwardgmx.orbita.dominio.Dia
 import com.edwardgmx.orbita.dominio.Fechas
 import com.edwardgmx.orbita.dominio.Fijos
-import com.edwardgmx.orbita.dominio.LugarPasado
-import com.edwardgmx.orbita.dominio.LugarSinHora
 import com.edwardgmx.orbita.dominio.MINUTOS_DIA
-import com.edwardgmx.orbita.dominio.OpcionesAgenda
-import com.edwardgmx.orbita.dominio.Renglon
+import com.edwardgmx.orbita.dominio.ParteDia
 import com.edwardgmx.orbita.dominio.Restantes
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -65,58 +62,36 @@ class AgendaTest {
         listOf(calculo, fisica, progra), listOf(clase(1, 1, 420), clase(2, 2, 510), clase(3, 3, 900), clase(4, 1, 420, dia = 3)),
     )
 
-    private fun armar(d: Datos, ahora: Int?, op: OpcionesAgenda = OpcionesAgenda(), eventos: List<Evento> = emptyList(), dia: Long = hoy) =
-        Agenda.armar(Agenda.conHora(d, eventos, dia, hoy, zona = zona), Agenda.sueltos(d, dia, hoy), ahora, op)
+    private fun conHora(d: Datos, eventos: List<Evento> = emptyList(), dia: Long = hoy) = Agenda.conHora(d, eventos, dia, hoy, zona = zona)
 
-    private fun texto(l: List<Renglon>): List<String> = l.map { r ->
-        when (r) {
-            is Renglon.Encabezado -> "# ${r.texto}"
-            is Renglon.Cosa -> r.e.titulo + if (r.aunPuedes) " (aún puedes)" else ""
-            is Renglon.Juntos -> "[${r.resumen}]"
-            is Renglon.Zona -> "${r.e.titulo}{${texto(r.dentro).joinToString(" | ")}}"
-            is Renglon.Ahora -> "— ${r.libre}"
-            is Renglon.MasTareas -> "+${r.cuantas}"
-        }
+    @Test
+    fun `lo que no tiene hora va en orden y con lo que falta`() {
+        val s = Agenda.sueltos(escuela, hoy, hoy)
+        assertEquals(listOf("Agua", "Pendiente viejo", "Terminar cursos", "Pagar la luz", "Renovar credencial"), s.lista.map { it.elemento.titulo })
+        assertEquals(3, s.pendientes)
+        assertEquals(listOf("Agua"), Agenda.sueltos(escuela, hoy + 1, hoy).lista.map { it.elemento.titulo })
     }
 
     @Test
-    fun `la linea separa lo que paso de lo que viene`() {
-        assertEquals(
-            listOf(
-                "[2 clases, 1 hábito hecho]", "Meditar (aún puedes)", "— 60", "# Esta tarde", "Ejercicio", "# Después", "Programación", "Leer",
-                "# Hoy, sin hora", "Agua", "Pendiente viejo", "Terminar cursos", "Pagar la luz", "Renovar credencial",
-            ),
-            texto(armar(escuela, 14 * 60)),
-        )
+    fun `para ahora salen los de este rato y los que se pasaron`() {
+        fun van(d: Datos, ahora: Int) = Agenda.paraAhora(conHora(d), ahora).map { it.titulo }
+        assertEquals(listOf("Ejercicio", "Meditar"), van(escuela, 14 * 60))
+        // Lo ya hecho queda al final, para poder quitarlo.
+        assertEquals(listOf("Meditar", "Inglés"), van(escuela, 10 * 60))
+        val pausas = Habito(8, "Pausa", modo = ModoHorario.CADA, cadaMin = 120, cadaDesde = 480, cadaHasta = 1200, creado = hoy - 9)
+        val l = Agenda.paraAhora(conHora(datos(listOf(pausas))), 14 * 60 + 30)
+        assertEquals(listOf(14 * 60), l.map { it.inicio })
     }
 
     @Test
-    fun `a media clase la linea dice que esta ocupado`() {
-        val l = armar(escuela, 15 * 60 + 20)
-        val linea = l.filterIsInstance<Renglon.Ahora>().single()
-        assertTrue(linea.ocupado)
-        assertNull(linea.libre)
-        assertEquals("Programación", (l[l.indexOf(linea) + 1] as Renglon.Cosa).e.titulo)
-    }
-
-    @Test
-    fun `lo pasado y lo que no tiene hora se pueden acomodar de otra forma`() {
-        val l = texto(armar(escuela, 14 * 60, OpcionesAgenda(LugarPasado.FINAL, juntar = false, sinHora = LugarSinHora.JUNTO)))
-        assertEquals("— 60", l.first())
-        assertEquals("# Hoy, sin hora", l[1])
-        assertEquals(listOf("# Ya pasó", "Meditar (aún puedes)", "Inglés", "Cálculo", "Física"), l.takeLast(5).let { listOf(it[0]) + it.drop(1).sortedBy { x -> listOf("Meditar (aún puedes)", "Inglés", "Cálculo", "Física").indexOf(x) } })
-        val solo = texto(armar(escuela, 14 * 60, OpcionesAgenda(LugarPasado.FALTA, sinHora = LugarSinHora.OCULTAR)))
-        assertEquals(listOf("Meditar (aún puedes)", "— 60", "# Esta tarde", "Ejercicio", "# Después", "Programación", "Leer"), solo)
-    }
-
-    @Test
-    fun `el trabajo lleva adentro lo que pasa a esas horas`() {
-        val d = datos(listOf(leer), fijos = listOf(trabajo), horas = listOf(clase(1, 4, 540, 540)))
-        val e = listOf(evento(1, "Junta", 600, 660), evento(2, "Llamada", 960, 990), evento(3, "Cena", 1200, 1290))
-        assertEquals(listOf("Trabajo{Junta | — 120 | Llamada}", "# Después", "Cena", "Leer"), texto(armar(d, 14 * 60, eventos = e)))
-        assertEquals(listOf("— 60", "# Después", "Trabajo{Junta | Llamada}", "Cena", "Leer"), texto(armar(d, 8 * 60, eventos = e)))
-        assertEquals("[trabajo, 2 eventos]", texto(armar(d, 19 * 60, eventos = e)).first())
-        assertEquals(listOf("Trabajo{Junta | Llamada}", "Cena", "Leer"), texto(armar(d, null, eventos = e)))
+    fun `el dia se parte en manana tarde y noche`() {
+        val l = Agenda.porPartes(conHora(escuela), 14 * 60)
+        assertEquals(listOf(listOf("Meditar"), listOf("Ejercicio", "Programación"), listOf("Leer")), l.map { p -> if (p.pasada) p.faltan.map { it.titulo } else (p.sueltos + p.conHora).map { it.titulo } })
+        assertEquals(listOf(true to false, false to true, false to false), l.map { it.pasada to it.actual })
+        // Un rango propio sale donde se está mientras dura.
+        val caminar = datos(listOf(parte(6, "Caminar", 10, 16)))
+        fun donde(ahora: Int) = Agenda.porPartes(conHora(caminar), ahora).first { it.sueltos.isNotEmpty() }.parte
+        assertEquals(listOf(ParteDia.MANANA, ParteDia.MANANA, ParteDia.TARDE, ParteDia.TARDE), listOf(8 * 60, 11 * 60, 13 * 60, 21 * 60).map(::donde))
     }
 
     @Test
@@ -210,14 +185,6 @@ class AgendaTest {
     fun `lo que ya se cumplio en la semana no se vuelve a pedir`() {
         val correr = Habito(9, "Correr", frecuencia = Frecuencia.VECES_SEMANA, vecesSemana = 1, modo = ModoHorario.EXACTA, creado = hoy - 9)
         val d = datos(listOf(correr), listOf(Registro(1, 9, hoy - 1, 1.0)), horarios = listOf(Horario(1, 9, 420, 30)))
-        assertEquals(listOf("— null"), texto(armar(d, 14 * 60)))
-    }
-
-    @Test
-    fun `de un habito con varias horas perdidas solo se ve la ultima`() {
-        val pausas = Habito(8, "Pausa", modo = ModoHorario.CADA, cadaMin = 120, cadaDesde = 480, cadaHasta = 1200, creado = hoy - 9)
-        val l = armar(datos(listOf(pausas)), 14 * 60 + 30)
-        assertEquals("Faltan 4", (l[0] as Renglon.Cosa).e.nota)
-        assertTrue(l[1] is Renglon.Ahora)
+        assertTrue(conHora(d).isEmpty())
     }
 }

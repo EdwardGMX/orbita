@@ -12,6 +12,8 @@
     <string name="w_agenda_nota">Eventos, hábitos y tareas en orden</string>
     <string name="w_agenda_hora">Agenda con la hora</string>
     <string name="w_agenda_hora_nota">Lo que pasó, la hora y lo que falta, para marcarlo aquí</string>
+    <string name="w_partes">Mañana, tarde y noche</string>
+    <string name="w_partes_nota">Tus hábitos de cada parte del día, a un toque</string>
     <string name="w_sin_hora">Hoy, sin hora</string>
     <string name="w_sin_hora_nota">Hábitos y tareas para cuando puedas</string>
     <string name="w_horario">Horario de la semana</string>

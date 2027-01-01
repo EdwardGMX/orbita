@@ -93,11 +93,15 @@ object Fechas {
         }
     }
 
+    /** 1 h 26, para donde hay poco lugar. */
+    fun breve(minutos: Int): String = duracion(minutos).let { if (minutos > 60) it.removeSuffix(" min") else it }
+
     /** 1 h libre, pero 40 min libres. */
     fun libre(minutos: Int): String = "${duracion(minutos)} ${if (minutos in 60..119 && minutos % 60 == 0) "libre" else "libres"}"
 
     /** Falta 1 h 5 min, pero Faltan 20 min. */
-    fun conVerbo(verbo: String, minutos: Int): String = "$verbo${if (minutos == 1 || minutos in 60..119) "" else "n"} ${duracion(minutos)}"
+    fun conVerbo(verbo: String, minutos: Int, breve: Boolean = false): String =
+        "$verbo${if (minutos == 1 || minutos in 60..119) "" else "n"} ${if (breve) breve(minutos) else duracion(minutos)}"
 
     /** 40 s, 25 min o 1 h 5 min, para lo que se mide con el cronómetro. */
     fun sesion(segundos: Long): String = if (segundos in 1..59) "$segundos s" else duracion(Math.round(segundos / 60.0).toInt())

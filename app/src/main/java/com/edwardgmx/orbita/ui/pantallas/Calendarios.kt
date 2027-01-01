@@ -134,7 +134,7 @@ fun PantallaCalendarios(ir: Ir) {
             Leyenda("Bloque", "Clase, evento, hábito o tarea con duración") { Marca(e(Forma.BLOQUE, Origen.EVENTO), Color(0xFF7DB7FF)) }
             Leyenda("Punto", "Hábito a una hora, sin duración") { Marca(e(Forma.PUNTO, Origen.HABITO), c.tono(3)) }
             Leyenda("Cuadrito", "Tarea a una hora, sin duración") { Marca(e(Forma.PUNTO, Origen.TAREA), c.tinta) }
-            Leyenda("Franja delgada", "Hábito para una parte del día") { Marca(e(Forma.FRANJA, Origen.HABITO), c.tono(4)) }
+            Leyenda("Línea con su icono", "Hábito para la mañana, la tarde, la noche o un rango tuyo") { Marca(e(Forma.FRANJA, Origen.HABITO).copy(icono = "libro"), c.tono(4)) }
             Leyenda("Zona de color", "Trabajo u otro horario que va de fondo") {
                 Row(Modifier.size(16.dp, 38.dp).clip(Orbita.formas.r(4)).background(c.tono(4).copy(alpha = 0.3f))) { Box(Modifier.size(3.dp, 38.dp).background(c.tono(4))) }
             }

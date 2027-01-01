@@ -212,7 +212,7 @@ private fun Muestra(minuto: Int) {
         Modifier.fillMaxWidth().then(if (c.vidrio) Modifier.placa(borde, c.superficie, sombra = true) else Modifier.clip(borde).background(if (c.oscuro) c.barra else c.fondo).border(1.dp, c.borde, borde)).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        RelojVista(relojDeHoy(elementos, minuto, aj.reloj12, aj.sueno(ahora.dia, eventos), c.oscuro), NivelReloj.MINI, Modifier.size(136.dp))
+        RelojVista(relojDeHoy(elementos, minuto, aj.reloj12, aj.sueno(ahora.dia, eventos), c.oscuro, unaLinea = !aj.lineasSeparadas), NivelReloj.MINI, Modifier.size(136.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(Triple("Ejercicio", "Hecho", true), Triple("Agua", "1.25 de 2.5 L", false)).forEach { (nombre, nota, listo) ->
                 Tarjeta(Modifier.fillMaxWidth(), color = if (listo) tinte(3) else c.superficie, radio = 20, relleno = PaddingValues(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)) {

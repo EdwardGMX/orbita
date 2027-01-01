@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -232,6 +233,40 @@ private fun CacheDrawScope.vidrio(forma: Shape, color: Color, luz: Luz, oscuro: 
         drawPath(camino, relleno)
         drawPath(filo, borde, style = Stroke(grosor))
     }
+}
+
+/**
+ * Vidrio que no deja ver lo de atrás: la misma orilla con luz y la misma sombra, pero con un color lleno.
+ * [brillo] es cuánto se aclara del lado de la luz, y [filo] una orilla de color además de la de luz.
+ */
+@Composable
+fun Modifier.vidrioLleno(forma: Shape, relleno: Brush, brillo: Float = 0.12f, sombra: Boolean = false, filo: Color? = null): Modifier {
+    val c = Orbita.colores
+    val luz = c.luz ?: return clip(forma).background(relleno).border(1.dp, filo ?: c.linea, forma)
+    return drawWithCache {
+        val contorno = forma.createOutline(size, layoutDirection, this)
+        val camino = Path().apply { addOutline(contorno) }
+        val grosor = 1.2.dp.toPx()
+        val linea = orilla(contorno, size, grosor / 2)
+        val borde = orillaDeLuz(luz, size, c.oscuro, lleno = false)
+        val lustre = haciaLaLuz(luz, size, Color.White.copy(alpha = brillo), Color.White.copy(alpha = 0f))
+        val pincel = if (!conSombras) null else Paint().apply {
+            val capa = asFrameworkPaint()
+            capa.isAntiAlias = true
+            capa.color = Color.Black.copy(alpha = if (c.oscuro) 0.26f else 0.1f).aEntero()
+            capa.maskFilter = BlurMaskFilter((if (sombra) 12 else 6).dp.toPx(), BlurMaskFilter.Blur.NORMAL)
+        }
+        val dy = (if (sombra) 6 else 3).dp.toPx()
+        onDrawBehind {
+            if (pincel != null) clipPath(camino, ClipOp.Difference) {
+                translate(-luz.x * dy, -luz.y * dy) { drawIntoCanvas { it.drawPath(camino, pincel) } }
+            }
+            drawPath(camino, relleno)
+            drawPath(camino, lustre)
+            if (filo != null) drawPath(linea, filo, style = Stroke(grosor))
+            drawPath(linea, borde, style = Stroke(grosor))
+        }
+    }.clip(forma)
 }
 
 private fun haciaLaLuz(luz: Luz, tam: Size, cerca: Color, lejos: Color): Brush {

@@ -50,5 +50,12 @@ class RespaldoTest {
         val todas = Ajustes(bienvenida = false, ocultas = emptySet())
         File("build").mkdirs()
         File("build/orbita-ejemplo.json").writeText(Respaldo.de(Ejemplo.datos(hoy), todas).texto())
+        // Otro con hábitos de la mañana, la tarde y la noche, y clases todos los días.
+        val clases = listOf(Triple("Cálculo", 420 to 90, 1), Triple("Física", 510 to 90, 4), Triple("Programación", 900 to 90, 0))
+        val partes = Ejemplo.conPartes(Ejemplo.datos(hoy), hoy).copy(
+            fijos = clases.mapIndexed { i, (n, _, color) -> Fijo(i + 1L, n, "Salón ${i + 4}", color = color, icono = listOf("calculadora", "cohete", "codigo")[i]) },
+            horasFijas = clases.indices.associate { i -> i + 1L to (0..6).map { HoraFija(i * 7L + it + 1, i + 1L, it, clases[i].second.first, clases[i].second.second) } },
+        )
+        File("build/orbita-partes.json").writeText(Respaldo.de(partes, todas).texto())
     }
 }

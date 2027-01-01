@@ -43,7 +43,7 @@ adb pull /sdcard/Android/data/$APP/files/previas capturas/previas
 adb uninstall $APP.test; adb uninstall $APP
 
 echo "== Recorrido con el APK final =="
-mkdir -p app/build && cp salida/orbita-ejemplo.json app/build/
+mkdir -p app/build && cp salida/orbita-*.json app/build/
 adb install "$(ls salida/*release.apk | head -1)"
 adb logcat -c; adb logcat -b crash -c
 python3 pruebas/emulador.py capturas "$PASOS" 2>&1 | tee capturas/recorrido.txt
