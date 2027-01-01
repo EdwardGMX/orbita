@@ -84,10 +84,10 @@ jobs:
             pasos: "bienvenida,marcar y deshacer,crear hábito con varios horarios,respaldo: guardar,respaldo: recuperar,hoy,reloj del día,plan,tareas,hábitos,cantidad,cronómetro,cuenta regresiva y manual,avances,horas distintas por día,sueño por día,corregir un día,mediciones,personalizar,estilos,catálogo de widgets"
           - api: 34
             parte: b
-            pasos: "actualizar sin perder nada,respaldo: recuperar,widgets en la pantalla de inicio,12 y 24 horas desde un widget,widgets que se tocan,cronómetro desde un widget,cambiar un widget ya puesto,horarios fijos,widgets de la agenda"
+            pasos: "actualizar sin perder nada,bienvenida,respaldo: recuperar,widgets en la pantalla de inicio,12 y 24 horas desde un widget,widgets que se tocan,cronómetro desde un widget,cambiar un widget ya puesto,horarios fijos,widgets de la agenda"
           - api: 34
             parte: c
-            pasos: "actualizar sin perder nada,respaldo: recuperar,recordatorio de una tarea,recordatorio de un horario,recordatorio de un hábito,fin de la cuenta regresiva,después de reiniciar,pantalla chica y letra grande,girar el teléfono,agenda por partes del día"
+            pasos: "actualizar sin perder nada,bienvenida,respaldo: recuperar,recordatorio de una tarea,recordatorio de un horario,recordatorio de un hábito,fin de la cuenta regresiva,después de reiniciar,pantalla chica y letra grande,girar el teléfono,agenda por partes del día"
           - api: 28
             parte: a
             pasos: "actualizar sin perder nada,humo,respaldo: recuperar,horas distintas por día,corregir un día,estilos,horarios fijos,agenda por partes del día,recorrer todo"
@@ -96,7 +96,7 @@ jobs:
             pasos: "actualizar sin perder nada,bienvenida,respaldo: recuperar,horas distintas por día,sueño por día,corregir un día,mediciones,avances,estilos,widgets en la pantalla de inicio,12 y 24 horas desde un widget,widgets que se tocan"
           - api: 36
             parte: b
-            pasos: "actualizar sin perder nada,respaldo: recuperar,horarios fijos,widgets de la agenda,recordatorio de una tarea,recordatorio de un horario,fin de la cuenta regresiva,agenda por partes del día,recorrer todo"
+            pasos: "actualizar sin perder nada,bienvenida,respaldo: recuperar,horarios fijos,widgets de la agenda,recordatorio de una tarea,recordatorio de un horario,fin de la cuenta regresiva,agenda por partes del día,recorrer todo"
     env:
       PASOS: ${{ matrix.pasos }}
     steps:
@@ -143,7 +143,7 @@ jobs:
               for f in sorted(glob.glob("capturas/*.png") + glob.glob("capturas/previas/*.png")):
                   n = os.path.basename(f)
                   previa = n.startswith("previa")
-                  if n[:2] not in ("25", "26", "27", "66", "73", "78", "79", "80", "83", "91", "92", "93", "94") and not n.startswith("falla") and not previa:
+                  if n[:2] not in ("26", "78", "79", "80", "83", "91", "92", "93", "94") and not n.startswith("falla") and not previa:
                       continue
                   i = Image.open(f)
                   if not previa:
