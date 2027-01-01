@@ -6,7 +6,7 @@ App para Android que junta tus hábitos, tus eventos, tus tareas y tu tiempo en 
 
 | Hoy | Reloj del día | Agenda | Avances | Widgets |
 | --- | --- | --- | --- | --- |
-| ![Pantalla Hoy](imagenes/hoy.webp) | ![Reloj del día](imagenes/reloj.webp) | ![Agenda en un día de trabajo](imagenes/agenda.webp) | ![Avances](imagenes/avances.webp) | ![Widgets](imagenes/widgets.webp) |
+| ![Pantalla Hoy](imagenes/hoy.webp) | ![Reloj del día](imagenes/reloj.webp) | ![Agenda del día](imagenes/agenda.webp) | ![Avances](imagenes/avances.webp) | ![Widgets](imagenes/widgets.webp) |
 
 ## Instalar
 
