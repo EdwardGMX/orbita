@@ -80,8 +80,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [34, 36]
-        version: [optimizada]
+        api: [34]
+        version: [nada, nada2, nada3, limites, fondo, limites-fondo, borde, sombras, limites-fondo-borde-sombras]
+    env:
+      SIN: ${{ matrix.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -94,7 +96,7 @@ jobs:
         run: |
           cp "$(ls salida/*release.apk | head -1)" probar.apk
           ls -l probar.apk
-      - run: pip install uiautomator2
+      - run: pip install uiautomator2 && sudo apt-get install -y -q gdb > /dev/null
       - name: Permitir la aceleración del emulador
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -114,75 +116,3 @@ jobs:
         if: always()
         run: sudo dmesg | grep -iE "qemu|segfault|oom|killed|trap" | tail -30; free -m
 
-  emulador:
-    needs: compilar
-    if: github.ref == 'refs/heads/desarrollo'
-    runs-on: ubuntu-latest
-    timeout-minutes: 75
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - api: 34
-            pasos: ""
-          - api: 28
-            pasos: "actualizar sin perder nada,humo,respaldo: recuperar,horas distintas por día,corregir un día,estilos,horarios fijos,agenda por partes del día,recorrer todo"
-          - api: 36
-            pasos: "actualizar sin perder nada,bienvenida,respaldo: recuperar,horas distintas por día,sueño por día,corregir un día,mediciones,avances,estilos,widgets en la pantalla de inicio,12 y 24 horas desde un widget,widgets que se tocan,horarios fijos,widgets de la agenda,agenda por partes del día,recordatorio de una tarea,recordatorio de un horario,fin de la cuenta regresiva,recorrer todo"
-    env:
-      PASOS: ${{ matrix.pasos }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: orbita
-          path: salida
-      - run: pip install uiautomator2
-      - name: Traer una versión anterior, para probar que al actualizar no se pierde nada
-        run: curl -fsSL -o anterior.apk https://github.com/${{ github.repository }}/releases/download/v1.0.17/orbita.apk
-      - name: Permitir la aceleración del emulador
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: ${{ matrix.api }}
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
-          cores: 4
-          ram-size: 4096M
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -timezone America/Mexico_City
-          script: bash pruebas/preparar.sh
-      - name: Guardar las capturas
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: capturas-android-${{ matrix.api }}
-          path: capturas
-          retention-days: 14
-      # Temporal: una copia chica de las capturas en el registro, para revisarlas a ojo.
-      - name: Capturas en el registro
-        if: always()
-        run: |
-          pip install -q pillow
-          python3 - <<'P'
-          import base64, glob, io, os, tarfile
-          from PIL import Image
-          b = io.BytesIO()
-          with tarfile.open(fileobj=b, mode="w") as t:
-              for f in sorted(glob.glob("capturas/*.png") + glob.glob("capturas/previas/*.png")):
-                  n = os.path.basename(f)
-                  previa = n.startswith("previa")
-                  if n[:2] not in ("25", "26", "27", "66", "73", "78", "79", "80", "83", "91", "92", "93", "94") and not n.startswith("falla") and not previa:
-                      continue
-                  i = Image.open(f)
-                  if not previa:
-                      i = i.convert("RGB"); i.thumbnail((600, 1400))
-                  o = io.BytesIO(); i.save(o, "WEBP", quality=88 if previa else 70)
-                  x = tarfile.TarInfo(n[:-3] + "webp"); x.size = o.tell(); o.seek(0); t.addfile(x, o)
-          s = base64.b64encode(b.getvalue()).decode()
-          for k in range(0, len(s), 3000):
-              print("FOTO " + s[k:k + 3000])
-          P

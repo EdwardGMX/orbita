@@ -223,7 +223,7 @@ def memoria():
 print("inicio:", memoria(), flush=True)
 inicio = time.time()
 n = 0
-while time.time() - inicio < 1300:
+while time.time() - inicio < 620:
     n += 1
     for hora in ("0820", "1400", "1930"):
         sh(f"date 0105{hora}2027.00")

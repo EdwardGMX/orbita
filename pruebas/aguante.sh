@@ -37,7 +37,25 @@ adb shell "content query --uri content://com.android.calendar/events --projectio
 
 mkdir -p app/build && cp salida/orbita-*.json app/build/
 adb logcat -c
+Q=$(ps -eo pid,comm,rss --sort=-rss | grep -i qemu | head -1 | awk '{print $1}')
+ps -o args= -p $Q | cut -c1-400
+cat > /tmp/g.gdb <<'G'
+set pagination off
+set print thread-events off
+handle SIGUSR1 SIGUSR2 SIGPIPE SIGALRM SIGCHLD SIGIO SIG32 SIG33 SIG34 SIG35 nostop noprint pass
+catch syscall exit_group
+continue
+info program
+bt 45
+thread apply all bt 8
+G
+(sudo gdb -q -batch -p $Q -x /tmp/g.gdb > /tmp/gdb.txt 2>&1 &)
+sleep 25; tail -3 /tmp/gdb.txt | cut -c1-200
 timeout 1900 python3 pruebas/aguante.py capturas "" probar.apk
 echo "termino con $?"
 timeout 20 adb devices
 timeout 20 adb logcat -d -b crash | tail -40
+sleep 5
+echo "== DEPURADOR"
+grep -vE "^\[New|^\[Thread|^Reading|^warning|debuginfod|^$" /tmp/gdb.txt | head -260 | cut -c1-260
+echo "== FIN"
