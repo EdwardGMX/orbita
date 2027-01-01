@@ -563,7 +563,7 @@ def _():
         bajar_hasta("Antes")
         tocar("Antes")
         time.sleep(0.8)
-    bajar_hasta("Inglés")
+    bajar_hasta("Ejercicio")
     revisar("8:00 a 8:45 am")
     foto("73_plan_martes")
 
