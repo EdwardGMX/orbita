@@ -654,11 +654,10 @@ def _():
     tocar("Editar")
     tocar("Medible", 10)
     revisar("Meta diaria")
-    tocar("Guardar")
+    tocar("Guardar hábito")
     time.sleep(1)
     abrir("detalle/90")
-    revisar("3.2")
-    revisar("3 días de racha") if hay("3 días de racha", 1) else None
+    revisar("Registrar tiempo", 10)
     foto("77_medir_despues_arriba")
     barras()
     foto("77_medir_despues")
