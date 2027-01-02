@@ -43,6 +43,10 @@ data class Elemento(
     val omitido: Boolean = false,
     /** Empezó el día anterior, como un turno de noche. */
     val deAyer: Boolean = false,
+    /** Lo que se hizo de un hábito, a la hora en que pasó. */
+    val medido: Medido? = null,
+    /** Un hábito a medias se puede terminar aunque ya haya pasado su hora: hasta qué minuto. 0 si no aplica. */
+    val hasta: Int = 0,
 ) {
     val duracion: Int get() = fin - inicio
 

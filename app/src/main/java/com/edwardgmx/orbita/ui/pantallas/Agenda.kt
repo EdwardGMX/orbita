@@ -6,12 +6,15 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -24,6 +27,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -34,6 +39,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -46,8 +52,12 @@ import com.edwardgmx.orbita.dominio.Elemento
 import com.edwardgmx.orbita.dominio.Fechas
 import com.edwardgmx.orbita.dominio.Forma
 import com.edwardgmx.orbita.dominio.LugarSinHora
+import com.edwardgmx.orbita.dominio.MINUTOS_DIA
+import com.edwardgmx.orbita.dominio.MedidasDia
+import com.edwardgmx.orbita.dominio.Medido
 import com.edwardgmx.orbita.dominio.MomentoAgenda
 import com.edwardgmx.orbita.dominio.Origen
+import com.edwardgmx.orbita.dominio.Pieza
 import com.edwardgmx.orbita.dominio.mayuscula
 import com.edwardgmx.orbita.orbita
 import com.edwardgmx.orbita.reloj.ColoresReloj
@@ -137,7 +147,8 @@ fun CuadroAhora(x: MomentoAgenda, habitos: List<Elemento>, quedan: Boolean, ahor
                 Column(Modifier.weight(1f)) {
                     Titulo(Fechas.hora(ahora), 25, lineas = 1)
                     Texto(a?.titulo ?: if (s == null && !quedan) "Nada más por hoy" else "Libre", tam = 15, peso = FontWeight.Bold, lineas = 1)
-                    if (a != null) Texto(Fechas.conVerbo("Queda", a.fin - ahora, breve = true), tam = 13, peso = FontWeight.Medium, lineas = 1)
+                    if (a != null) Texto(
+                        if (a.medido?.vivo == true) "${if (a.medido.detenido(ahora)) "En pausa," else "Llevas"} ${a.medido.total}" else Fechas.conVerbo("Queda", a.fin - ahora, breve = true), tam = 13, peso = FontWeight.Medium, lineas = 1)
                 }
             }
             if (s != null) Row(Modifier.clip(Orbita.formas.r(13)).clickable { m.abrir(s) }.padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -198,7 +209,7 @@ private fun FilaSuelta(e: Elemento, m: ManosAgenda) {
             if (rango) Aro(e, 32.dp) else Cuadro(e, 32.dp, 11)
             Column(Modifier.weight(1f)) {
                 Texto(e.titulo, tam = 15, peso = FontWeight.SemiBold, lineas = 1)
-                val nota = if (rango) listOf(e.nota, Frases.parte(e.inicio, e.fin).replaceFirstChar { it.lowercaseChar() }).filter { it.isNotEmpty() }.joinToString(", ").mayuscula() else if (e.hecho && e.nota.isEmpty()) "Hecho" else e.nota
+                val nota = if (rango && e.hasta > 0) e.nota else if (rango) listOf(e.nota, Frases.parte(e.inicio, e.fin).replaceFirstChar { it.lowercaseChar() }).filter { it.isNotEmpty() }.joinToString(", ").mayuscula() else if (e.hecho && e.nota.isEmpty()) "Hecho" else e.nota
                 if (nota.isNotEmpty()) Gris(nota, tam = 13, lineas = 1)
             }
         }
@@ -287,6 +298,13 @@ fun PantallaOpcionesAgenda(ir: Ir) {
                 { si -> app.ajustes.cambiar { it.copy(agendaSinHora = if (si) LugarSinHora.DESPUES else LugarSinHora.OCULTAR) } },
                 nota = "Hábitos y tareas para cualquier momento, antes del horario",
             )
+            FilaConInterruptor(
+                "Mostrar el tiempo medido", aj.agendaMedido, { si -> app.ajustes.cambiar { it.copy(agendaMedido = si) } },
+                nota = if (aj.agendaMedido) "Ves tus ratos, sus pausas y lo que llevas" else "Una sola tarjeta por hábito, sin pausas",
+            )
+            Texto("Así se ve tu día", Modifier.padding(top = 10.dp, bottom = 8.dp), tam = 14, peso = FontWeight.SemiBold)
+            MuestraAgenda(aj.agendaMedido)
+            Gris("Cambiarlo no borra nada. Toca una tarjeta para ver sus ratos.", Modifier.padding(top = 8.dp), tam = 14)
             Titulo("Cómo se acomoda", 18, Modifier.padding(top = 18.dp, bottom = 4.dp))
             Nota("repetir", "Los hábitos de la mañana, la tarde o la noche se mueven con la hora. Van enfrente si caben, después de lo que sigue si no, y al final se quedan atrás.")
             Nota("pasos", "La línea de color de la derecha dice hasta cuándo puedes hacer cada uno.")
@@ -299,6 +317,37 @@ fun PantallaOpcionesAgenda(ir: Ir) {
             }
             Fila("Calendario del teléfono", nota = if (aj.calendario && app.calendario.permitido()) "Tus eventos se leen de ahí" else "Aún no está conectado", icono = "calendario", alTocar = { ir.a("calendarios") }) {
                 Icono("adelante", tam = 18.dp, color = c.gris)
+            }
+        }
+    }
+}
+
+/** Un pedazo de un día inventado, dibujado con las mismas tarjetas de la agenda. */
+@Composable
+private fun MuestraAgenda(detallada: Boolean) {
+    val c = Orbita.colores
+    val capas = recordarCapas()
+    val medidas = MedidasDia.conLetra(LocalDensity.current.fontScale)
+    val letra = medidas.minimo / 36f
+    val manos = remember { ManosAgenda(null, {}, { false }, { false }, {}, {}, {}) }
+    fun h(hora: Int, min: Int) = hora * 60 + min
+    fun hecho(n: String, icono: String, color: Int, x: Medido) = Elemento(n, Origen.HABITO, Forma.BLOQUE, n, x.inicio, x.fin, color, true, icono, hecho = true, medido = x)
+    val falta = Elemento("falta", Origen.HABITO, Forma.FRANJA, "Practicar inglés", h(17, 36), h(18, 0), 1, true, "audifonos", nota = "Faltan 10 min", hasta = MINUTOS_DIA)
+    val estudiar = Medido(listOf(h(12, 50) to h(13, 20), h(13, 40) to h(14, 10)), 3600, detalle = detallada)
+    val ingles = Medido(listOf(h(16, 40) to h(16, 45), h(17, 15) to h(17, 20)), 600, parcial = true)
+    val lista = if (detallada) listOf(hecho("Estudiar", "graduacion", 2, estudiar), hecho("Practicar inglés", "audifonos", 1, ingles), falta) else listOf(hecho("Estudiar", "graduacion", 2, estudiar), falta)
+    Column(
+        Modifier.fillMaxWidth().placa(Orbita.formas.r(26), c.superficie, sombra = true).padding(start = 8.dp, end = 12.dp, top = 12.dp, bottom = 12.dp).clearAndSetSemantics {
+            contentDescription = if (detallada) "Ejemplo: Estudiar, 1 hora en 1 hora 20. Practicar inglés, 10 minutos en 40, y aparte los 10 que faltan."
+            else "Ejemplo: Estudiar, 1 hora. Practicar inglés, faltan 10 minutos."
+        },
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        for (e in lista) key(e.clave) {
+            val alto = if (detallada && e.medido != null) 56 * letra else 38 * letra
+            Row(Modifier.fillMaxWidth().height(alto.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                Texto(Fechas.horaSola(e.inicio), Modifier.width((46 * letra).dp).padding(top = 9.dp), tam = 13, peso = FontWeight.Medium, color = c.gris, alineado = TextAlign.End, lineas = 1)
+                BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) { TarjetaPieza(Pieza(e, 0f, alto), maxWidth, medidas, letra, capas, manos) }
             }
         }
     }

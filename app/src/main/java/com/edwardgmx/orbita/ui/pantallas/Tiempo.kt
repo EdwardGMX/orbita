@@ -61,6 +61,7 @@ import com.edwardgmx.orbita.datos.TipoHabito
 import com.edwardgmx.orbita.dominio.Estadisticas
 import com.edwardgmx.orbita.dominio.Fechas
 import com.edwardgmx.orbita.dominio.MINUTOS_DIA
+import com.edwardgmx.orbita.dominio.Medidos
 import com.edwardgmx.orbita.dominio.Reglas
 import com.edwardgmx.orbita.dominio.Unidades
 import com.edwardgmx.orbita.orbita
@@ -354,7 +355,7 @@ private fun ultimaSesion(d: Datos, habito: Long): Registro? =
 private fun textoSesion(r: Registro, hoy: Long): String {
     val horas = if (r.inicio > 0) {
         val a = Fechas.minutoDe(Instant.ofEpochMilli(r.inicio).atZone(ZoneId.systemDefault()).toLocalTime())
-        if (r.segundos < 60) "${Fechas.hora(a)}, ${Fechas.sesion(r.segundos)}" else Fechas.rango(a, a + Math.round(r.segundos / 60.0).toInt())
+        if (r.segundos < 60) "${Fechas.hora(a)}, ${Fechas.sesion(r.segundos)}" else Fechas.rango(a, a + Math.round((r.segundos + Medidos.enPausa(r)) / 60.0).toInt())
     } else Fechas.sesion(r.segundos)
     return if (r.dia == hoy) horas else "${Fechas.relativa(r.dia, hoy)}, $horas"
 }

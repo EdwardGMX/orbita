@@ -197,7 +197,7 @@ private fun FilaRato(h: Habito, dia: Long, r: Rato, abierto: Boolean, alAbrir: (
                     },
                     peso = FontWeight.SemiBold, lineas = 1,
                 )
-                Gris(if (r.deTiempo && inicio != null) dura else anotado?.replaceFirstChar { it.uppercaseChar() } ?: "Sin hora", lineas = 1)
+                Gris(if (r.deTiempo && inicio != null) dura + (if (r.pausado >= 60) ", más ${Fechas.sesion(r.pausado)} de pausa" else "") else anotado?.replaceFirstChar { it.uppercaseChar() } ?: "Sin hora", lineas = 1)
             }
             BotonIcono("basura", "Quitar este registro", alQuitar, color = c.peligro, icono = 20.dp)
         }

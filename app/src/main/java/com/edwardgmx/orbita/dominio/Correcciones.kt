@@ -19,9 +19,14 @@ data class Rato(
     /** Se mide en tiempo. Si no, es una cantidad o una marca. */
     val deTiempo: Boolean,
     val tocado: Boolean = false,
+    /** Cuándo estuvo en pausa, en segundos desde que empezó. */
+    val pausas: List<LongRange> = emptyList(),
 ) {
     val minutos: Int get() = Math.round(segundos / 60.0).toInt()
-    val fin: Int? get() = inicio?.plus(minutos)
+
+    /** Cuánto duraron las pausas. */
+    val pausado: Long get() = pausas.sumOf { it.last - it.first }
+    val fin: Int? get() = inicio?.plus(Math.round((segundos + pausado) / 60.0).toInt())
 }
 
 /** Lo que se puede cambiar en lo registrado de un día. Nada se guarda hasta que la persona lo pide. */
@@ -37,7 +42,7 @@ object Correcciones {
                 medido && r.segundos == 0L -> horaDelTramo(r, dia, tramos, zona)
                 else -> null
             }
-            Rato(r, inicio, if (medido) Math.round(r.valor * Unidades.de(h.unidad).segundos) else r.segundos, r.valor, deTiempo)
+            Rato(r, inicio, if (medido) Math.round(r.valor * Unidades.de(h.unidad).segundos) else r.segundos, r.valor, deTiempo, pausas = if (r.inicio > 0) Medidos.pausas(r.pausas) else emptyList())
         }.sortedWith(compareBy({ it.inicio ?: horaDeMarca(it.registro, dia, zona) ?: Int.MAX_VALUE }, { it.registro.id }))
 
     fun mideTiempo(h: Habito): Boolean = h.tipo == TipoHabito.MEDIBLE && Unidades.esTiempo(h.unidad)
@@ -56,19 +61,25 @@ object Correcciones {
     private fun minuto(ms: Long, dia: Long, zona: ZoneId): Int =
         ChronoUnit.MINUTES.between(LocalDate.ofEpochDay(dia).atStartOfDay(), LocalDateTime.ofInstant(Instant.ofEpochMilli(ms), zona)).toInt()
 
+    /** Un rato que va de [inicio] a [largo] segundos después. Solo quedan las pausas que siguen adentro. */
+    private fun recortar(r: Rato, inicio: Int, largo: Long, pausas: List<LongRange>): Rato? {
+        val quedan = pausas.filter { it.first > 0 && it.last < largo }
+        val segundos = largo - quedan.sumOf { it.last - it.first }
+        return if (segundos < 60) null else r.copy(inicio = inicio, segundos = segundos, pausas = quedan, tocado = true)
+    }
+
     /** Cambia cuándo empezó sin cambiar cuándo terminó. */
     fun empezar(r: Rato, minuto: Int): Rato {
         val a = r.inicio ?: return r
-        val quedan = r.segundos - (minuto - a) * 60L
-        return if (minuto < 0 || quedan < 60) r else r.copy(inicio = minuto, segundos = quedan, tocado = true)
+        val corrido = (minuto - a) * 60L
+        return if (minuto < 0) r else recortar(r, minuto, r.segundos + r.pausado - corrido, r.pausas.map { it.first - corrido..it.last - corrido }) ?: r
     }
 
     /** Cambia cuándo terminó. Una hora anterior al inicio es del día siguiente. */
     fun terminar(r: Rato, minuto: Int): Rato {
         val a = r.inicio ?: return r
         val fin = r.fin ?: return r
-        val quedan = r.segundos + (minuto - fin) * 60L
-        return if (minuto > TOPE || quedan < 60) r else r.copy(segundos = quedan, tocado = true).takeIf { minuto > a } ?: r
+        return if (minuto > TOPE || minuto <= a) r else recortar(r, a, r.segundos + r.pausado + (minuto - fin) * 60L, r.pausas) ?: r
     }
 
     /** Elige a qué hora empezó. Si es después de que terminó, se recorre todo el rato. */
@@ -114,6 +125,7 @@ object Correcciones {
             valor = if (porUnidad > 0) r.segundos.toDouble() / porUnidad else r.valor,
             segundos = if (r.inicio != null || r.registro.segundos > 0) r.segundos else 0,
             inicio = inicio,
+            pausas = Medidos.texto(r.pausas),
         )
     }
 }

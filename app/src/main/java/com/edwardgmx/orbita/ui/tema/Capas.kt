@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import com.edwardgmx.orbita.dominio.Medido
 import com.edwardgmx.orbita.dominio.Paleta
 import com.edwardgmx.orbita.dominio.ParteDia
 
@@ -31,6 +32,10 @@ class Capas(private val c: Colores) {
 
     /** Algo con hora, pintado de su color. [vivo] es su tono pastel. */
     fun pintada(vivo: Color, apagada: Boolean = false): Color = mezcla(base, vivo.toArgb(), if (apagada) 0.08f else 0.25f, if (apagada) 0.16f else 0.42f)
+
+    /** El tiempo que se midió de un hábito: más fuerte si sigue en marcha, y más claro si solo se anotó cuánto duró. */
+    fun medida(vivo: Color, x: Medido): Color =
+        if (x.vivo) mezcla(base, vivo.toArgb(), 0.36f, 0.52f) else if (x.anotado) mezcla(base, vivo.toArgb(), 0.1f, 0.18f) else mezcla(base, vivo.toArgb(), 0.22f, 0.38f)
 
     /** Lo que lleva otras cosas adentro, como el trabajo. */
     fun zona(vivo: Color): Color = Color(Paleta.mezclar(if (c.oscuro) 0xFF16181C.toInt() else blanco, vivo.toArgb(), 0.33f))

@@ -31,7 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -49,6 +51,7 @@ import com.edwardgmx.orbita.dominio.Fechas
 import com.edwardgmx.orbita.dominio.Forma
 import com.edwardgmx.orbita.dominio.MINUTOS_DIA
 import com.edwardgmx.orbita.dominio.Mediciones
+import com.edwardgmx.orbita.dominio.Medido
 import com.edwardgmx.orbita.dominio.MedidasDia
 import com.edwardgmx.orbita.dominio.Origen
 import com.edwardgmx.orbita.dominio.ParteDia
@@ -110,7 +113,10 @@ fun HorarioDelDia(d: DiaAcomodado, medidas: MedidasDia, abierto: Boolean, m: Man
         d.yAhora?.let { LineaAhora(it, m.ahora ?: 0, izquierda, letra) }
         for (p in d.piezas) key(p.e.clave) {
             val a = anchos.getValue(p.e.clave)
-            if (p.cabeza != null && p.nivel == 0) EnSuLugar(p.y + p.cabeza, medidas.cabeza, a) { Contenido(p, medidas.cabeza, a.w, letra, m) }
+            if (p.cabeza != null && p.nivel == 0) EnSuLugar(p.y + p.cabeza, medidas.cabeza, a) {
+                if (p.e.medido != null && conRatos(p.e)) Box(Modifier.fillMaxSize().clickable(onClickLabel = "Ver sus ratos") { m.abrir(p.e) }) { ContenidoMedido(p.e, p.e.medido, medidas.cabeza, a.w, letra, m) }
+                else Contenido(p, medidas.cabeza, a.w, letra, m)
+            }
             else EnSuLugar(p.y, p.alto, a) { TarjetaPieza(p, a.w, medidas, letra, capas, m) }
         }
         Lineas(d, paso)
@@ -171,7 +177,9 @@ private fun Zona(p: Pieza, capas: Capas, m: ManosAgenda) {
     val raya = if (Orbita.colores.oscuro) Color.White.copy(alpha = 0.15f) else Color(0xFF14323C).copy(alpha = 0.12f)
     // Puede medir medio día, así que no se recorta: las rayas se acortan en las esquinas y al tocarla no lleva onda.
     val tocar = if (p.e.contiene) Modifier else Modifier.clickable(interactionSource = null, indication = null) { m.abrir(p.e) }
-    Box(Modifier.fillMaxSize().vidrioLleno(Orbita.formas.r(20), capas.zona(vivo), 0.1f, filo = vivo.copy(alpha = 0.5f), recortar = false).then(tocar)) {
+    val x = p.e.medido
+    val fondo = if (x == null) capas.zona(vivo) else if (conRatos(p.e)) capas.medida(vivo, x) else capas.neutra(true)
+    Box(Modifier.fillMaxSize().vidrioLleno(Orbita.formas.r(20), fondo, 0.1f, filo = vivo.copy(alpha = if (x != null && !conRatos(p.e)) 0.2f else 0.5f), recortar = false).then(tocar)) {
         Canvas(Modifier.fillMaxSize()) {
             val r = 20.dp.toPx()
             for (y in p.rayas) {
@@ -181,18 +189,96 @@ private fun Zona(p: Pieza, capas: Capas, m: ManosAgenda) {
                 drawLine(raya, Offset(x, h), Offset(size.width - x, h), 1.dp.toPx())
             }
         }
+        Barrita(p.e)
     }
 }
 
+/** Si se ve con sus horas y pausas, y no solo cuánto fue. Lo que mide el cronómetro siempre se ve así. */
+private fun conRatos(e: Elemento): Boolean = e.medido != null && (e.medido.detalle || e.medido.vivo)
+
 @Composable
-private fun TarjetaPieza(p: Pieza, w: Dp, medidas: MedidasDia, letra: Float, capas: Capas, m: ManosAgenda) {
+internal fun TarjetaPieza(p: Pieza, w: Dp, medidas: MedidasDia, letra: Float, capas: Capas, m: ManosAgenda) {
     val e = p.e
+    if (e.medido != null && conRatos(e)) {
+        val forma = Orbita.formas.r(if (p.alto < 30) 10 else 15)
+        val vivo = vivo(e)
+        Box(
+            Modifier.fillMaxSize().vidrioLleno(forma, capas.medida(vivo, e.medido), 0.12f).then(if (e.medido.vivo) Modifier.border(1.5.dp, vivo.copy(alpha = 0.75f), forma) else Modifier)
+                .clickable(onClickLabel = if (e.medido.vivo) "Abrir el cronómetro" else "Ver sus ratos") { m.abrir(e) },
+        ) {
+            ContenidoMedido(e, e.medido, if (p.cabeza != null) medidas.cabeza else p.alto, w, letra, m)
+            Barrita(e)
+        }
+        return
+    }
     val pintada = e.origen == Origen.EVENTO || e.origen == Origen.FIJO
     val color = if (pintada) capas.pintada(vivo(e), p.pasada) else capas.neutra(e.hecho || p.pasada && e.origen == Origen.TAREA)
     Box(
         Modifier.fillMaxSize().vidrioLleno(Orbita.formas.r(if (p.alto < 30) 10 else 15), color, if (e.hecho || p.pasada && pintada) 0.05f else if (pintada) 0.1f else 0.13f)
             .clickable { m.abrir(e) },
     ) { Contenido(p, if (p.cabeza != null) medidas.cabeza else p.alto, w, letra, m) }
+}
+
+/** Cuándo se hizo y cuánto fue en total. */
+@Composable
+private fun ContenidoMedido(e: Elemento, x: Medido, alto: Float, w: Dp, letra: Float, m: ManosAgenda) {
+    val c = Orbita.colores
+    val grande = alto > 50 * letra
+    val detenido = m.ahora?.let(x::detenido) == true
+    // Sin lugar para la barrita abajo, el texto sube un poco para no encimarse.
+    val abajo = if (!grande && x.conPausas) 7.dp else 0.dp
+    Row(
+        Modifier.fillMaxWidth().height(alto.dp).padding(start = 7.dp, end = 11.dp, top = if (grande) 7.dp else 0.dp, bottom = abajo),
+        verticalAlignment = if (grande) Alignment.Top else Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),
+    ) {
+        if (w > 92.dp * letra) {
+            val color = colorDe(e)
+            val icono = if (x.vivo || x.parcial && !x.anotado) e.icono else "marca"
+            Box(
+                Modifier.size(24.dp).clip(CircleShape).then(if (x.anotado) Modifier.background(if (c.oscuro) Color(0x590A121A) else Color(0x66FFFFFF)).border(2.dp, color, CircleShape) else Modifier.background(color)),
+                contentAlignment = Alignment.Center,
+            ) { Icono(icono, tam = 14.dp, color = if (x.anotado) color else sobreColor(e), grosor = if (icono == "marca") 3f else 2.2f) }
+        }
+        Column(Modifier.weight(1f).padding(top = if (grande) 2.dp else 0.dp)) {
+            Texto(e.titulo, tam = 14, peso = FontWeight.SemiBold, lineas = 1)
+            if (grande) Texto(
+                when {
+                    x.anotado -> "Anotado a ${Fechas.conArticulo(x.fin)}"
+                    x.vivo -> "Desde ${Fechas.conArticulo(e.inicio)}"
+                    else -> Fechas.rango(e.inicio, e.fin)
+                },
+                tam = 12, lineas = 1,
+            )
+        }
+        val en = if (x.conPausas) "en ${Fechas.breve(e.duracion)}" else ""
+        if (grande) Column(Modifier.padding(top = 2.dp), horizontalAlignment = Alignment.End) {
+            Texto(x.total, tam = 14, peso = FontWeight.Bold, lineas = 1)
+            val nota = if (detenido) "En pausa" else en
+            if (nota.isNotEmpty() && w >= 150.dp * letra) Texto(nota, tam = 12, lineas = 1)
+        } else if (w >= 120.dp * letra) Texto(if (en.isEmpty() || w < 190.dp * letra) x.total else "${x.total} $en", tam = 13, peso = FontWeight.Bold, lineas = 1)
+    }
+}
+
+/** Los ratos de una tarjeta a escala, con sus pausas en blanco. */
+@Composable
+private fun Barrita(e: Elemento) {
+    val x = e.medido?.takeIf { it.conPausas } ?: return
+    val color = colorDe(e)
+    val pista = if (Orbita.colores.oscuro) Color.White.copy(alpha = 0.2f) else Color(0xFF14323C).copy(alpha = 0.14f)
+    Canvas(Modifier.fillMaxSize()) {
+        val a = 40.dp.toPx().coerceAtMost(size.width * 0.3f)
+        val largo = size.width - a - 11.dp.toPx()
+        val grosor = 4.dp.toPx()
+        val y = size.height - 5.dp.toPx() - grosor
+        val redondo = CornerRadius(grosor / 2)
+        drawRoundRect(pista, Offset(a, y), Size(largo, grosor), redondo)
+        val dura = e.duracion.coerceAtLeast(1)
+        for ((de, hasta) in x.ratos) {
+            val x0 = a + largo * (de - e.inicio).coerceAtLeast(0) / dura
+            val ancho = (largo * (minOf(hasta, e.fin) - maxOf(de, e.inicio)) / dura).coerceAtLeast(grosor)
+            drawRoundRect(color, Offset(x0.coerceAtMost(a + largo - ancho), y), Size(ancho, grosor), redondo)
+        }
+    }
 }
 
 /** El icono, qué es, cuándo y su casilla. Se quitan datos conforme hay menos lugar. */
@@ -233,6 +319,9 @@ private fun notaDe(p: Pieza): String {
     val e = p.e
     val rango = if (e.duracion > 0) Fechas.rango(e.inicio, e.fin) else Fechas.hora(e.inicio)
     return when {
+        e.medido != null -> e.medido.total
+        // Lo que falta de algo que ya pasó de su hora ya no lleva la hora.
+        e.hasta > 0 -> e.nota
         e.forma == Forma.FRANJA -> if (ParteDia.exacta(e) == null) juntar(e.nota, rango) else e.nota.ifEmpty { Frases.parte(e.inicio, e.fin) }
         p.cabeza != null -> rango
         e.origen == Origen.TAREA -> juntar("Tarea", rango)
@@ -245,6 +334,7 @@ private fun notaDe(p: Pieza): String {
 private fun ladoDe(p: Pieza, chica: Boolean, marca: Boolean, ahora: Int?): String {
     val e = p.e
     return when {
+        e.medido != null -> if (chica) e.medido.total else ""
         e.forma == Forma.FRANJA -> if (chica) e.nota.substringBefore(',') else ""
         marca || e.origen == Origen.HABITO || e.origen == Origen.TAREA -> if (chica) Fechas.hora(e.inicio) else ""
         ahora == null -> if (chica) Fechas.hora(e.inicio) else ""

@@ -113,6 +113,8 @@ data class Registro(
     val momento: Long = 0,
     val segundos: Long = 0,
     val inicio: Long = 0,
+    /** Cuándo estuvo en pausa el cronómetro, en segundos desde el inicio: «600-1800». Ver [com.edwardgmx.orbita.dominio.Medidos]. */
+    val pausas: String = "",
 ) {
     companion object {
         const val SIN_TRAMO = -1

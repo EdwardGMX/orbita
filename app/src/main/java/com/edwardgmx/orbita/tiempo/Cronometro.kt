@@ -13,6 +13,7 @@ import com.edwardgmx.orbita.datos.Registro
 import com.edwardgmx.orbita.datos.Repositorio
 import com.edwardgmx.orbita.datos.hoy
 import com.edwardgmx.orbita.datos.minutoActual
+import com.edwardgmx.orbita.dominio.Medidos
 import com.edwardgmx.orbita.dominio.Reglas
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,6 +37,10 @@ data class EstadoTiempo(
     val desde: Long = 0,
     /** Duración de la cuenta regresiva en milisegundos, o 0 si es cronómetro. */
     val total: Long = 0,
+    /** Las pausas que ya terminaron, como se guardan en el registro. */
+    val pausas: String = "",
+    /** Cuándo empezó la pausa en la que está, o 0. */
+    val pausa: Long = 0,
 ) {
     val corriendo: Boolean get() = activo && desde > 0
     val regresiva: Boolean get() = total > 0
@@ -43,6 +48,19 @@ data class EstadoTiempo(
     fun transcurrido(ahora: Long = System.currentTimeMillis()): Long {
         val t = acumulado + if (desde > 0) (ahora - desde).coerceAtLeast(0) else 0
         return if (regresiva) t.coerceAtMost(total) else t
+    }
+
+    /** Lo que se guardaría si terminara ahora, para verlo mientras tanto en la agenda. */
+    fun registro(ahora: Long = System.currentTimeMillis()): Registro? {
+        if (!activo || habitoId == 0L) return null
+        val dia = Instant.ofEpochMilli(empezo).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
+        return Registro(Medidos.EN_VIVO, habitoId, dia, 0.0, tramo, momento = ahora, segundos = Math.round(transcurrido(ahora) / 1000.0), inicio = empezo, pausas = pausas)
+    }
+
+    /** Las pausas con la que termina en [ahora]. Las de menos de un minuto no se notan. */
+    fun conPausa(ahora: Long = System.currentTimeMillis()): String {
+        if (pausa <= 0 || ahora - pausa < 60_000) return pausas
+        return Medidos.texto(Medidos.pausas(pausas) + listOf((pausa - empezo) / 1000..(ahora - empezo) / 1000))
     }
 
     fun restante(ahora: Long = System.currentTimeMillis()): Long = (total - transcurrido(ahora)).coerceAtLeast(0)
@@ -87,12 +105,12 @@ class Cronometro(private val ctx: Context, private val repo: Repositorio, privat
 
     suspend fun pausar() = turno.withLock {
         val e = _estado.value
-        if (e.corriendo) poner(e.copy(acumulado = e.transcurrido(), desde = 0))
+        if (e.corriendo) System.currentTimeMillis().let { poner(e.copy(acumulado = e.transcurrido(it), desde = 0, pausa = it)) }
     }
 
     suspend fun continuar() = turno.withLock {
         val e = _estado.value
-        if (e.activo && !e.corriendo) poner(e.copy(desde = System.currentTimeMillis()))
+        if (e.activo && !e.corriendo) System.currentTimeMillis().let { poner(e.copy(desde = it, pausas = e.conPausa(it), pausa = 0)) }
     }
 
     suspend fun cancelar() = turno.withLock { if (_estado.value.activo) poner(EstadoTiempo()) }
@@ -122,7 +140,7 @@ class Cronometro(private val ctx: Context, private val repo: Repositorio, privat
         // Menos de cinco segundos es un toque por error.
         if (h == null || segundos < 5) return 0
         val dia = Instant.ofEpochMilli(e.empezo).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
-        repo.guardarTiempo(h, dia, e.empezo, segundos, e.tramo)
+        repo.guardarTiempo(h, dia, e.empezo, segundos, e.tramo, e.pausas)
         return segundos
     }
 }

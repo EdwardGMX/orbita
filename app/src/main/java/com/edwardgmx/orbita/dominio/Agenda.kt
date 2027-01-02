@@ -71,10 +71,12 @@ object Agenda {
             dia != hoy || e.origen != Origen.HABITO || e.hecho || datos.habito(e.refId)?.let { Reglas.cuentaHoy(datos, it, dia, inicioSemana) } != false
         }
 
-    /** Los minutos que pide un hábito sin hora exacta, si se mide en tiempo. */
+    /** Los minutos que pide un hábito sin hora exacta, si se mide en tiempo. Si ya se hizo una parte, lo que falta. */
     fun dura(datos: Datos, e: Elemento): Int {
         val h = datos.habito(e.refId) ?: return 0
-        return (Reglas.evaluar(datos, h, e.dia).meta * Unidades.de(h.unidad).segundos / 60).toInt()
+        val x = Reglas.evaluar(datos, h, e.dia)
+        val falta = if (e.hecho || x.varios) x.meta else x.meta - x.valor
+        return Math.ceil(falta * Unidades.de(h.unidad).segundos / 60 - 0.01).toInt().coerceAtLeast(0)
     }
 
     /** El minuto en que se marcó por última vez ese día, o null si se anotó otro día. */
@@ -88,7 +90,9 @@ object Agenda {
      */
     fun paraAhora(elementos: List<Elemento>, ahora: Int): List<Elemento> {
         val habitos = elementos.filter { it.origen == Origen.HABITO && !it.omitido }
-        val (deRato, resto) = habitos.partition { it.forma == Forma.FRANJA && it.inicio <= ahora && ahora < it.fin }
+        // Lo que ya se midió está a la hora en que se hizo, pero sigue siendo de su rato.
+        fun rato(e: Elemento) = if (e.forma == Forma.FRANJA) e.inicio to e.fin else e.medido?.rango
+        val (deRato, resto) = habitos.partition { e -> rato(e)?.let { (a, b) -> ahora in a until b } == true }
         val perdidos = resto.filter { !it.hecho && paso(it, ahora) }
         // De uno con varias horas perdidas basta la última: al marcarla sale la anterior.
         val ultimos = perdidos.filter { e -> perdidos.last { it.refId == e.refId } === e }

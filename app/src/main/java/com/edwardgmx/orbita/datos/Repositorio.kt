@@ -154,7 +154,7 @@ class Repositorio(private val dao: OrbitaDao, ambito: CoroutineScope) {
     }
 
     /** Guarda una sesión de tiempo. Suma a la meta si el hábito se mide en tiempo, y marca los de sí o no. */
-    suspend fun guardarTiempo(h: Habito, dia: Long, inicio: Long, segundos: Long, tramo: Int) {
+    suspend fun guardarTiempo(h: Habito, dia: Long, inicio: Long, segundos: Long, tramo: Int, pausas: String = "") {
         val porUnidad = Unidades.de(h.unidad).segundos
         val valor = when {
             h.tipo != TipoHabito.MEDIBLE -> 1.0
@@ -163,7 +163,7 @@ class Repositorio(private val dao: OrbitaDao, ambito: CoroutineScope) {
         }
         // Si se mide en otra cosa, como km, el tiempo se guarda pero no completa ningún horario.
         val lugar = if (h.tipo == TipoHabito.MEDIBLE && porUnidad == 0) Registro.SIN_TRAMO else tramo
-        agregar(h, registro(h, dia, valor, lugar).copy(segundos = segundos, inicio = inicio))
+        agregar(h, registro(h, dia, valor, lugar).copy(segundos = segundos, inicio = inicio, pausas = pausas))
     }
 
     suspend fun borrarRegistro(id: Long) = dao.borrarRegistro(id)

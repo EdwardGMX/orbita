@@ -1329,6 +1329,122 @@ def _():
     recuperar()
 
 
+@paso("tiempo medido en la agenda")
+def _():
+    """Lo que se midió, en la agenda simple y en la detallada, con pausas, por duración, a medias y mientras corre el cronómetro."""
+    with open("app/build/orbita-partes.json") as f:
+        r = json.load(f)
+    dia = max(x["dia"] for x in r["registros"])
+    r["registros"] = [x for x in r["registros"] if x["habitoId"] != 22]
+    for h in r["habitos"]:
+        if h["id"] == 22:
+            h["meta"] = 20.0
+    caminar = next(h for h in r["habitos"] if h["id"] == 23)
+    r["habitos"] += [dict(caminar, id=26, nombre="Dibujar", icono="lapiz", color=1, meta=30.0, orden=60), dict(caminar, id=27, nombre="Estirarse", icono="flor", color=6, meta=60.0, orden=61, modo="LIBRE")]
+
+    def ms(hora, minuto):
+        return (dia * 86400 + (hora + 6) * 3600 + minuto * 60) * 1000
+
+    def anotar(habito, valor, momento, segundos=0, inicio=0, pausas="", tramo=-1):
+        r["registros"].append(dict(id=9900 + len(r["registros"]), habitoId=habito, dia=dia, valor=valor, tramo=tramo, necesarios=-1, momento=momento, segundos=segundos, inicio=inicio, pausas=pausas))
+
+    anotar(21, 10.0, ms(10, 20), 600, ms(10, 10))
+    anotar(24, 60.0, ms(14, 10), 3600, ms(12, 50), "1800-3000")
+    anotar(23, 45.0, ms(15, 0), 2700)
+    anotar(26, 30.0, ms(15, 40), 1800)
+    anotar(25, 1.0, ms(17, 5), 1800, ms(16, 35), tramo=0)
+    anotar(22, 5.0, ms(17, 15))
+    anotar(22, 5.0, ms(17, 45))
+    with open("app/build/orbita-medido.json", "w") as f:
+        json.dump(r, f, ensure_ascii=False)
+    recuperar("orbita-medido.json")
+
+    def a_las(hora):
+        # Al salir y volver, la app lee la hora nueva.
+        poner_hora(hora, "05")
+        d.press("home")
+        time.sleep(0.6)
+
+    def completo(nombre):
+        cuidar_hora()
+        abrir("plan")
+        revisar("Hoy, sin hora", 15)
+        revisar("Faltan 10 min")
+        foto(f"95_{nombre}")
+        bajar_hasta("Antes")
+        tocar("Antes")
+        time.sleep(0.8)
+        foto(f"95_{nombre}_todo")
+        d.swipe_ext("up", scale=0.8)
+        time.sleep(0.5)
+        foto(f"95_{nombre}_abajo")
+
+    a_las("1810")
+    completo("simple")
+    if hay("en 1 h 20", 1):
+        raise AssertionError("la vista simple no debe decir las pausas")
+    abrir("agenda")
+    revisar("Una sola tarjeta por hábito, sin pausas", 10)
+    foto("95_opcion_no")
+    tocar("Mostrar el tiempo medido")
+    revisar("Ves tus ratos, sus pausas y lo que llevas")
+    time.sleep(0.5)
+    foto("95_opcion_si")
+    completo("detallada")
+    revisar("en 1 h 20")
+    revisar("Anotado a las 3:00 pm")
+    tocar("12:50 a 2:10 pm")
+    revisar("1 h, más 20 min de pausa", 10)
+    foto("95_corregir")
+    atras()
+    abrir("plan")
+    revisar("30 min, anotado a las 3:40 pm", 10)
+    revisar("Faltan 10 min, de la mañana")
+
+    # El cronómetro crece en la agenda, con su pausa.
+    abrir("tiempo?habito=27")
+    tocar("Iniciar", 10)
+    a_las("1845")
+    abrir("plan")
+    revisar("Llevas", 10)
+    foto("95_cronometro")
+    abrir("tiempo?habito=27")
+    tocar("Pausar")
+    a_las("1905")
+    abrir("plan")
+    revisar("En pausa", 10)
+    foto("95_cronometro_pausa")
+    abrir("tiempo?habito=27")
+    tocar("Continuar")
+    a_las("1910")
+    abrir("plan")
+    revisar("Llevas", 10)
+    revisar("Desde las 6:1")
+    foto("95_cronometro_sigue")
+    abrir("tiempo?habito=27")
+    tocar("Terminar")
+    time.sleep(1)
+    abrir("plan")
+    revisar("en 1 h", 10)
+    foto("95_cronometro_guardado")
+
+    abrir("personalizar")
+    tocar("Claro")
+    completo("claro")
+    abrir("agenda")
+    foto("95_claro_opcion")
+    abrir("personalizar")
+    tocar("Oscuro")
+    sh("settings put system font_scale 1.3")
+    time.sleep(3)
+    completo("letra_grande")
+    abrir("agenda")
+    foto("95_letra_grande_opcion")
+    sh("settings put system font_scale 1.0")
+    time.sleep(2)
+    recuperar()
+
+
 @paso("recorrer todo")
 def _():
     # Con los tres botones de Android, que ocupan más lugar que la barra de gestos.

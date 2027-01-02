@@ -38,6 +38,8 @@ data class Ajustes(
     val agendaSinHora: LugarSinHora = LugarSinHora.DESPUES,
     /** La tarjeta de lo que no tiene hora se queda como se dejó. */
     val agendaSinHoraCerrada: Boolean = false,
+    /** En la agenda, los ratos de cada hábito con sus pausas. Si no, una sola tarjeta por hábito. */
+    val agendaMedido: Boolean = false,
     val reloj12: Boolean = false,
     /** En el reloj, cada hábito de una parte del día con su propia línea, o todos en una. */
     val lineasSeparadas: Boolean = true,

@@ -17,6 +17,8 @@ data class MedidasDia(
     val boton: Float = 42f,
     /** La fila «Antes», con lo que ya pasó. */
     val franja: Float = 68f,
+    /** Lo menos que mide una tarjeta de dos renglones. */
+    val doble: Float = 45f,
 ) {
     /** Los minutos que ocupa a la vista algo muy corto. */
     val cortos: Int get() = ceil((minimo + SEPARACION) / hora * 60).toInt()
@@ -24,7 +26,7 @@ data class MedidasDia(
     companion object {
         const val SEPARACION = 4f
 
-        fun conLetra(escala: Float): MedidasDia = escala.coerceIn(1f, 1.6f).let { MedidasDia(50f, 36 * it, 43 * it, 42 * it, 68 * it) }
+        fun conLetra(escala: Float): MedidasDia = escala.coerceIn(1f, 1.6f).let { MedidasDia(50f, 36 * it, 43 * it, 42 * it, 68 * it, 45 * it) }
     }
 }
 
@@ -95,6 +97,7 @@ object Acomodo {
     /** Cuánto de lo que acaba de pasar se sigue viendo. */
     private const val RECIENTE = 30
     private const val NIVELES = 3
+    private const val PIE = 8f
 
     /** Lo que se aparta para un hábito que no dice cuánto dura. */
     private const val SIN_DURACION = 30
@@ -103,6 +106,18 @@ object Acomodo {
         val hijos = mutableListOf<Nodo>()
         val dura: Int get() = b - a
         val nivel: Int get() = padre?.let { it.nivel + 1 } ?: 0
+
+        /** El cronómetro sigue puesto: la tarjeta crece hasta la línea de la hora, pero todavía no pasa. */
+        val vivo: Boolean get() = e.medido?.vivo == true
+
+        /** Lo que se hizo o se acomoda solo se ve mientras su final esté cerca, aunque haya empezado antes. */
+        val flexible: Boolean get() = suelta || e.medido != null
+
+        /** Lo que falta de otra parte del día lleva dos renglones, para decir de cuándo es. */
+        fun minimo(m: MedidasDia): Float = if (e.hasta > 0 && ',' in e.nota) m.doble else m.minimo
+
+        /** El lugar de la barrita de sus ratos, debajo de lo que lleva adentro. */
+        val pie: Float get() = if (e.medido?.conPausas == true) PIE else 0f
         var carril = Carril(0, 1)
 
         /** Cuánto baja para no quedar encima de otra cosa a la misma hora. */
@@ -137,7 +152,7 @@ object Acomodo {
         val corte = ahora?.let { corte(nodos, it, desde) }
         val t0 = if (minimizado && corte != null) corte else desde
         val arriba = if (corte == null) 8f else if (minimizado) m.franja else m.boton
-        fun paso(x: Nodo) = t0 > desde && (x.b <= t0 || x.a < t0 && (x.dura == 0 || !x.suelta && ahora != null && x.b <= ahora))
+        fun paso(x: Nodo) = t0 > desde && (x.b <= t0 || x.a < t0 && (x.dura == 0 || !x.flexible && ahora != null && x.b <= ahora))
         val quedan = nodos.filterNot(::paso)
         // Si algo sigue a la vista y lo que lo contenía ya no, pasa a ir afuera.
         quedan.forEach { if (it.padre?.let(::paso) == true) it.padre = null }
@@ -151,8 +166,10 @@ object Acomodo {
         fun y(minuto: Int): Float = if (minuto >= t0) escala(minuto) else if (minuto > desde) arriba * (minuto - desde) / (t0 - desde) else 0f
 
         val yAhora = ahora?.let(::y)
-        val lugares = carriles(franjas)
-        val lineas = franjas.filter { it.fin > t0 + 10 }.mapNotNull { e ->
+        // Lo que tenía una hora exacta y quedó a medias también se acomoda, pero no lleva línea. Lo hecho a otra hora sí la conserva.
+        val conLinea = franjas.filter { it.tramo < 0 } + fijas.mapNotNull { e -> e.medido?.takeIf { !it.detalle }?.rango?.let { (a, b) -> e.copy(inicio = a, fin = b) } }
+        val lugares = carriles(conLinea)
+        val lineas = conLinea.filter { it.fin > t0 + 10 }.mapNotNull { e ->
             val a = y(max(e.inicio, t0)) + 4
             val b = y(min(e.fin, hasta)) - 4
             if (b - a < 4) null else LineaDia(e, lugares[e.clave]?.indice ?: 0, a, b - a)
@@ -222,7 +239,7 @@ object Acomodo {
         }
         for (e in faltan.sortedWith(compareBy({ it.fin }, { it.inicio }))) {
             val largo = largo(e)
-            val fin = min(e.fin, hasta)
+            val fin = min(if (e.hasta > 0) e.hasta else e.fin, hasta)
             val frente = if (ahora == null) e.inicio else max(e.inicio, ahora + AIRE)
             val lugar = buscar(afuera, frente, fin, largo) ?: buscar(adentro, frente, fin, largo) ?: if (ahora == null) null
             else min(ahora, fin).let { atras -> buscar(afuera, e.inicio, atras, largo, true) ?: buscar(adentro, e.inicio, atras, largo, true) }
@@ -247,12 +264,12 @@ object Acomodo {
         var c = ahora - RECIENTE
         val cosas = nodos.filter { !it.e.contiene && it.padre?.e?.contiene != false }
         while (true) {
-            val x = cosas.filter { it.a < c && it.b > c && (it.suelta || it.b > ahora) }.minByOrNull { it.a } ?: break
+            val x = cosas.filter { it.a < c && it.b > c && (it.flexible || it.b > ahora) }.minByOrNull { it.a } ?: break
             val p = x.padre
             // Se dejan unos minutos para que quepa el título del trabajo.
             c = if (p != null && x.a > p.a) max(p.a, x.a - 10) else x.a
         }
-        val oculta = cosas.any { it.a < c && (it.b <= c || !it.suelta && it.b <= ahora) }
+        val oculta = cosas.any { it.a < c && (it.b <= c || !it.flexible && it.b <= ahora) }
         return c.takeIf { it > desde && (oculta || it - desde >= 60) }
     }
 
@@ -260,27 +277,27 @@ object Acomodo {
     private fun ordenar(grupo: List<Nodo>, padre: Nodo?, ahora: Int?, m: MedidasDia, ini: (Nodo) -> Int, reglas: MutableList<Regla>) {
         val lista = grupo.sortedWith(compareBy({ ini(it) }, { -it.dura }, { it.e.clave }))
         val lugares = carriles(lista.filter { it.dura > 0 }.map { it.e.copy(inicio = it.a, fin = it.b) })
-        val alto = m.minimo + MedidasDia.SEPARACION
+        fun alto(x: Nodo) = x.minimo(m) + MedidasDia.SEPARACION
         fun juntos(p: Nodo, q: Nodo) = p.carril.total == 1 || q.carril.total == 1 || p.carril.indice == q.carril.indice || p.b <= q.a
         lista.forEachIndexed { i, x ->
             x.carril = lugares[x.e.clave] ?: Carril(0, 1)
             x.corrido = if (padre != null && !padre.e.contiene && ini(x) == ini(padre)) m.cabeza else 0f
             for (p in lista.take(i)) if (juntos(p, x)) {
-                if (ini(p) == ini(x)) x.corrido = max(x.corrido, p.corrido + alto) else reglas += Regla(ini(p), ini(x), p.corrido + alto)
+                if (ini(p) == ini(x)) x.corrido = max(x.corrido, p.corrido + alto(p)) else reglas += Regla(ini(p), ini(x), p.corrido + alto(p))
             }
-            if (ahora != null && x.b <= ahora && ini(x) < ahora) reglas += Regla(ini(x), ahora, x.corrido + alto)
+            if (ahora != null && x.b <= ahora && ini(x) < ahora) reglas += Regla(ini(x), ahora, x.corrido + alto(x))
         }
         if (padre != null && lista.isNotEmpty()) {
             val a = ini(padre)
             val primeros = if (padre.e.contiene) lista.filter { ini(it) == a } else emptyList()
             padre.antesDelTitulo = primeros
-            val base = (primeros.maxOfOrNull { it.corrido + alto } ?: 0f) + m.cabeza
+            val base = (primeros.maxOfOrNull { it.corrido + alto(it) } ?: 0f) + m.cabeza
             for (x in lista) {
                 if (ini(x) > a) {
                     reglas += Regla(a, ini(x), base)
                     primeros.filter { it.b < ini(x) }.forEach { reglas += Regla(it.b, ini(x), m.cabeza) }
                 }
-                if (x.b <= padre.b) reglas += Regla(ini(x), padre.b, x.corrido + alto + 3)
+                if (x.b <= padre.b) reglas += Regla(ini(x), padre.b, x.corrido + alto(x) + 3 + padre.pie)
             }
             reglas += Regla(a, padre.b, base)
             primeros.filter { it.b < padre.b }.forEach { reglas += Regla(it.b, padre.b, m.cabeza) }
@@ -313,13 +330,13 @@ object Acomodo {
 
     private fun piezas(x: Nodo, padre: Pieza?, ahora: Int?, t0: Int, hasta: Int, m: MedidasDia, ini: (Nodo) -> Int, y: (Int) -> Float): List<Pieza> {
         val techo = y(ini(x)) + 2 + x.corrido
-        var alto = max(m.minimo, y(x.b) - techo - 2)
-        if (padre != null && x.b <= (x.padre?.b ?: 0)) alto = min(alto, padre.y + padre.alto - techo - 4).coerceAtLeast(m.minimo)
+        var alto = max(x.minimo(m), y(x.b) - techo - 2)
+        if (padre != null && x.b <= (x.padre?.b ?: 0)) alto = min(alto, padre.y + padre.alto - techo - 4 - (x.padre?.pie ?: 0f)).coerceAtLeast(x.minimo(m))
         val abierta = x.e.contiene || x.hijos.isNotEmpty()
         val cabeza = if (!abierta) null else (x.antesDelTitulo.maxOfOrNull { max(y(it.b), y(ini(it)) + 2 + it.corrido + m.minimo) - techo } ?: 0f)
         val rayas = if (cabeza == null) emptyList() else (t0 / 60 + 1..hasta / 60).map { it * 60 }.filter { it > ini(x) && it < x.b }.map { y(it) - techo }
             .filter { it < cabeza || it > cabeza + m.cabeza - 3 }
-        val yo = Pieza(x.e, techo, alto, padre?.e?.clave, x.nivel, x.carril, cabeza, 0, rayas, ahora != null && x.b <= ahora && (x.dura > 0 || x.a < ahora), x.suelta)
+        val yo = Pieza(x.e, techo, alto, padre?.e?.clave, x.nivel, x.carril, cabeza, 0, rayas, ahora != null && !x.vivo && x.b <= ahora && (x.dura > 0 || x.a < ahora), x.suelta)
         return listOf(yo) + x.hijos.flatMap { piezas(it, yo, ahora, t0, hasta, m, ini, y) }
     }
 }
@@ -335,8 +352,14 @@ data class MomentoAgenda(
 ) {
     companion object {
         fun de(elementos: List<Elemento>, ahora: Int): MomentoAgenda {
+            val vivo = elementos.firstOrNull { it.medido?.vivo == true }
             val cosas = elementos.filter { it.forma != Forma.FRANJA && !it.omitido && !it.hecho && it.inicio < MINUTOS_DIA }
             val curso = cosas.filter { it.duracion > 0 && it.inicio <= ahora && ahora < it.fin }.sortedWith(compareBy({ it.contiene }, { -it.inicio }, { it.duracion }))
+            if (vivo != null) {
+                // Lo que mide el cronómetro es lo que se está haciendo, y no se sabe cuándo termina.
+                val sigue = cosas.filter { it.inicio > ahora }.minWithOrNull(compareBy({ it.inicio }, { it.fin }))
+                return MomentoAgenda(vivo, curso.firstOrNull { it.contiene } ?: curso.firstOrNull(), sigue, sigue?.inicio ?: 0)
+            }
             val actual = curso.firstOrNull()
             val afuera = actual?.let { a -> curso.filter { it !== a && it.fin > a.fin && it.duracion > a.duracion }.minByOrNull { it.duracion } }
             val proximo = cosas.filter { it.inicio > ahora }.minWithOrNull(compareBy({ it.inicio }, { it.fin }))

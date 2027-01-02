@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.edwardgmx.orbita.datos.Habito
 import com.edwardgmx.orbita.datos.ModoHorario
 import com.edwardgmx.orbita.dominio.Acomodo
@@ -48,8 +49,10 @@ import com.edwardgmx.orbita.dominio.Agenda
 import com.edwardgmx.orbita.dominio.Dia
 import com.edwardgmx.orbita.dominio.Elemento
 import com.edwardgmx.orbita.dominio.Fechas
+import com.edwardgmx.orbita.dominio.Forma
 import com.edwardgmx.orbita.dominio.LugarSinHora
 import com.edwardgmx.orbita.dominio.MedidasDia
+import com.edwardgmx.orbita.dominio.Medidos
 import com.edwardgmx.orbita.dominio.MomentoAgenda
 import com.edwardgmx.orbita.dominio.Origen
 import com.edwardgmx.orbita.dominio.Paleta
@@ -111,8 +114,14 @@ fun PantallaPlan(ir: Ir) {
     val medidas = MedidasDia.conLetra(LocalDensity.current.fontScale)
     // Al entrar, lo que ya pasó siempre está junto.
     var abierto by remember(dia) { mutableStateOf(false) }
-    val conHora = remember(d, eventos, dia, ahora.dia, aj.inicioSemana) { Agenda.conHora(d, eventos, dia, ahora.dia, aj.inicioSemana) }
-    val sueltos = remember(d, dia, ahora.dia, aj.inicioSemana) { Agenda.sueltos(d, dia, ahora.dia, aj.inicioSemana) }
+    val cronometro by app.cronometro.estado.collectAsStateWithLifecycle()
+    val planeado = remember(d, eventos, dia, ahora.dia, aj.inicioSemana) { Agenda.conHora(d, eventos, dia, ahora.dia, aj.inicioSemana) }
+    // Lo que se midió se ve cuando de verdad pasó, también lo que el cronómetro lleva hasta este minuto.
+    val medida = remember(d, planeado, minuto, cronometro, aj.agendaMedido, aj.agendaSinHora) {
+        Medidos.aplicar(d, planeado, dia, minuto, aj.agendaMedido, cronometro.registro(), aj.agendaSinHora != LugarSinHora.OCULTAR)
+    }
+    val conHora = medida.elementos
+    val sueltos = remember(d, medida, dia, ahora.dia, aj.inicioSemana) { medida.sueltos(Agenda.sueltos(d, dia, ahora.dia, aj.inicioSemana)) }
     val horario = remember(d, conHora, minuto, abierto, medidas) {
         Acomodo.armar(conHora, minuto, !abierto, medidas, dura = { Agenda.dura(d, it) }, hechoA = { Agenda.hechoA(d, it) })
     }
@@ -122,14 +131,16 @@ fun PantallaPlan(ir: Ir) {
     val manos = ManosAgenda(
         ahora = minuto,
         abrir = { e ->
-            when (e.origen) {
-                Origen.EVENTO -> evento = e
-                Origen.FIJO -> fijo = e
+            when {
+                e.medido?.vivo == true -> ir.tiempo(e.refId)
+                e.medido != null -> ir.corregir(e.refId, dia)
+                e.origen == Origen.EVENTO -> evento = e
+                e.origen == Origen.FIJO -> fijo = e
                 else -> abrirElemento(e, d.habito(e.refId)?.let { Reglas.evaluar(d, it, dia).varios } == true, d, ir)
             }
         },
-        // Lo que se marca. Un hábito de otro día que aún no llega solo se puede ver.
-        seMarca = { e -> e.origen == Origen.TAREA || e.origen == Origen.HABITO && dia <= ahora.dia },
+        // Lo que se marca. Un hábito de otro día que aún no llega solo se puede ver, y los ratos se corrigen al tocarlos.
+        seMarca = { e -> (e.medido == null || !e.medido.parcial && !e.medido.vivo && (!e.medido.detalle || e.forma == Forma.PUNTO)) && (e.origen == Origen.TAREA || e.origen == Origen.HABITO && dia <= ahora.dia) },
         suma = { e -> libre(e) && d.habito(e.refId)?.let { Reglas.evaluar(d, it, dia).suma } == true },
         marcar = { e ->
             accion(true) {

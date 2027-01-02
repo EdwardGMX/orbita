@@ -92,16 +92,16 @@ jobs:
           - api: 34
             parte: d
             gpu: swangle_indirect
-            pasos: "actualizar sin perder nada,bienvenida,respaldo: recuperar,agenda por partes del día"
+            pasos: "actualizar sin perder nada,bienvenida,respaldo: recuperar,agenda por partes del día,tiempo medido en la agenda"
           - api: 28
             parte: a
-            pasos: "actualizar sin perder nada,humo,respaldo: recuperar,horas distintas por día,corregir un día,cambiar cómo se mide,estilos,horarios fijos,agenda por partes del día,recorrer todo"
+            pasos: "actualizar sin perder nada,humo,respaldo: recuperar,horas distintas por día,corregir un día,cambiar cómo se mide,estilos,horarios fijos,agenda por partes del día,tiempo medido en la agenda,recorrer todo"
           - api: 36
             parte: a
             pasos: "actualizar sin perder nada,bienvenida,respaldo: recuperar,horas distintas por día,sueño por día,corregir un día,cambiar cómo se mide,mediciones,avances,estilos,widgets en la pantalla de inicio,12 y 24 horas desde un widget,widgets que se tocan"
           - api: 36
             parte: b
-            pasos: "actualizar sin perder nada,bienvenida,respaldo: recuperar,horarios fijos,widgets de la agenda,recordatorio de una tarea,recordatorio de un horario,fin de la cuenta regresiva,agenda por partes del día,recorrer todo"
+            pasos: "actualizar sin perder nada,bienvenida,respaldo: recuperar,horarios fijos,widgets de la agenda,recordatorio de una tarea,recordatorio de un horario,fin de la cuenta regresiva,agenda por partes del día,tiempo medido en la agenda,recorrer todo"
     env:
       PASOS: ${{ matrix.pasos }}
     steps:
@@ -135,3 +135,27 @@ jobs:
           name: capturas-android-${{ matrix.api }}-${{ matrix.parte }}
           path: capturas
           retention-days: 14
+      # Temporal: una copia chica de las capturas en el registro, para revisarlas a ojo.
+      - name: Capturas en el registro
+        if: always()
+        run: |
+          pip install -q pillow
+          python3 - <<'P'
+          import base64, glob, io, os, tarfile
+          from PIL import Image
+          b = io.BytesIO()
+          with tarfile.open(fileobj=b, mode="w") as t:
+              for f in sorted(glob.glob("capturas/*.png") + glob.glob("capturas/previas/*.png")):
+                  n = os.path.basename(f)
+                  previa = n.startswith("previa")
+                  if n[:2] not in ("95",) and not n.startswith("falla") and not previa:
+                      continue
+                  i = Image.open(f)
+                  if not previa:
+                      i = i.convert("RGB"); i.thumbnail((600, 1400))
+                  o = io.BytesIO(); i.save(o, "WEBP", quality=88 if previa else 70)
+                  x = tarfile.TarInfo(n[:-3] + "webp"); x.size = o.tell(); o.seek(0); t.addfile(x, o)
+          s = base64.b64encode(b.getvalue()).decode()
+          for k in range(0, len(s), 3000):
+              print("FOTO " + s[k:k + 3000])
+          P

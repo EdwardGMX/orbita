@@ -216,7 +216,7 @@ interface OrbitaDao {
 
 @Database(
     entities = [Habito::class, Horario::class, Registro::class, CambioDia::class, Tarea::class, ListaTareas::class, Fijo::class, HoraFija::class],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class Base : RoomDatabase() {
@@ -245,8 +245,13 @@ abstract class Base : RoomDatabase() {
             }
         }
 
+        /** Las pausas del cronómetro. Lo que ya se había medido se queda sin ellas. */
+        private val PAUSAS = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("ALTER TABLE registros ADD COLUMN pausas TEXT NOT NULL DEFAULT ''")
+        }
+
         fun abrir(ctx: Context): Base = Room.databaseBuilder(ctx, Base::class.java, "orbita.db")
-            .addMigrations(HORARIOS_POR_DIA, HORARIOS_FIJOS)
+            .addMigrations(HORARIOS_POR_DIA, HORARIOS_FIJOS, PAUSAS)
             .addCallback(object : Callback() {
                 override fun onCreate(db: SupportSQLiteDatabase) {
                     db.execSQL("INSERT INTO listas (nombre, orden) VALUES ('Mis tareas', 0)")
