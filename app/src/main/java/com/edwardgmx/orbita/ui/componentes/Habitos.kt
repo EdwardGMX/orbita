@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.edwardgmx.orbita.datos.TipoHabito
 import com.edwardgmx.orbita.dominio.DiaHabito
 import com.edwardgmx.orbita.dominio.Fechas
+import com.edwardgmx.orbita.dominio.Reglas
 import com.edwardgmx.orbita.dominio.Unidades
 import com.edwardgmx.orbita.ui.Frases
 import com.edwardgmx.orbita.ui.tema.Orbita
