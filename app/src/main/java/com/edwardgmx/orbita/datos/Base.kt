@@ -9,6 +9,7 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import androidx.room.Update
 import androidx.room.Upsert
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -77,9 +78,10 @@ interface OrbitaDao {
     suspend fun borrarHorarios(habito: Long)
 
     @Transaction
-    suspend fun guardarHabito(h: Habito, horarios: List<Horario>): Long {
+    suspend fun guardarHabito(h: Habito, horarios: List<Horario>, registros: List<Registro> = emptyList()): Long {
         val nuevo = poner(h)
         val id = if (h.id == 0L) nuevo else h.id
+        cambiarRegistros(registros)
         borrarHorarios(id)
         agregarHorarios(horarios.map { it.copy(id = 0, habitoId = id) })
         return id
@@ -99,6 +101,9 @@ interface OrbitaDao {
 
     @Insert
     suspend fun agregar(r: Registro): Long
+
+    @Update
+    suspend fun cambiarRegistros(l: List<Registro>)
 
     @Query("DELETE FROM registros WHERE id = :id")
     suspend fun borrarRegistro(id: Long)

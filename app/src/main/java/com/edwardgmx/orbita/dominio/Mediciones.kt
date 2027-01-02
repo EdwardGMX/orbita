@@ -40,7 +40,7 @@ object Mediciones {
     /** Hábitos con algo medido alguna vez. */
     fun medidos(datos: Datos): List<Habito> = datos.activos.filter { h -> datos.registros[h.id].orEmpty().values.any { l -> l.any { esMedida(h, it) } } }
 
-    private fun esMedida(h: Habito, r: Registro): Boolean = r.segundos > 0 || h.tipo == TipoHabito.MEDIBLE && r.valor > 0
+    private fun esMedida(h: Habito, r: Registro): Boolean = r.segundos > 0 || h.tipo == TipoHabito.MEDIBLE && r.valor > Reglas.SIN_META
 
     /** Segundos si se mide en tiempo, o la cantidad en su unidad. */
     fun valor(datos: Datos, h: Habito, dia: Long): Double =

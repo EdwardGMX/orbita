@@ -140,7 +140,7 @@ fun CeldaDia(e: DiaHabito?, esHoy: Boolean, modifier: Modifier = Modifier, texto
 }
 
 fun valorCorto(e: DiaHabito?): String = when {
-    e == null || e.valor <= 0 -> ""
+    e == null || e.valor <= Reglas.SIN_META -> ""
     e.habito.tipo != TipoHabito.MEDIBLE -> if (e.varios) "${e.hechos}" else ""
     e.valor >= 1000 -> "${Unidades.numero(Math.round(e.valor / 100) / 10.0)}k"
     e.valor >= 10 -> Unidades.numero(Math.round(e.valor).toDouble())

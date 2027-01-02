@@ -205,7 +205,7 @@ class TiempoTest {
 
     @Test
     fun `la semana suma y compara con la anterior`() {
-        val l = (0..13L).map { k -> Registro(k + 1, 1, lunes - k, if (k < 7) 2.0 else 1.0, segundos = 3600, inicio = ms(lunes - k, 600)) }
+        val l = (0..13L).map { k -> Registro(k + 1, 1, lunes - k, if (k < 7) 2.0 else 1.0, segundos = if (k < 7) 7200 else 3600, inicio = ms(lunes - k, 600)) }
         val m = Mediciones.de(datos(estudiar, emptyList(), l), estudiar, Periodo.SEMANA, lunes, zona = zona)
         assertEquals(14 * 3600.0, m.total)
         assertEquals("7 h más que la semana anterior", m.comparacion)

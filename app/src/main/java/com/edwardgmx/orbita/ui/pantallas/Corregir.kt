@@ -182,7 +182,7 @@ private fun FilaRato(h: Habito, dia: Long, r: Rato, abierto: Boolean, alAbrir: (
     val inicio = r.inicio
     val fin = r.fin
     val anotado = Correcciones.horaDeMarca(r.registro, dia)?.let { "anotado a ${Fechas.conArticulo(it)}" }
-    val dura = Fechas.sesion(r.segundos)
+    val dura = if (r.segundos > 0) Fechas.sesion(r.segundos) else "Hecho, sin tiempo"
     // Una marca de sí o no sin tiempo no tiene nada que ajustar, solo se puede quitar.
     val ajustable = r.deTiempo || h.tipo == TipoHabito.MEDIBLE
     Column(Modifier.fillMaxWidth().placa(forma, c.superficie).then(if (abierto && ajustable) Modifier.border(1.5.dp, c.tono(h.color), forma) else Modifier)) {

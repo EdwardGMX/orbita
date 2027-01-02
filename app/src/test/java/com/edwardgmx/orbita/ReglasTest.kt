@@ -9,6 +9,8 @@ import com.edwardgmx.orbita.datos.ModoHorario
 import com.edwardgmx.orbita.datos.Registro
 import com.edwardgmx.orbita.datos.ReglaDia
 import com.edwardgmx.orbita.datos.TipoHabito
+import com.edwardgmx.orbita.dominio.Conversion
+import com.edwardgmx.orbita.dominio.Estadisticas
 import com.edwardgmx.orbita.dominio.Reglas
 import com.edwardgmx.orbita.dominio.Unidades
 import com.edwardgmx.orbita.dominio.Fechas
@@ -246,5 +248,77 @@ class ReglasTest {
         val conMeta = libre.copy(meta = 5.0)
         assertTrue(Reglas.evaluar(datos(conMeta, listOf(ayer)), conMeta, hoy - 1).cumplido)
         assertFalse(Reglas.evaluar(datos(conMeta, listOf(reg(hoy, 0.5))), conMeta, hoy).cumplido)
+    }
+
+    // --- Cambiar la forma de medir ---
+
+    private val ejercicio = Habito(id = 7, nombre = "Hacer ejercicio", creado = hoy - 10)
+    private val enMinutos = ejercicio.copy(tipo = TipoHabito.MEDIBLE, unidad = "min", meta = 60.0, paso = 5.0)
+
+    /** Una marca de sí o no, con o sin cronómetro. */
+    private fun marca(id: Long, dia: Long, minutos: Int = 0) =
+        Registro(id, 7, dia, 1.0, meta = 1.0, necesarios = Registro.POR_CANTIDAD, momento = 1, segundos = minutos * 60L, inicio = if (minutos > 0) 1 else 0)
+
+    private fun minutos(d: Datos, h: Habito, dia: Long) = Estadisticas.segundosDe(d, h, dia) / 60
+
+    @Test
+    fun `de si o no a minutos se conserva el tiempo medido`() {
+        val antes = datos(ejercicio, listOf(marca(1, hoy - 2, 30), marca(2, hoy - 2, 20), marca(3, hoy - 1, 67), marca(4, hoy, 72)))
+        val cambian = Conversion.alEditar(ejercicio, enMinutos, antes.registros[7]!!.values.flatten(), hoy)
+        assertEquals(4, cambian.size)
+        // Lo de hoy pide la meta nueva, como lo anota el repositorio.
+        val d = datos(enMinutos, cambian.map { if (it.dia == hoy) it.copy(meta = 60.0) else it })
+        assertEquals(listOf(50L, 67L, 72L), (hoy - 2..hoy).map { minutos(d, enMinutos, it) })
+        val dias = (hoy - 2..hoy).map { Reglas.evaluar(d, enMinutos, it) }
+        assertTrue(dias.all { it.cumplido })
+        assertEquals(listOf(0.0, 0.0, 60.0), dias.map { it.meta })
+        assertEquals(3, Reglas.racha(d, enMinutos, hoy).actual)
+    }
+
+    @Test
+    fun `lo que ya se habia cambiado mal se lee bien`() {
+        // Así quedó guardado con la versión anterior: los minutos siguen ahí, pero el valor es 1.
+        val d = datos(enMinutos, listOf(marca(1, hoy - 1, 30), marca(2, hoy - 1, 20), marca(3, hoy, 72).copy(meta = 60.0)))
+        assertEquals(listOf(50L, 72L), (hoy - 1..hoy).map { minutos(d, enMinutos, it) })
+        assertTrue(Reglas.evaluar(d, enMinutos, hoy - 1).cumplido)
+        assertTrue(Reglas.evaluar(d, enMinutos, hoy).cumplido)
+        assertEquals(72.0, Reglas.evaluar(d, enMinutos, hoy).valor)
+    }
+
+    @Test
+    fun `una marca sin tiempo queda hecha sin inventar minutos`() {
+        val cambian = Conversion.alEditar(ejercicio, enMinutos, listOf(marca(1, hoy - 1)), hoy)
+        val d = datos(enMinutos, cambian)
+        assertTrue(Reglas.evaluar(d, enMinutos, hoy - 1).cumplido)
+        assertEquals(0L, minutos(d, enMinutos, hoy - 1))
+        assertEquals("0 min", Unidades.avance(Math.round(Reglas.evaluar(d, enMinutos, hoy - 1).valor * 100) / 100.0, 0.0, "min"))
+    }
+
+    @Test
+    fun `de minutos a horas y de regreso a si o no`() {
+        val l = listOf(
+            Registro(1, 7, hoy - 1, 90.0, meta = 60.0, necesarios = -1, segundos = 5400, inicio = 1),
+            Registro(2, 7, hoy, 30.0, meta = 60.0, necesarios = -1),
+        )
+        val conversion = Conversion
+        val enHoras = enMinutos.copy(unidad = "h", meta = 1.0)
+        val horas = conversion.alEditar(enMinutos, enHoras, l, hoy)
+        assertEquals(listOf(1.5, 0.5), horas.map { it.valor })
+        assertEquals(listOf(1.0, 1.0), horas.map { it.meta })
+        // Como sí o no se sigue viendo cuánto duró, y al volver a minutos queda igual.
+        val si = conversion.alEditar(enHoras, ejercicio, horas, hoy)
+        assertEquals(listOf(30L), si.map { it.segundos / 60 })
+        val otraVez = conversion.alEditar(ejercicio, enMinutos, listOf(horas[0], si[0]), hoy)
+        assertEquals(listOf(90.0, 30.0), otraVez.map { it.valor })
+    }
+
+    @Test
+    fun `lo que ya estaba en minutos no cambia`() {
+        val l = listOf(
+            Registro(1, 7, hoy, 25.5, meta = 60.0, segundos = 1530, inicio = 1), Registro(2, 7, hoy, 1.0, meta = 1.0),
+            Registro(3, 7, hoy, 1.0, meta = 1.0, segundos = 60, inicio = 1),
+        )
+        assertEquals(l, datos(enMinutos, l).registrosDe(7, hoy))
+        assertTrue(Conversion.alEditar(enMinutos, enMinutos.copy(nombre = "Gimnasio"), l, hoy).isEmpty())
     }
 }

@@ -1,5 +1,6 @@
 package com.edwardgmx.orbita.datos
 
+import com.edwardgmx.orbita.dominio.Conversion
 import com.edwardgmx.orbita.dominio.Fechas
 import com.edwardgmx.orbita.dominio.Fijos
 import com.edwardgmx.orbita.dominio.Reglas
@@ -42,10 +43,13 @@ class Repositorio(private val dao: OrbitaDao, ambito: CoroutineScope) {
 
     suspend fun guardarHabito(h: Habito, horarios: List<Horario>): Long {
         val hoy = hoy()
-        val antes = foto().habito(h.id)
+        val d = foto()
+        val antes = d.habito(h.id)
         val listo = if (antes == null) h.copy(creado = if (h.creado == 0L) hoy else h.creado, orden = dao.siguienteOrden())
         else Reglas.conHistoria(antes, h, hoy)
-        val id = dao.guardarHabito(listo, if (h.modo == ModoHorario.EXACTA) horarios else emptyList())
+        // Si cambió la forma de medirlo, lo ya registrado se pasa a la nueva.
+        val cambian = if (antes == null) emptyList() else Conversion.alEditar(antes, listo, d.registros[h.id].orEmpty().values.flatten(), hoy)
+        val id = dao.guardarHabito(listo, if (h.modo == ModoHorario.EXACTA) horarios else emptyList(), cambian)
         // Lo de hoy sigue las reglas nuevas. Los días anteriores conservan las suyas.
         if (antes != null) anotarPedido(listo.copy(id = id), hoy)
         return id

@@ -1,6 +1,7 @@
 """Usa la app como lo haría una persona, en un Android simulado, y guarda capturas de cada pantalla."""
 import glob
 import html
+import json
 import os
 import re
 import subprocess
@@ -616,6 +617,52 @@ def _():
     abrir("corregir/2")
     revisar("Agregar cantidad", 8)
     foto("75_corregir_cantidad")
+
+
+@paso("cambiar cómo se mide")
+def _():
+    """Un hábito de sí o no con tiempo medido pasa a minutos sin perder lo que duró."""
+    with open("app/build/orbita-ejemplo.json") as f:
+        r = json.load(f)
+    dia = max(x["dia"] for x in r["registros"])
+    base = dict(next(h for h in r["habitos"] if h["id"] == 6), modo="LIBRE", tipo="SI_NO", unidad="", meta=1.0, paso=1.0, archivado=False, orden=50)
+    r["habitos"] += [dict(base, id=90, nombre="Nadar"), dict(base, id=91, nombre="Correr", tipo="MEDIBLE", unidad="min", meta=60.0, paso=5.0)]
+    # El 91 quedó como lo dejaba la versión anterior: en minutos, pero cada rato vale 1.
+    for habito in (90, 91):
+        for atras_, minutos in ((2, 50), (1, 20), (1, 47), (0, 72)):
+            ms = int((dia - atras_) * 86400000 + 24 * 3600000 + minutos * 1000)
+            r["registros"].append(dict(
+                id=9000 + len(r["registros"]), habitoId=habito, dia=dia - atras_, valor=1.0, tramo=-1, meta=60.0 if habito == 91 and atras_ == 0 else 1.0,
+                necesarios=-1, momento=ms, segundos=minutos * 60, inicio=ms - minutos * 60000,
+            ))
+    with open("app/build/orbita-medir.json", "w") as f:
+        json.dump(r, f, ensure_ascii=False)
+    recuperar("orbita-medir.json")
+
+    def barras():
+        bajar_hasta("Minutos de los últimos 7 días")
+        d.swipe_ext("up", scale=0.4)
+        for n in ("50", "67", "72"):
+            revisar(n)
+
+    abrir("detalle/91")
+    barras()
+    foto("77_medir_reparado")
+    abrir("detalle/90")
+    barras()
+    foto("77_medir_antes")
+    tocar("Editar")
+    tocar("Medible", 10)
+    revisar("Meta diaria")
+    tocar("Guardar")
+    time.sleep(1)
+    abrir("detalle/90")
+    revisar("3.2")
+    revisar("3 días de racha") if hay("3 días de racha", 1) else None
+    foto("77_medir_despues_arriba")
+    barras()
+    foto("77_medir_despues")
+    recuperar()
 
 
 @paso("mediciones")

@@ -1,5 +1,7 @@
 package com.edwardgmx.orbita.datos
 
+import com.edwardgmx.orbita.dominio.Conversion
+
 /** Foto completa de lo guardado. Las pantallas y los widgets calculan todo a partir de ella. */
 data class Datos(
     val habitos: List<Habito> = emptyList(),
@@ -38,8 +40,9 @@ data class Datos(
         ) = Datos(
             habitos = habitos,
             horarios = horarios.groupBy { it.habitoId }.mapValues { (_, v) -> v.sortedBy { it.inicio } },
-            registros = registros.groupBy { it.habitoId }
-                .mapValues { (_, v) -> v.sortedBy { it.id }.groupBy { it.dia } },
+            registros = habitos.associateBy { it.id }.let { porId ->
+                registros.map { r -> porId[r.habitoId]?.let { Conversion.leer(it, r) } ?: r }
+            }.groupBy { it.habitoId }.mapValues { (_, v) -> v.sortedBy { it.id }.groupBy { it.dia } },
             cambios = cambios.groupBy { it.habitoId }.mapValues { (_, v) -> v.groupBy { it.dia } },
             tareas = tareas,
             listas = listas.sortedWith(compareBy({ it.orden }, { it.id })),
