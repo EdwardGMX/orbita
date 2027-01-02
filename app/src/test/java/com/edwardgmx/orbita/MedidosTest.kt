@@ -16,8 +16,10 @@ import com.edwardgmx.orbita.dominio.Forma
 import com.edwardgmx.orbita.dominio.Medidos
 import com.edwardgmx.orbita.dominio.MomentoAgenda
 import com.edwardgmx.orbita.dominio.Origen
+import com.edwardgmx.orbita.dominio.Reglas
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -277,6 +279,53 @@ class MedidosTest {
         val dentro = a.piezas.single { it.e.refId == ingles.id }
         assertEquals(fuera.e.clave, dentro.padre)
         assertTrue(dentro.y + dentro.alto <= fuera.y + fuera.alto - 9, "debe caber la barrita")
+    }
+
+    @Test
+    fun `dias al azar sin repetir ni perder nada`() {
+        val azar = Random(3)
+        repeat(1500) { vuelta ->
+            val registros = List(azar.nextInt(1, 9)) {
+                val h = todos[azar.nextInt(todos.size)]
+                val a = azar.nextInt(0, 1380)
+                val n = azar.nextInt(1, 12) * 5
+                when (azar.nextInt(4)) {
+                    0 -> if (h.tipo == TipoHabito.MEDIBLE) toque(h, a + 5) else rato(h, a, n)
+                    1 -> if (h.tipo == TipoHabito.MEDIBLE) anotado(h, minOf(a + n, 1439), n) else rato(h, a, n)
+                    2 -> rato(h, a, n + 20, pausas = "300-${300 + n * 60}")
+                    else -> rato(h, a, n)
+                }
+            }
+            val ahora = if (azar.nextInt(5) == 0) null else azar.nextInt(0, 1440)
+            val d = datos(*registros.filter { ahora == null || it.momento <= ms(ahora) }.toTypedArray())
+            val eventos = if (azar.nextBoolean()) listOf(evento("Clase", 900, 990)) else emptyList()
+            for (modo in listOf(false, true)) {
+                val x = ver(d, ahora, modo, eventos)
+                val quien = "vuelta $vuelta, $modo"
+                assertEquals(x.elementos.size, x.elementos.map { it.clave }.toSet().size, quien)
+                val sin = x.sin(d)
+                for (h in todos) {
+                    val suyas = x.medidas(h)
+                    val total = d.registrosDe(h.id, dia).sumOf { if (it.segundos > 0) it.segundos else Math.round(it.valor * 60) }
+                    val e = Reglas.evaluar(d, h, dia)
+                    if (modo && h.modo == ModoHorario.PARTE && h.tipo == TipoHabito.MEDIBLE) {
+                        val filas = sin.filter { it.refId == h.id && it.origen == Origen.HABITO }.mapNotNull { it.medido }
+                        assertEquals(total, (suyas + filas).sumOf { it.segundos }, "$quien, ${h.nombre}")
+                        assertEquals(if (e.cumplido) 0 else 1, x.de(h).count { !it.hecho }, "$quien, ${h.nombre}")
+                    }
+                    if (!modo && h.modo != ModoHorario.LIBRE) assertEquals(1, x.de(h).size + sin.count { it.refId == h.id && it.origen == Origen.HABITO }, "$quien, ${h.nombre}")
+                    suyas.forEach { m -> assertTrue(ahora == null || m.fin <= maxOf(ahora, 1), quien) }
+                }
+                for (minimizado in listOf(false, true)) {
+                    val a = Acomodo.armar(x.elementos, ahora, minimizado, dura = { Agenda.dura(d, it) }, hechoA = { Agenda.hechoA(d, it, zona) })
+                    for ((i, p) in a.piezas.withIndex()) for (q in a.piezas.drop(i + 1)) {
+                        if (p.nivel != q.nivel || p.carril.total > 1 && p.carril.indice != q.carril.indice || p.nivel > 0 && p.carril.total != q.carril.total) continue
+                        if (p.padre != q.padre) continue
+                        assertTrue(p.y + p.alto <= q.y + 0.6f || q.y + q.alto <= p.y + 0.6f, "$quien: ${p.e.titulo} ${p.e.inicio}-${p.e.fin} (${p.y} a ${p.y + p.alto}) sobre ${q.e.titulo} ${q.e.inicio}-${q.e.fin} (${q.y} a ${q.y + q.alto}), ahora $ahora")
+                    }
+                }
+            }
+        }
     }
 
     // --- Corregir ---
