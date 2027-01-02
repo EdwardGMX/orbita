@@ -651,6 +651,7 @@ def _():
     abrir("detalle/90")
     barras()
     foto("77_medir_antes")
+    bajar_hasta("Editar", arriba=True)
     tocar("Editar")
     tocar("Medible", 10)
     revisar("Meta diaria")
@@ -1151,7 +1152,8 @@ def _():
 @paso("recordatorio de un hábito")
 def _():
     d.press("home")
-    poner_hora("0759", dia=1)  # el paso de horas por día lo cambió a las 8 los martes
+    # El de ejemplo descansa los domingos. El paso de horas por día lo cambió a las 8 los martes.
+    poner_hora("0759", dia=2 if sh("date +%u").strip() == "6" else 1)
     esperar_aviso("Ejercicio")
     d.press("home")
     time.sleep(1.5)
